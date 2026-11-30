@@ -1,71 +1,280 @@
+import { assertSignedIn, viewerId, type Viewer } from "@/domain/auth/viewer";
 import { PHOTO_STORAGE, SETUP_REPOSITORY } from "@/domain/injection-tokens";
 import type { PhotoStorage } from "@/domain/setup-photo/photo-storage.client";
-import { CommonUseCases } from "@monsieurtis/core";
+import type { Page, PageQuery, Query } from "@monsieurtis/core";
 import {
     Setup,
     SetupCreate,
     SetupFilters,
     SetupRelations,
-    SetupUpdate,
 } from "@monsieurtis/linlin-interfaces/domain/setup.entity";
+import type {
+    SetupCreateDTO,
+    SetupUpdateDTO,
+} from "@monsieurtis/linlin-interfaces/dto/setup.dto";
 import { Inject, Injectable } from "@nestjs/common";
-import { SetupAlreadyExistsError, SetupNotFoundError } from "./setup.error";
+import { assertCanEdit, canView, isOwner } from "./setup.access";
+import {
+    InvalidSubSetupVisibilityError,
+    SetupAlreadyExistsError,
+    SetupHasPrivateDescendantsError,
+    SetupNotFoundError,
+    SetupUsedByPublicSetupsError,
+} from "./setup.error";
 import type { SetupRepository } from "./setup.repository";
+
+type SetupSort = Extract<keyof Setup, string>;
+type ClientFilters = Partial<Omit<SetupFilters, "visibleTo">>;
+
+export type CreateSetupPort = SetupCreateDTO & { publishDescendants: boolean };
+export type UpdateSetupPort = SetupUpdateDTO;
 
 const flattenSetups = (data: SetupCreate[]): SetupCreate[] =>
     data.flatMap((setup) => [setup, ...flattenSetups(setup.newSubSetups)]);
 
+/** Setup relations that point at other setups and must be access-filtered. */
+const SETUP_LINKS = ["subSetups", "parentSetups"] as const;
+
+/**
+ * Setup use cases. Every method takes the {@link Viewer}: reads only ever
+ * return setups the viewer may see (see `setup.access.ts`), writes are
+ * owner-only, and the "public setups only contain public setups" invariant
+ * is checked here (and backstopped by DB triggers).
+ */
 @Injectable()
-export class SetupUseCases extends CommonUseCases<
-    Setup,
-    SetupFilters,
-    SetupRelations,
-    SetupCreate,
-    SetupUpdate
-> {
+export class SetupUseCases {
     constructor(
         @Inject(SETUP_REPOSITORY)
-        repository: SetupRepository,
+        private readonly repository: SetupRepository,
         @Inject(PHOTO_STORAGE)
         private readonly photoStorage: PhotoStorage,
-    ) {
-        super(repository);
+    ) {}
+
+    // ---- reads -----------------------------------------------------------
+
+    async getOne<K extends keyof SetupRelations = never>(
+        viewer: Viewer,
+        id: string,
+        query?: { include?: ReadonlyArray<K> },
+    ): Promise<(Setup & Pick<SetupRelations, K>) | null> {
+        const setup = await this.repository.getOne(id, query);
+        if (!setup || !canView(viewer, setup)) return null;
+        return this.hideUnreadableLinks(viewer, setup);
     }
 
-    override async create(data: SetupCreate): Promise<string> {
-        await this.assertCreatable([data]);
-        return super.create(data);
+    async getAll<K extends keyof SetupRelations = never>(
+        viewer: Viewer,
+        query: Query<ClientFilters, SetupSort, K> = {},
+    ): Promise<Array<Setup & Pick<SetupRelations, K>>> {
+        const setups = await this.repository.getAll(this.scoped(viewer, query));
+        return setups.map((setup) => this.hideUnreadableLinks(viewer, setup));
     }
 
-    override async createMany(data: SetupCreate[]): Promise<string[]> {
-        await this.assertCreatable(data);
-        return super.createMany(data);
+    async getPage<K extends keyof SetupRelations = never>(
+        viewer: Viewer,
+        query: PageQuery<ClientFilters, SetupSort, K>,
+    ): Promise<Page<Setup & Pick<SetupRelations, K>>> {
+        const page = await this.repository.getPage(this.scoped(viewer, query));
+        return {
+            ...page,
+            items: page.items.map((setup) =>
+                this.hideUnreadableLinks(viewer, setup),
+            ),
+        };
     }
 
-    override async update(id: string, data: SetupUpdate): Promise<string> {
+    // ---- writes ----------------------------------------------------------
+
+    async create(viewer: Viewer, port: CreateSetupPort): Promise<string> {
+        assertSignedIn(viewer);
+        const tree = this.toSetupCreate(port, viewer.userId, null);
+        const nodes = flattenSetups([tree]);
+
+        await this.assertNamesAvailable(nodes.map((node) => node.name));
+
+        // Existing setups linked anywhere in the tree must be readable.
+        const linked = await this.getReadable(
+            viewer,
+            nodes.flatMap((node) => node.subSetupIds),
+        );
+
+        // Existing setups linked under a *public* node must end up public.
+        const linkedUnderPublic = new Set(
+            nodes
+                .filter((node) => node.isPublic)
+                .flatMap((node) => node.subSetupIds),
+        );
+        const alsoPublish = await this.privateClosure(
+            viewer,
+            linked.filter((setup) => linkedUnderPublic.has(setup.id)),
+            port.publishDescendants,
+        );
+
+        return this.repository.create(tree, { alsoPublish });
+    }
+
+    async update(
+        viewer: Viewer,
+        id: string,
+        { publishDescendants, ...data }: UpdateSetupPort,
+    ): Promise<string> {
+        assertSignedIn(viewer);
+        const existing = await this.repository.getOne(id, {
+            include: ["subSetups", "parentSetups"],
+        });
+        if (!existing) throw new SetupNotFoundError({ id });
+        assertCanEdit(viewer, existing);
+
         if (data.name !== undefined) {
             await this.assertNamesAvailable([data.name], id);
         }
-        return super.update(id, data);
+
+        let alsoPublish: string[] = [];
+        if (data.isPublic === true && !existing.isPublic) {
+            alsoPublish = await this.privateClosure(
+                viewer,
+                existing.subSetups,
+                publishDescendants,
+            );
+        }
+        if (data.isPublic === false && existing.isPublic) {
+            const publicParents = existing.parentSetups.filter(
+                (parent) => parent.isPublic,
+            );
+            if (publicParents.length > 0) {
+                throw new SetupUsedByPublicSetupsError(publicParents);
+            }
+        }
+
+        return this.repository.update(id, data, { alsoPublish });
     }
 
-    override async delete(id: string): Promise<string> {
-        const [deletedId] = await this.deleteWithPhotos([id]);
-        return deletedId ?? id;
+    async delete(viewer: Viewer, id: string): Promise<string> {
+        assertSignedIn(viewer);
+        const setup = await this.repository.getOne(id, { include: ["photos"] });
+        if (!setup) throw new SetupNotFoundError({ id });
+        assertCanEdit(viewer, setup);
+
+        const deletedId = await this.repository.delete(id);
+        await this.photoStorage.delete(setup.photos.map((photo) => photo.key));
+        return deletedId;
     }
 
-    override deleteMany(ids: string[]): Promise<string[]> {
-        return this.deleteWithPhotos(ids);
+    // ---- helpers ---------------------------------------------------------
+
+    /**
+     * Restricts a list query to what the viewer may read. Filters are OR-ed
+     * branches of AND-ed keys, so the scope is added to every branch.
+     */
+    private scoped<Q extends Query<ClientFilters, SetupSort, unknown>>(
+        viewer: Viewer,
+        query: Q,
+    ): Q & { filters: Partial<SetupFilters>[] } {
+        const visibleTo = viewerId(viewer);
+        const branches: ClientFilters[] = query.filters?.length
+            ? query.filters
+            : [{}];
+        return {
+            ...query,
+            filters: branches.map((branch) => ({ ...branch, visibleTo })),
+        };
     }
 
-    private async assertCreatable(data: SetupCreate[]): Promise<void> {
-        const tree = flattenSetups(data);
-        await this.assertNamesAvailable(tree.map((setup) => setup.name));
-        await this.assertSetupsExist(
-            tree.flatMap((setup) => setup.subSetupIds),
+    private hideUnreadableLinks<T extends Setup>(viewer: Viewer, setup: T): T {
+        const result: Record<string, unknown> = { ...(setup as object) };
+        for (const key of SETUP_LINKS) {
+            const links = result[key];
+            if (Array.isArray(links)) {
+                result[key] = (links as Setup[]).filter((link) =>
+                    canView(viewer, link),
+                );
+            }
+        }
+        return result as unknown as T;
+    }
+
+    /**
+     * DTO tree → domain tree: owner stamped, visibility resolved. Fields are
+     * copied one by one so nothing else in the request reaches persistence.
+     */
+    private toSetupCreate(
+        dto: SetupCreateDTO,
+        ownerId: string,
+        parentIsPublic: boolean | null,
+    ): SetupCreate {
+        if (parentIsPublic && dto.isPublic === false) {
+            throw new InvalidSubSetupVisibilityError(dto.label);
+        }
+        const isPublic = dto.isPublic ?? parentIsPublic ?? false;
+        return {
+            name: dto.name,
+            label: dto.label,
+            description: dto.description,
+            time: dto.time,
+            capacity: dto.capacity,
+            dressing: dto.dressing,
+            ownerId,
+            isPublic,
+            tagNames: dto.tagNames,
+            subSetupIds: dto.subSetupIds,
+            newSubSetups: dto.newSubSetups.map((child) =>
+                this.toSetupCreate(child, ownerId, isPublic),
+            ),
+        };
+    }
+
+    /** Fetches setups by id; unknown or unreadable ids are not-found. */
+    private async getReadable(viewer: Viewer, ids: string[]): Promise<Setup[]> {
+        const uniqueIds = [...new Set(ids)];
+        const setups = await Promise.all(
+            uniqueIds.map((id) => this.repository.getOne(id)),
         );
+        return setups.map((setup, index) => {
+            if (!setup || !canView(viewer, setup)) {
+                throw new SetupNotFoundError({ id: uniqueIds[index] });
+            }
+            return setup;
+        });
     }
 
+    /**
+     * Private setups among `roots` and everything below them: what must be
+     * published for `roots` to sit under a public setup. Returns their ids
+     * when `publish` is set and the viewer owns them all; throws otherwise.
+     *
+     * Descendants of an already-public setup are public by invariant, so
+     * only the private roots need walking.
+     */
+    private async privateClosure(
+        viewer: Viewer,
+        roots: Setup[],
+        publish: boolean,
+    ): Promise<string[]> {
+        const privateRoots = roots.filter((setup) => !setup.isPublic);
+        if (privateRoots.length === 0) return [];
+
+        const descendants = await this.repository.findDescendants(
+            privateRoots.map((setup) => setup.id),
+        );
+        const byId = new Map(
+            [...privateRoots, ...descendants]
+                .filter((setup) => !setup.isPublic)
+                .map((setup) => [setup.id, setup]),
+        );
+        const closure = [...byId.values()];
+        const own = closure.filter((setup) => isOwner(viewer, setup));
+        const foreignCount = closure.length - own.length;
+
+        if (!publish || foreignCount > 0) {
+            throw new SetupHasPrivateDescendantsError(own, foreignCount);
+        }
+        return closure.map((setup) => setup.id);
+    }
+
+    /**
+     * Slugs are unique across all users. The conflict error names the slug
+     * the caller sent, so it reveals no more than "taken".
+     */
     private async assertNamesAvailable(
         names: string[],
         exceptId?: string,
@@ -81,32 +290,5 @@ export class SetupUseCases extends CommonUseCases<
         });
         const conflict = existing.find((setup) => setup.id !== exceptId);
         if (conflict) throw new SetupAlreadyExistsError(conflict.name);
-    }
-
-    private async assertSetupsExist(ids: string[]): Promise<void> {
-        const uniqueIds = [...new Set(ids)];
-        const setups = await Promise.all(
-            uniqueIds.map((id) => this.repository.getOne(id)),
-        );
-        const missingIndex = setups.findIndex((setup) => setup === null);
-        if (missingIndex !== -1) {
-            throw new SetupNotFoundError({ id: uniqueIds[missingIndex] });
-        }
-    }
-
-    private async deleteWithPhotos(ids: string[]): Promise<string[]> {
-        const setups = await Promise.all(
-            ids.map((id) =>
-                this.repository.getOne(id, { include: ["photos"] }),
-            ),
-        );
-        const photoKeys: string[] = [];
-        setups.forEach((setup, index) => {
-            if (!setup) throw new SetupNotFoundError({ id: ids[index] });
-            photoKeys.push(...setup.photos.map((photo) => photo.key));
-        });
-        const deletedIds = await super.deleteMany(ids);
-        await this.photoStorage.delete(photoKeys);
-        return deletedIds;
     }
 }

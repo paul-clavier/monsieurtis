@@ -18,8 +18,9 @@ import {
     FormMessage,
 } from "@monsieurtis/ui/components/form";
 import { Input } from "@monsieurtis/ui/components/input";
+import { Switch } from "@monsieurtis/ui/components/switch";
 import { Textarea } from "@monsieurtis/ui/components/textarea";
-import { Loader2Icon } from "lucide-react";
+import { GlobeIcon, Loader2Icon, LockIcon } from "lucide-react";
 import { useState } from "react";
 import { useForm } from "react-hook-form";
 import { NewSubSetups } from "./components/new-sub-setups";
@@ -33,7 +34,8 @@ export interface SetupFormSubmit {
 }
 
 interface SetupFormProps {
-    setups: Setup[];
+    publicSetups: Setup[];
+    privateSetups: Setup[];
     tags: Tag[];
     submitting: boolean;
     onSubmit: (values: SetupFormSubmit) => void;
@@ -47,6 +49,7 @@ const DEFAULT_VALUES: SetupCreateInput = {
     time: 30,
     capacity: null,
     dressing: null,
+    isPublic: false,
     tagNames: [],
     subSetupIds: [],
     newSubSetups: [],
@@ -57,7 +60,8 @@ const toNullableNumber = (value: string) =>
 const toNullableText = (value: string) => (value.trim() === "" ? null : value);
 
 export const SetupForm = ({
-    setups,
+    publicSetups,
+    privateSetups,
     tags,
     submitting,
     onSubmit,
@@ -69,6 +73,10 @@ export const SetupForm = ({
         resolver: zodResolver(SetupCreate),
         defaultValues: DEFAULT_VALUES,
     });
+    const isPublic = form.watch("isPublic") === true;
+    const linkedPrivate = privateSetups.filter((setup) =>
+        form.watch("subSetupIds").includes(setup.id),
+    );
 
     return (
         <Form {...form}>
@@ -248,6 +256,49 @@ export const SetupForm = ({
                 </section>
 
                 <section className="form-section">
+                    <h2 className="form-section-title">Who can see it</h2>
+                    <FormField
+                        control={form.control}
+                        name="isPublic"
+                        render={({ field }) => (
+                            <FormItem className="flex flex-row items-start gap-3">
+                                <FormControl>
+                                    <Switch
+                                        checked={field.value === true}
+                                        onCheckedChange={field.onChange}
+                                    />
+                                </FormControl>
+                                <div className="flex flex-col gap-1">
+                                    <FormLabel className="flex items-center gap-1.5">
+                                        {field.value ? (
+                                            <GlobeIcon className="size-4" />
+                                        ) : (
+                                            <LockIcon className="size-4" />
+                                        )}
+                                        {field.value ? "Public" : "Private"}
+                                    </FormLabel>
+                                    <FormDescription>
+                                        {field.value
+                                            ? "Anyone can read it, even without signing in. Everything it is made with must be public too, including the sub-setups created below."
+                                            : "Only you can see it."}
+                                    </FormDescription>
+                                </div>
+                            </FormItem>
+                        )}
+                    />
+                    {isPublic && linkedPrivate.length > 0 && (
+                        <p className="text-sm text-muted-foreground">
+                            <LockIcon className="mr-1 inline size-3.5" />
+                            {linkedPrivate.map((s) => s.label).join(", ")}{" "}
+                            {linkedPrivate.length === 1 ? "is" : "are"} private:
+                            you will be asked to make{" "}
+                            {linkedPrivate.length === 1 ? "it" : "them"} public
+                            when saving.
+                        </p>
+                    )}
+                </section>
+
+                <section className="form-section">
                     <h2 className="form-section-title">In the index</h2>
                     <FormField
                         control={form.control}
@@ -274,7 +325,8 @@ export const SetupForm = ({
                                 <FormLabel>Made with</FormLabel>
                                 <FormControl>
                                     <SubSetupPicker
-                                        setups={setups}
+                                        publicSetups={publicSetups}
+                                        privateSetups={privateSetups}
                                         value={field.value}
                                         onChange={field.onChange}
                                     />

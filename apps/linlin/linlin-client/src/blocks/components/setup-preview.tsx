@@ -1,4 +1,3 @@
-import { photoUrl } from "@/api/setups";
 import { formatDuration } from "@/utils/format";
 import type { SetupWithPhotos } from "@monsieurtis/linlin-interfaces/domain/setup.entity";
 import { Link } from "@tanstack/react-router";
@@ -15,7 +14,8 @@ export const SetupPreview = ({ setup }: { setup: SetupWithPhotos }) => {
             className="setup-preview"
         >
             <PhotoFrame
-                src={cover ? photoUrl(cover) : undefined}
+                photo={cover}
+                isPrivate={!setup.isPublic}
                 alt={setup.label}
                 className="setup-preview-photo"
             />

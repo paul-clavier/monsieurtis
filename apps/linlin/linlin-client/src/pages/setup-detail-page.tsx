@@ -2,9 +2,12 @@ import { setupQueryOptions } from "@/api/setups";
 import { SetupMeta } from "@/blocks/components/setup-meta";
 import { SetupPreview } from "@/blocks/components/setup-preview";
 import { TagGroups } from "@/blocks/components/tag-groups";
+import { VisibilityBadge } from "@/blocks/components/visibility-badge";
 import { PhotoGallery } from "@/blocks/photo-gallery";
+import { VisibilityControl } from "@/blocks/visibility-control";
 import { formatDuration } from "@/utils/format";
 import type { Setup } from "@monsieurtis/linlin-interfaces/domain/setup.entity";
+import { useAuth } from "@monsieurtis/ory-react";
 import { Button } from "@monsieurtis/ui/components/button";
 import { useSuspenseQuery } from "@tanstack/react-query";
 import { getRouteApi, Link } from "@tanstack/react-router";
@@ -38,6 +41,8 @@ const SetupLinks = ({ title, setups }: { title: string; setups: Setup[] }) =>
 export const SetupDetailPage = () => {
     const { setupId } = route.useParams();
     const { data: setup } = useSuspenseQuery(setupQueryOptions(setupId));
+    const { user } = useAuth();
+    const isOwner = user?.sub === setup.ownerId;
     const isRoot = setup.parentSetups.length === 0;
 
     return (
@@ -50,9 +55,11 @@ export const SetupDetailPage = () => {
             </Button>
             <article className="surface sheet">
                 <header className="flex flex-col items-center gap-4 text-center">
-                    {isRoot && (
-                        <span className="root-tag mx-auto">Root setup</span>
-                    )}
+                    <div className="flex flex-wrap items-center justify-center gap-2">
+                        {isRoot && <span className="root-tag">Root setup</span>}
+                        <VisibilityBadge setup={setup} />
+                        {isOwner && <VisibilityControl setup={setup} />}
+                    </div>
                     <h1 className="heading">{setup.label}</h1>
                     <p className="font-mono text-xs text-muted-foreground">
                         {setup.name}
@@ -90,6 +97,8 @@ export const SetupDetailPage = () => {
                             setupId={setup.id}
                             label={setup.label}
                             photos={setup.photos}
+                            isPrivate={!setup.isPublic}
+                            editable={isOwner}
                         />
                     </div>
                     <aside className="flex flex-col gap-8">

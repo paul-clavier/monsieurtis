@@ -366,6 +366,30 @@ h1.heading {
     left: 0.5rem;
 }
 
+.private-tag {
+    position: absolute;
+    top: 0.5rem;
+    right: 0.5rem;
+    display: inline-flex;
+    align-items: center;
+    gap: 0.3rem;
+    padding: 0.22rem 0.6rem;
+    font-size: 0.71rem;
+    font-weight: 600;
+    letter-spacing: 0.04em;
+    text-transform: uppercase;
+    font-family: var(--font-ui);
+    color: var(--background);
+    background: rgb(40 36 30 / 78%);
+    border-radius: 9999px;
+    backdrop-filter: blur(6px);
+}
+
+.private-tag svg {
+    width: 0.75rem;
+    height: 0.75rem;
+}
+
 .setup-meta {
     display: flex;
     flex-wrap: wrap;

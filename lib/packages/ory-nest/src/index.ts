@@ -1,15 +1,20 @@
 /**
  * NestJS integration for the Ory stack.
  *
- * Apps that need per-request access checks pull in `KetoAccessGuard` and
- * decorate handlers with `@RequireAppAccess('linlin')`. The guard reads the
- * authenticated user's Kratos identity ID from `request.user.sub` (populated
- * by the upstream OIDC strategy) and queries Keto.
+ * Authentication — `OidcModule.forRoot({ issuerUrl, clientId })` turns the
+ * API into a resource server for one Hydra client: a global guard validates
+ * `Authorization: Bearer <jwt>` offline against Hydra's JWKS and sets
+ * `request.user.sub` to the Kratos identity ID. `@RequireAuth()` makes a route
+ * sign-in only; `@CurrentUser()` injects the principal (or `null`).
  *
- * On deny it issues a 302 to the canonical Crocus denied page, so SPA users
- * land back on the SSO console with a friendly message and the app launcher.
+ * App access — `KetoAccessGuard` + `@RequireAppAccess('linlin')` query Keto
+ * for `app:<id>#access@user:<sub>` and redirect to the Crocus denied page.
  */
 
 export * from "./decorators/require-app-access.decorator";
 export * from "./guards/keto-access.guard";
+export * from "./oidc/auth.decorators";
+export * from "./oidc/oidc-auth.guard";
+export * from "./oidc/oidc.module";
+export * from "./oidc/oidc.tokens";
 export * from "./ory.module";

@@ -23,6 +23,8 @@
         "@monsieurtis/core": "workspace:*",
         "@monsieurtis/linlin-interfaces": "workspace:*",
         "@monsieurtis/nest-rest-crud": "workspace:*",
+        "@monsieurtis/ory": "workspace:*",
+        "@monsieurtis/ory-nest": "workspace:*",
         "@monsieurtis/prisma": "workspace:*",
         "@nestjs/common": "catalog:nest",
         "@nestjs/core": "catalog:nest",

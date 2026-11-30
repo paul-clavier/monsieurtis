@@ -108,6 +108,7 @@
         "@hookform/resolvers": "catalog:forms",
         "@monsieurtis/core": "workspace:*",
         "@monsieurtis/linlin-interfaces": "workspace:*",
+        "@monsieurtis/ory-react": "workspace:*",
         "@monsieurtis/ui": "workspace:*",
         "@tailwindcss/vite": "catalog:tailwind",
         "@tanstack/react-devtools": "catalog:tanstack",
@@ -151,6 +152,8 @@
         "@monsieurtis/core": "workspace:*",
         "@monsieurtis/linlin-interfaces": "workspace:*",
         "@monsieurtis/nest-rest-crud": "workspace:*",
+        "@monsieurtis/ory": "workspace:*",
+        "@monsieurtis/ory-nest": "workspace:*",
         "@monsieurtis/prisma": "workspace:*",
         "@nestjs/common": "catalog:nest",
         "@nestjs/core": "catalog:nest",
@@ -249,6 +252,9 @@
     "lib/packages/ory": {
       "name": "@monsieurtis/ory",
       "version": "0.0.0",
+      "dependencies": {
+        "jose": "catalog:auth",
+      },
       "devDependencies": {
         "@monsieurtis/eslint-config": "workspace:*",
         "@monsieurtis/tsconfig": "workspace:*",
@@ -366,6 +372,9 @@
     },
   },
   "catalogs": {
+    "auth": {
+      "jose": "6.1.0",
+    },
     "build": {
       "@vitejs/plugin-react": "6.0.1",
       "jsdom": "28.1.0",
@@ -2045,6 +2054,8 @@
     "jest-worker": ["jest-worker@27.5.1", "", { "dependencies": { "@types/node": "*", "merge-stream": "^2.0.0", "supports-color": "^8.0.0" } }, "sha512-7vuh85V5cdDofPyxn58nrPjBktZo0u9x1g8WtjQol+jZDaE+fhN+cIvTj11GndBnMnyfrUOG1sZQxCdjKh+DKg=="],
 
     "jiti": ["jiti@2.7.0", "", { "bin": { "jiti": "lib/jiti-cli.mjs" } }, "sha512-AC/7JofJvZGrrneWNaEnJeOLUx+JlGt7tNa0wZiRPT4MY1wmfKjt2+6O2p2uz2+skll8OZZmJMNqeke7kKbNgQ=="],
+
+    "jose": ["jose@6.1.0", "", {}, "sha512-TTQJyoEoKcC1lscpVDCSsVgYzUDg/0Bt3WE//WiTPK6uOCQC2KZS4MpugbMWt/zyjkopgZoXhZuCi00gLudfUA=="],
 
     "js-tokens": ["js-tokens@4.0.0", "", {}, "sha512-RdJUflcE3cUzKiMqQgsCu06FPu9UdIJO0beYbPhHN4k6apgJtifcoCtT9bcxOpYBtpD2kCM6Sbzg4CausW/PKQ=="],
 

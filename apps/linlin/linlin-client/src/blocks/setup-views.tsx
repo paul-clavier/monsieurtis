@@ -4,6 +4,7 @@ import type {
     SetupView,
     TagMatch,
 } from "@monsieurtis/linlin-interfaces/domain/setup-view.entity";
+import { useAuth } from "@monsieurtis/ory-react";
 import { Button } from "@monsieurtis/ui/components/button";
 import { Input } from "@monsieurtis/ui/components/input";
 import {
@@ -62,6 +63,7 @@ const EMPTY: FilterState = {
 };
 
 export const SetupViews = ({ views, current, onApply }: SetupViewsProps) => {
+    const { isAuthenticated } = useAuth();
     const [name, setName] = useState("");
     const [open, setOpen] = useState(false);
     const createView = useCreateView();
@@ -130,7 +132,8 @@ export const SetupViews = ({ views, current, onApply }: SetupViewsProps) => {
                     </button>
                 </span>
             ))}
-            {!isEmpty && !activeView && (
+            {/* Views are personal: saving one needs an account. */}
+            {isAuthenticated && !isEmpty && !activeView && (
                 <Popover open={open} onOpenChange={setOpen}>
                     <PopoverTrigger asChild>
                         <button type="button" className="view-save">

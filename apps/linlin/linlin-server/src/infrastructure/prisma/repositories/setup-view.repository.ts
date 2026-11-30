@@ -1,3 +1,4 @@
+import type { SetupViewRepository } from "@/domain/setup-view/setup-view.repository";
 import { Prisma } from "@/infrastructure/prisma/generated/client";
 import { PrismaService } from "@/infrastructure/prisma/prisma.service";
 import {
@@ -13,6 +14,7 @@ export type SetupViewRow = Prisma.SetupViewModel;
 
 export const mapSetupView = (row: SetupViewRow): SetupView => ({
     id: row.id,
+    ownerId: row.ownerId,
     name: row.name,
     query: row.query,
     tagNames: row.tagNames,
@@ -21,12 +23,16 @@ export const mapSetupView = (row: SetupViewRow): SetupView => ({
 });
 
 @Injectable()
-export class PrismaSetupViewRepository extends PrismaCommonRepository<
-    SetupView,
-    SetupViewRow,
-    Record<string, never>,
-    SetupViewFilters
-> {
+export class PrismaSetupViewRepository
+    extends PrismaCommonRepository<
+        SetupView,
+        SetupViewRow,
+        Record<string, never>,
+        SetupViewFilters,
+        Prisma.SetupViewWhereInput
+    >
+    implements SetupViewRepository
+{
     constructor(private readonly prisma: PrismaService) {
         super();
     }
@@ -37,5 +43,15 @@ export class PrismaSetupViewRepository extends PrismaCommonRepository<
 
     protected mapBase = mapSetupView;
 
-    protected readonly filters = {};
+    protected readonly filters = {
+        ownerId: (ownerId: string) => ({ ownerId }),
+    };
+
+    async reassignOwner(fromOwnerId: string, toOwnerId: string) {
+        const { count } = await this.prisma.setupView.updateMany({
+            where: { ownerId: fromOwnerId },
+            data: { ownerId: toOwnerId },
+        });
+        return count;
+    }
 }

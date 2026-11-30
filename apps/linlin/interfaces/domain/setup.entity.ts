@@ -10,7 +10,17 @@ export interface Setup extends Entity {
     time: number;
     capacity: number | null;
     dressing: string | null;
+    /** Kratos identity ID of the author. */
+    ownerId: string;
+    /**
+     * Readable by everyone, including anonymous visitors. Invariant: every
+     * sub-setup (at any depth) of a public setup is public.
+     */
+    isPublic: boolean;
 }
+
+/** `public`: setups anyone can read. `private`: the viewer's own private setups. */
+export type SetupVisibility = "public" | "private";
 
 export interface SetupIngredient {
     setupId: string;
@@ -39,6 +49,12 @@ export interface SetupFilters {
     tagsAll: string[];
     tagsAny: string[];
     root: boolean;
+    visibility: SetupVisibility;
+    /**
+     * Access scope: public setups plus those owned by this Kratos identity
+     * (`null` = anonymous, public only). Set by the server, never by clients.
+     */
+    visibleTo: string | null;
 }
 
 export type SetupCreate = Mutable<Setup> & {
@@ -47,4 +63,5 @@ export type SetupCreate = Mutable<Setup> & {
     newSubSetups: SetupCreate[];
 };
 
-export type SetupUpdate = Partial<Mutable<Setup>>;
+/** Ownership is fixed at creation. */
+export type SetupUpdate = Partial<Omit<Mutable<Setup>, "ownerId">>;

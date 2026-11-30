@@ -13,6 +13,9 @@
     "exports": {
         ".": "./src/index.ts"
     },
+    "dependencies": {
+        "jose": "catalog:auth"
+    },
     "devDependencies": {
         "@monsieurtis/eslint-config": "workspace:*",
         "@monsieurtis/tsconfig": "workspace:*",

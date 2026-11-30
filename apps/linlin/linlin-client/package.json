@@ -16,6 +16,7 @@
         "@hookform/resolvers": "catalog:forms",
         "@monsieurtis/core": "workspace:*",
         "@monsieurtis/linlin-interfaces": "workspace:*",
+        "@monsieurtis/ory-react": "workspace:*",
         "@monsieurtis/ui": "workspace:*",
         "@tailwindcss/vite": "catalog:tailwind",
         "@tanstack/react-devtools": "catalog:tanstack",

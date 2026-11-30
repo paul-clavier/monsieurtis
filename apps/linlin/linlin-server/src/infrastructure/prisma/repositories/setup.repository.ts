@@ -1,3 +1,8 @@
+import { SetupVisibilityConflictError } from "@/domain/setup/setup.error";
+import type {
+    SetupRepository,
+    SetupWriteOptions,
+} from "@/domain/setup/setup.repository";
 import { Prisma } from "@/infrastructure/prisma/generated/client";
 import { PrismaService } from "@/infrastructure/prisma/prisma.service";
 import { identity } from "@monsieurtis/core";
@@ -8,6 +13,7 @@ import {
     SetupIngredientWithIngredient,
     SetupRelations,
     SetupUpdate,
+    SetupVisibility,
 } from "@monsieurtis/linlin-interfaces/domain/setup.entity";
 import { Tag } from "@monsieurtis/linlin-interfaces/domain/tag.entity";
 import { PrismaCommonRepository } from "@monsieurtis/prisma";
@@ -28,7 +34,45 @@ const mapSetup = (row: SetupRow): Setup => ({
     time: row.time,
     capacity: row.capacity,
     dressing: row.dressing,
+    ownerId: row.ownerId,
+    isPublic: row.isPublic,
 });
+
+/**
+ * The visibility triggers (migration add_setup_ownership) raise
+ * `check_violation` (SQLSTATE 23514). They are deferred, so the error
+ * surfaces at commit, wrapped by the Prisma driver adapter in `cause` (which
+ * drops the constraint name). "Setup" has no other CHECK constraint, so on a
+ * setup write 23514 means the visibility invariant.
+ */
+const CHECK_VIOLATION = "23514";
+
+const isVisibilityViolation = (error: unknown): boolean => {
+    let current: unknown = error;
+    for (let depth = 0; current && depth < 5; depth++) {
+        const { code, originalCode, cause } = current as {
+            code?: unknown;
+            originalCode?: unknown;
+            cause?: unknown;
+        };
+        if (code === CHECK_VIOLATION || originalCode === CHECK_VIOLATION) {
+            return true;
+        }
+        current = cause;
+    }
+    return false;
+};
+
+const translateErrors = async <T>(write: () => Promise<T>): Promise<T> => {
+    try {
+        return await write();
+    } catch (error) {
+        if (isVisibilityViolation(error)) {
+            throw new SetupVisibilityConflictError();
+        }
+        throw error;
+    }
+};
 
 const insensitive = (value: string) => ({
     contains: value,
@@ -36,15 +80,18 @@ const insensitive = (value: string) => ({
 });
 
 @Injectable()
-export class PrismaSetupRepository extends PrismaCommonRepository<
-    Setup,
-    SetupRow,
-    SetupRelations,
-    SetupFilters,
-    Prisma.SetupWhereInput,
-    SetupCreate,
-    SetupUpdate
-> {
+export class PrismaSetupRepository
+    extends PrismaCommonRepository<
+        Setup,
+        SetupRow,
+        SetupRelations,
+        SetupFilters,
+        Prisma.SetupWhereInput,
+        SetupCreate,
+        SetupUpdate
+    >
+    implements SetupRepository
+{
     constructor(private readonly prisma: PrismaService) {
         super();
     }
@@ -113,26 +160,102 @@ export class PrismaSetupRepository extends PrismaCommonRepository<
             isRoot
                 ? { parentSetups: { none: {} } }
                 : { parentSetups: { some: {} } },
+        visibility: (visibility: SetupVisibility) => ({
+            isPublic: visibility === "public",
+        }),
+        visibleTo: (ownerId: string | null) =>
+            ownerId === null
+                ? { isPublic: true }
+                : { OR: [{ isPublic: true }, { ownerId }] },
     };
 
-    override async create(data: SetupCreate): Promise<string> {
-        const row = await this.prisma.setup.create({
-            data: this.toCreateInput(data),
-            select: { id: true },
-        });
-        return row.id;
+    override create(
+        data: SetupCreate,
+        options: SetupWriteOptions = {},
+    ): Promise<string> {
+        return translateErrors(() =>
+            this.prisma.$transaction(async (tx) => {
+                const row = await tx.setup.create({
+                    data: this.toCreateInput(data),
+                    select: { id: true },
+                });
+                await this.publish(tx, options.alsoPublish);
+                return row.id;
+            }),
+        );
     }
 
-    override async createMany(data: SetupCreate[]): Promise<string[]> {
-        const rows = await this.prisma.$transaction(
-            data.map((setup) =>
-                this.prisma.setup.create({
-                    data: this.toCreateInput(setup),
+    override createMany(data: SetupCreate[]): Promise<string[]> {
+        return translateErrors(async () => {
+            const rows = await this.prisma.$transaction(
+                data.map((setup) =>
+                    this.prisma.setup.create({
+                        data: this.toCreateInput(setup),
+                        select: { id: true },
+                    }),
+                ),
+            );
+            return rows.map((row) => row.id);
+        });
+    }
+
+    override update(
+        id: string,
+        data: SetupUpdate,
+        options: SetupWriteOptions = {},
+    ): Promise<string> {
+        return translateErrors(() =>
+            this.prisma.$transaction(async (tx) => {
+                const row = await tx.setup.update({
+                    where: { id },
+                    data,
                     select: { id: true },
-                }),
-            ),
+                });
+                await this.publish(tx, options.alsoPublish);
+                return row.id;
+            }),
         );
-        return rows.map((row) => row.id);
+    }
+
+    override updateMany(ids: string[], data: SetupUpdate): Promise<string[]> {
+        return translateErrors(() => super.updateMany(ids, data));
+    }
+
+    async findDescendants(rootIds: string[]): Promise<Setup[]> {
+        if (rootIds.length === 0) return [];
+        // "_SetupSubSetups": "A" = sub-setup (child), "B" = parent.
+        // UNION (not UNION ALL) makes the walk terminate on cycles.
+        const rows = await this.prisma.$queryRaw<SetupRow[]>`
+            WITH RECURSIVE descendant(id) AS (
+                SELECT edge."A" FROM "_SetupSubSetups" edge
+                WHERE edge."B" = ANY(${rootIds}::uuid[])
+              UNION
+                SELECT edge."A" FROM "_SetupSubSetups" edge
+                JOIN descendant ON edge."B" = descendant.id
+            )
+            SELECT setup.* FROM "Setup" setup
+            JOIN descendant ON setup.id = descendant.id
+        `;
+        return rows.map(mapSetup);
+    }
+
+    async reassignOwner(fromOwnerId: string, toOwnerId: string) {
+        const { count } = await this.prisma.setup.updateMany({
+            where: { ownerId: fromOwnerId },
+            data: { ownerId: toOwnerId },
+        });
+        return count;
+    }
+
+    private async publish(
+        tx: Prisma.TransactionClient,
+        ids: string[] | undefined,
+    ): Promise<void> {
+        if (!ids?.length) return;
+        await tx.setup.updateMany({
+            where: { id: { in: ids } },
+            data: { isPublic: true },
+        });
     }
 
     private toCreateInput({

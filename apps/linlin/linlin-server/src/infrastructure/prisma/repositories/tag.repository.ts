@@ -7,9 +7,13 @@ import { Injectable } from "@nestjs/common";
 export class PrismaTagRepository implements TagRepository {
     constructor(private readonly prisma: PrismaService) {}
 
-    getAll(): Promise<Tag[]> {
+    getAll({ visibleTo }: { visibleTo: string | null }): Promise<Tag[]> {
+        const readable =
+            visibleTo === null
+                ? { isPublic: true }
+                : { OR: [{ isPublic: true }, { ownerId: visibleTo }] };
         return this.prisma.tag.findMany({
-            where: { setups: { some: {} } },
+            where: { setups: { some: readable } },
             orderBy: { name: "asc" },
         });
     }

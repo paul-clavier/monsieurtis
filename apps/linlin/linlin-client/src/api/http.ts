@@ -1,8 +1,11 @@
+import { oidc } from "./auth";
+
 export class ApiError extends Error {
     constructor(
         public readonly status: number,
         message: string,
         public readonly code?: string,
+        public readonly details?: unknown,
     ) {
         super(message);
         this.name = "ApiError";
@@ -12,6 +15,7 @@ export class ApiError extends Error {
 interface ErrorBody {
     message?: string | string[];
     code?: string;
+    details?: unknown;
 }
 
 const readError = async (response: Response): Promise<ApiError> => {
@@ -19,7 +23,35 @@ const readError = async (response: Response): Promise<ApiError> => {
     const message = Array.isArray(body.message)
         ? body.message.join(", ")
         : (body.message ?? response.statusText);
-    return new ApiError(response.status, message, body.code);
+    return new ApiError(response.status, message, body.code, body.details);
+};
+
+/**
+ * `fetch` against the API with the user's access token, when signed in.
+ *
+ * If the API rejects the token (revoked, rotated keys…) we refresh once and
+ * retry. If the session cannot be refreshed it has been dropped, and the
+ * request is retried anonymously so public content keeps working.
+ */
+export const apiFetch = async (
+    path: string,
+    init: RequestInit = {},
+): Promise<Response> => {
+    const send = (token: string | null) =>
+        fetch(`/api${path}`, {
+            ...init,
+            headers: {
+                ...init.headers,
+                ...(token && { Authorization: `Bearer ${token}` }),
+            },
+        });
+
+    const token = await oidc.getAccessToken();
+    const response = await send(token);
+    if (response.status !== 401 || !token) return response;
+
+    const refreshed = await oidc.refreshAfterRejection(token);
+    return send(refreshed);
 };
 
 export const request = async <T>(
@@ -27,7 +59,7 @@ export const request = async <T>(
     init?: RequestInit & { json?: unknown },
 ): Promise<T> => {
     const { json, ...rest } = init ?? {};
-    const response = await fetch(`/api${path}`, {
+    const response = await apiFetch(path, {
         ...rest,
         headers:
             json === undefined

@@ -1,3 +1,4 @@
+import { assertSignedIn, type Viewer } from "@/domain/auth/viewer";
 import {
     PHOTO_STORAGE,
     SETUP_PHOTO_REPOSITORY,
@@ -10,6 +11,7 @@ import {
     MAX_PHOTO_BYTES,
 } from "@/domain/setup-photo/setup-photo.error";
 import type { SetupPhotoRepository } from "@/domain/setup-photo/setup-photo.repository";
+import { assertCanEdit } from "@/domain/setup/setup.access";
 import { SetupNotFoundError } from "@/domain/setup/setup.error";
 import type { SetupRepository } from "@/domain/setup/setup.repository";
 import { SetupPhoto } from "@monsieurtis/linlin-interfaces/domain/setup-photo.entity";
@@ -18,6 +20,7 @@ import { randomUUID } from "node:crypto";
 import { UseCase } from "../use-case";
 
 export interface UploadSetupPhotoPort {
+    viewer: Viewer;
     setupId: string;
     content: Uint8Array;
     contentType: string;
@@ -53,6 +56,7 @@ export class UploadSetupPhotoUseCase implements UseCase<
     ) {}
 
     async execute(port: UploadSetupPhotoPort): Promise<UploadSetupPhotoResult> {
+        assertSignedIn(port.viewer);
         if (!isAcceptedType(port.contentType)) {
             throw new InvalidPhotoError(
                 `Unsupported photo type "${port.contentType}"`,
@@ -67,6 +71,7 @@ export class UploadSetupPhotoUseCase implements UseCase<
 
         const setup = await this.setupRepository.getOne(port.setupId);
         if (!setup) throw new SetupNotFoundError({ id: port.setupId });
+        assertCanEdit(port.viewer, setup);
 
         const key = `setups/${setup.id}/${randomUUID()}.${EXTENSIONS[port.contentType]}`;
         await this.photoStorage.put(key, port.content, port.contentType);

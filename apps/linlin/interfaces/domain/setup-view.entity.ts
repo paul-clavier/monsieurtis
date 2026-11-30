@@ -4,6 +4,8 @@ export type TagMatch = "any" | "all";
 export type SetupScope = "all" | "root" | "nested";
 
 export interface SetupView extends Entity {
+    /** Kratos identity ID — saved views are personal. */
+    ownerId: string;
     name: string;
     query: string | null;
     tagNames: string[];
@@ -11,6 +13,8 @@ export interface SetupView extends Entity {
     scope: SetupScope;
 }
 
-export type SetupViewFilters = Record<string, never>;
+export interface SetupViewFilters {
+    ownerId: string;
+}
 
 export type SetupViewCreate = Mutable<SetupView>;

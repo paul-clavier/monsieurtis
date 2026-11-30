@@ -1,0 +1,542 @@
+/* eslint-disable @typescript-eslint/require-await -- in-memory fakes of async ports */
+import type { Viewer } from "@/domain/auth/viewer";
+import type { PhotoStorage } from "@/domain/setup-photo/photo-storage.client";
+import { AuthenticationRequiredError, ForbiddenError } from "@/utils/errors";
+import type {
+    Setup,
+    SetupCreate,
+    SetupFilters,
+} from "@monsieurtis/linlin-interfaces/domain/setup.entity";
+import type { SetupCreateDTO } from "@monsieurtis/linlin-interfaces/dto/setup.dto";
+import { randomUUID } from "node:crypto";
+import { beforeEach, describe, expect, it } from "vitest";
+import {
+    InvalidSubSetupVisibilityError,
+    SetupHasPrivateDescendantsError,
+    SetupNotFoundError,
+    SetupUsedByPublicSetupsError,
+} from "./setup.error";
+import type { SetupRepository, SetupWriteOptions } from "./setup.repository";
+import { SetupUseCases } from "./setup.use-cases";
+
+/**
+ * In-memory SetupRepository. After every write it checks the same invariant
+ * as the DB triggers, so a use case producing an invalid tree fails loudly.
+ */
+class FakeSetupRepository {
+    setups = new Map<string, Setup>();
+    /** parent id → child ids */
+    edges = new Map<string, Set<string>>();
+
+    seed(setup: Partial<Setup> & Pick<Setup, "label" | "ownerId">): Setup {
+        const row: Setup = {
+            id: randomUUID(),
+            name: setup.label.toLowerCase().replace(/\W+/g, "-"),
+            description: "",
+            time: 10,
+            capacity: null,
+            dressing: null,
+            isPublic: false,
+            ...setup,
+        };
+        this.setups.set(row.id, row);
+        return row;
+    }
+
+    link(parent: Setup, child: Setup) {
+        const children = this.edges.get(parent.id) ?? new Set<string>();
+        children.add(child.id);
+        this.edges.set(parent.id, children);
+    }
+
+    private children(id: string): Setup[] {
+        return [...(this.edges.get(id) ?? [])].map((c) => this.setups.get(c)!);
+    }
+
+    private parents(id: string): Setup[] {
+        return [...this.edges.entries()]
+            .filter(([, children]) => children.has(id))
+            .map(([parent]) => this.setups.get(parent)!);
+    }
+
+    private assertInvariant() {
+        for (const setup of this.setups.values()) {
+            if (!setup.isPublic) continue;
+            for (const child of this.children(setup.id)) {
+                if (!child.isPublic) {
+                    throw new Error(
+                        `INVARIANT: public ${setup.label} contains private ${child.label}`,
+                    );
+                }
+            }
+        }
+    }
+
+    private matches(setup: Setup, filter: Partial<SetupFilters>): boolean {
+        if (filter.name !== undefined && setup.name !== filter.name) {
+            return false;
+        }
+        if (
+            filter.visibility !== undefined &&
+            setup.isPublic !== (filter.visibility === "public")
+        ) {
+            return false;
+        }
+        if (
+            filter.visibleTo !== undefined &&
+            !setup.isPublic &&
+            setup.ownerId !== filter.visibleTo
+        ) {
+            return false;
+        }
+        return true;
+    }
+
+    getOne = async (id: string, query?: { include?: readonly string[] }) => {
+        const setup = this.setups.get(id);
+        if (!setup) return null;
+        const include = query?.include ?? [];
+        return {
+            ...setup,
+            ...(include.includes("subSetups") && {
+                subSetups: this.children(id),
+            }),
+            ...(include.includes("parentSetups") && {
+                parentSetups: this.parents(id).map((p) => ({
+                    ...p,
+                    photos: [],
+                })),
+            }),
+            ...(include.includes("photos") && { photos: [] }),
+        };
+    };
+
+    getAll = async (query?: {
+        filters?: Partial<SetupFilters>[];
+        include?: readonly string[];
+    }) => {
+        const filters = query?.filters?.length ? query.filters : [{}];
+        const rows = [...this.setups.values()].filter((setup) =>
+            filters.some((filter) => this.matches(setup, filter)),
+        );
+        return Promise.all(rows.map((row) => this.getOne(row.id, query)));
+    };
+
+    getPage = async () => {
+        throw new Error("not used");
+    };
+
+    create = async (data: SetupCreate, options: SetupWriteOptions = {}) => {
+        const insert = (node: SetupCreate): Setup => {
+            // Like Prisma, reject anything that is not a column or relation.
+            const allowed = new Set([
+                "name",
+                "label",
+                "description",
+                "time",
+                "capacity",
+                "dressing",
+                "ownerId",
+                "isPublic",
+                "tagNames",
+                "subSetupIds",
+                "newSubSetups",
+            ]);
+            const unknown = Object.keys(node).filter((k) => !allowed.has(k));
+            if (unknown.length)
+                throw new Error(`Unknown argument ${unknown.join(", ")}`);
+            const { tagNames, subSetupIds, newSubSetups, ...fields } = node;
+            void tagNames;
+            const row = this.seed(fields);
+            for (const childId of subSetupIds) {
+                this.link(row, this.setups.get(childId)!);
+            }
+            for (const child of newSubSetups) this.link(row, insert(child));
+            return row;
+        };
+        const root = insert(data);
+        this.publish(options.alsoPublish);
+        this.assertInvariant();
+        return root.id;
+    };
+
+    update = async (
+        id: string,
+        data: Partial<Setup>,
+        options: SetupWriteOptions = {},
+    ) => {
+        this.setups.set(id, { ...this.setups.get(id)!, ...data });
+        this.publish(options.alsoPublish);
+        this.assertInvariant();
+        return id;
+    };
+
+    delete = async (id: string) => {
+        this.setups.delete(id);
+        this.edges.delete(id);
+        for (const children of this.edges.values()) children.delete(id);
+        return id;
+    };
+
+    findDescendants = async (rootIds: string[]) => {
+        const seen = new Map<string, Setup>();
+        const walk = (id: string) => {
+            for (const child of this.children(id)) {
+                if (seen.has(child.id)) continue;
+                seen.set(child.id, child);
+                walk(child.id);
+            }
+        };
+        rootIds.forEach(walk);
+        return [...seen.values()];
+    };
+
+    private publish(ids: string[] | undefined) {
+        for (const id of ids ?? []) {
+            this.setups.set(id, { ...this.setups.get(id)!, isPublic: true });
+        }
+    }
+}
+
+const noPhotos: PhotoStorage = {
+    put: async () => undefined,
+    get: async () => null,
+    delete: async () => undefined,
+};
+
+const dto = (
+    label: string,
+    overrides: Partial<SetupCreateDTO> = {},
+): SetupCreateDTO => ({
+    name: `${label.toLowerCase().replace(/\W+/g, "-")}-${randomUUID().slice(0, 8)}`,
+    label,
+    description: "",
+    time: 10,
+    capacity: null,
+    dressing: null,
+    tagNames: [],
+    subSetupIds: [],
+    newSubSetups: [],
+    ...overrides,
+});
+
+const alice: Viewer = { userId: "alice" };
+const bob: Viewer = { userId: "bob" };
+const anonymous: Viewer = null;
+
+describe("SetupUseCases", () => {
+    let repo: FakeSetupRepository;
+    let useCases: SetupUseCases;
+
+    beforeEach(() => {
+        repo = new FakeSetupRepository();
+        useCases = new SetupUseCases(
+            repo as unknown as SetupRepository,
+            noPhotos,
+        );
+    });
+
+    describe("reads", () => {
+        it("shows anonymous visitors public setups only", async () => {
+            repo.seed({ label: "Public", ownerId: "alice", isPublic: true });
+            repo.seed({ label: "Private", ownerId: "alice" });
+
+            const labels = (await useCases.getAll(anonymous)).map(
+                (s) => s.label,
+            );
+            expect(labels).toEqual(["Public"]);
+        });
+
+        it("shows a user public setups plus their own private ones", async () => {
+            repo.seed({ label: "Public", ownerId: "bob", isPublic: true });
+            repo.seed({ label: "Mine", ownerId: "alice" });
+            repo.seed({ label: "Bob's", ownerId: "bob" });
+
+            const labels = (await useCases.getAll(alice)).map((s) => s.label);
+            expect(labels.sort()).toEqual(["Mine", "Public"]);
+        });
+
+        it("keeps the scope when the client sends OR-ed filter branches", async () => {
+            const secret = repo.seed({ label: "Secret", ownerId: "bob" });
+
+            const result = await useCases.getAll(alice, {
+                filters: [{ name: secret.name }, { visibility: "private" }],
+            });
+            expect(result).toEqual([]);
+        });
+
+        it("browses public and private separately", async () => {
+            repo.seed({ label: "Pub", ownerId: "alice", isPublic: true });
+            repo.seed({ label: "Priv", ownerId: "alice" });
+            repo.seed({ label: "Other priv", ownerId: "bob" });
+
+            const pub = await useCases.getAll(alice, {
+                filters: [{ visibility: "public" }],
+            });
+            const priv = await useCases.getAll(alice, {
+                filters: [{ visibility: "private" }],
+            });
+            expect(pub.map((s) => s.label)).toEqual(["Pub"]);
+            expect(priv.map((s) => s.label)).toEqual(["Priv"]);
+        });
+
+        it("hides someone else's private setup as not found", async () => {
+            const secret = repo.seed({ label: "Secret", ownerId: "bob" });
+            expect(await useCases.getOne(alice, secret.id)).toBeNull();
+            expect(await useCases.getOne(anonymous, secret.id)).toBeNull();
+            expect(await useCases.getOne(bob, secret.id)).not.toBeNull();
+        });
+
+        it("filters unreadable parents out of a public setup", async () => {
+            const sauce = repo.seed({
+                label: "Sauce",
+                ownerId: "alice",
+                isPublic: true,
+            });
+            const secretPizza = repo.seed({ label: "Pizza", ownerId: "bob" });
+            repo.link(secretPizza, sauce);
+
+            const asAnon = await useCases.getOne(anonymous, sauce.id, {
+                include: ["parentSetups"],
+            });
+            const asBob = await useCases.getOne(bob, sauce.id, {
+                include: ["parentSetups"],
+            });
+            expect(asAnon?.parentSetups).toEqual([]);
+            expect(asBob?.parentSetups.map((s) => s.label)).toEqual(["Pizza"]);
+        });
+    });
+
+    describe("create", () => {
+        it("requires sign-in", async () => {
+            await expect(
+                useCases.create(anonymous, {
+                    ...dto("X"),
+                    publishDescendants: false,
+                }),
+            ).rejects.toBeInstanceOf(AuthenticationRequiredError);
+        });
+
+        it("defaults to private and stamps the owner on the whole tree", async () => {
+            const id = await useCases.create(alice, {
+                ...dto("Pizza", { newSubSetups: [dto("Dough")] }),
+                publishDescendants: false,
+            });
+            for (const setup of repo.setups.values()) {
+                expect(setup.ownerId).toBe("alice");
+                expect(setup.isPublic).toBe(false);
+            }
+            expect(repo.setups.get(id)?.label).toBe("Pizza");
+        });
+
+        it("makes new sub-setups of a public setup public", async () => {
+            await useCases.create(alice, {
+                ...dto("Pizza", {
+                    isPublic: true,
+                    newSubSetups: [
+                        dto("Dough", { newSubSetups: [dto("Yeast")] }),
+                    ],
+                }),
+                publishDescendants: false,
+            });
+            expect([...repo.setups.values()].every((s) => s.isPublic)).toBe(
+                true,
+            );
+        });
+
+        it("rejects a private new sub-setup under a public one", async () => {
+            await expect(
+                useCases.create(alice, {
+                    ...dto("Pizza", {
+                        isPublic: true,
+                        newSubSetups: [dto("Dough", { isPublic: false })],
+                    }),
+                    publishDescendants: false,
+                }),
+            ).rejects.toBeInstanceOf(InvalidSubSetupVisibilityError);
+        });
+
+        it("can link public setups and the viewer's own private ones", async () => {
+            const pub = repo.seed({
+                label: "Pub",
+                ownerId: "bob",
+                isPublic: true,
+            });
+            const mine = repo.seed({ label: "Mine", ownerId: "alice" });
+            await useCases.create(alice, {
+                ...dto("Pizza", { subSetupIds: [pub.id, mine.id] }),
+                publishDescendants: false,
+            });
+        });
+
+        it("cannot link someone else's private setup", async () => {
+            const secret = repo.seed({ label: "Secret", ownerId: "bob" });
+            await expect(
+                useCases.create(alice, {
+                    ...dto("Pizza", { subSetupIds: [secret.id] }),
+                    publishDescendants: false,
+                }),
+            ).rejects.toBeInstanceOf(SetupNotFoundError);
+        });
+
+        it("refuses a public setup over private sub-setups, naming them", async () => {
+            const dough = repo.seed({ label: "Dough", ownerId: "alice" });
+            const yeast = repo.seed({ label: "Yeast", ownerId: "alice" });
+            repo.link(dough, yeast);
+
+            const error = await useCases
+                .create(alice, {
+                    ...dto("Pizza", {
+                        isPublic: true,
+                        subSetupIds: [dough.id],
+                    }),
+                    publishDescendants: false,
+                })
+                .catch((e: unknown) => e);
+            expect(error).toBeInstanceOf(SetupHasPrivateDescendantsError);
+            const { details } = error as SetupHasPrivateDescendantsError;
+            expect(details.canPublishAll).toBe(true);
+            expect(
+                details.ownPrivateDescendants.map((s) => s.label).sort(),
+            ).toEqual(["Dough", "Yeast"]);
+            expect(repo.setups.size).toBe(2); // nothing written
+        });
+
+        it("publishes the private sub-tree when asked", async () => {
+            const dough = repo.seed({ label: "Dough", ownerId: "alice" });
+            const yeast = repo.seed({ label: "Yeast", ownerId: "alice" });
+            repo.link(dough, yeast);
+
+            await useCases.create(alice, {
+                ...dto("Pizza", { isPublic: true, subSetupIds: [dough.id] }),
+                publishDescendants: true,
+            });
+            expect(repo.setups.get(dough.id)?.isPublic).toBe(true);
+            expect(repo.setups.get(yeast.id)?.isPublic).toBe(true);
+        });
+    });
+
+    describe("update", () => {
+        it("is owner-only", async () => {
+            const pub = repo.seed({
+                label: "Pub",
+                ownerId: "bob",
+                isPublic: true,
+            });
+            const secret = repo.seed({ label: "Secret", ownerId: "bob" });
+
+            await expect(
+                useCases.update(alice, pub.id, {
+                    label: "Hacked",
+                    publishDescendants: false,
+                }),
+            ).rejects.toBeInstanceOf(ForbiddenError);
+            await expect(
+                useCases.update(alice, secret.id, {
+                    label: "Hacked",
+                    publishDescendants: false,
+                }),
+            ).rejects.toBeInstanceOf(SetupNotFoundError);
+        });
+
+        it("publishing needs every descendant public", async () => {
+            const pizza = repo.seed({ label: "Pizza", ownerId: "alice" });
+            const dough = repo.seed({ label: "Dough", ownerId: "alice" });
+            const yeast = repo.seed({ label: "Yeast", ownerId: "alice" });
+            repo.link(pizza, dough);
+            repo.link(dough, yeast);
+
+            await expect(
+                useCases.update(alice, pizza.id, {
+                    isPublic: true,
+                    publishDescendants: false,
+                }),
+            ).rejects.toBeInstanceOf(SetupHasPrivateDescendantsError);
+
+            await useCases.update(alice, pizza.id, {
+                isPublic: true,
+                publishDescendants: true,
+            });
+            expect(
+                [pizza, dough, yeast].map(
+                    (s) => repo.setups.get(s.id)?.isPublic,
+                ),
+            ).toEqual([true, true, true]);
+        });
+
+        it("never publishes someone else's private setup", async () => {
+            const pizza = repo.seed({ label: "Pizza", ownerId: "alice" });
+            const bobs = repo.seed({ label: "Bob's", ownerId: "bob" });
+            repo.link(pizza, bobs); // bob made it private after it was linked
+
+            const error = await useCases
+                .update(alice, pizza.id, {
+                    isPublic: true,
+                    publishDescendants: true,
+                })
+                .catch((e: unknown) => e);
+            expect(error).toBeInstanceOf(SetupHasPrivateDescendantsError);
+            const { details } = error as SetupHasPrivateDescendantsError;
+            expect(details).toEqual({
+                ownPrivateDescendants: [],
+                foreignPrivateCount: 1,
+                canPublishAll: false,
+            });
+            expect(repo.setups.get(bobs.id)?.isPublic).toBe(false);
+        });
+
+        it("cannot make private a setup used by a public one", async () => {
+            const pizza = repo.seed({
+                label: "Pizza",
+                ownerId: "bob",
+                isPublic: true,
+            });
+            const sauce = repo.seed({
+                label: "Sauce",
+                ownerId: "alice",
+                isPublic: true,
+            });
+            repo.link(pizza, sauce);
+
+            const error = await useCases
+                .update(alice, sauce.id, {
+                    isPublic: false,
+                    publishDescendants: false,
+                })
+                .catch((e: unknown) => e);
+            expect(error).toBeInstanceOf(SetupUsedByPublicSetupsError);
+            expect(
+                (error as SetupUsedByPublicSetupsError).details.publicParents,
+            ).toEqual([{ id: pizza.id, label: "Pizza" }]);
+        });
+
+        it("can make private a setup used only by private ones", async () => {
+            const pizza = repo.seed({ label: "Pizza", ownerId: "alice" });
+            const sauce = repo.seed({
+                label: "Sauce",
+                ownerId: "alice",
+                isPublic: true,
+            });
+            repo.link(pizza, sauce);
+            await useCases.update(alice, sauce.id, {
+                isPublic: false,
+                publishDescendants: false,
+            });
+            expect(repo.setups.get(sauce.id)?.isPublic).toBe(false);
+        });
+    });
+
+    describe("delete", () => {
+        it("is owner-only", async () => {
+            const pub = repo.seed({
+                label: "Pub",
+                ownerId: "bob",
+                isPublic: true,
+            });
+            await expect(useCases.delete(alice, pub.id)).rejects.toBeInstanceOf(
+                ForbiddenError,
+            );
+            await expect(useCases.delete(bob, pub.id)).resolves.toBe(pub.id);
+        });
+    });
+});
