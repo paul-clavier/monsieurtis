@@ -14,6 +14,7 @@ import {
 } from "@monsieurtis/ui/components/card";
 import { createFileRoute, redirect, useNavigate } from "@tanstack/react-router";
 import { createServerFn } from "@tanstack/react-start";
+import { useState } from "react";
 import { z } from "zod";
 
 import { hydraAdmin, ketoRead, kratosAdmin } from "../server/ory";
@@ -92,10 +93,7 @@ const acceptConsent = createServerFn({ method: "POST" })
             consent.client.client_id,
         );
         if (!allowed) {
-            throw redirect({
-                to: "/denied",
-                search: { app: consent.client.client_id },
-            });
+            return { denied: true as const, appId: consent.client.client_id };
         }
 
         const result = await acceptConsentRequest(
@@ -115,8 +113,11 @@ const acceptConsent = createServerFn({ method: "POST" })
             },
         );
 
-        // Hydra hands us the URL to send the browser to (back to the OAuth client).
-        throw redirect({ href: result.redirect_to });
+        // Hydra hands us the URL to send the browser to (back to the OAuth
+        // client). Returned rather than thrown as a redirect: this server fn is
+        // also called from a click handler, where a thrown redirect only
+        // rejects the promise and the browser never moves.
+        return { denied: false as const, redirectTo: result.redirect_to };
     });
 
 export const Route = createFileRoute("/consent")({
@@ -134,12 +135,19 @@ export const Route = createFileRoute("/consent")({
         // User has access — if Hydra says skip, auto-accept the scopes Hydra
         // already approved.
         if (data.skip) {
-            await acceptConsent({
+            const result = await acceptConsent({
                 data: {
                     consent_challenge: data.consent_challenge,
                     granted_scope: data.requested_scope,
                 },
             });
+            if (result.denied) {
+                throw redirect({
+                    to: "/denied",
+                    search: { app: result.appId },
+                });
+            }
+            throw redirect({ href: result.redirectTo });
         }
 
         return data;
@@ -150,6 +158,31 @@ export const Route = createFileRoute("/consent")({
 function ConsentPage() {
     const data = Route.useLoaderData();
     const navigate = useNavigate();
+    const [submitting, setSubmitting] = useState(false);
+
+    const allow = async () => {
+        setSubmitting(true);
+        try {
+            const result = await acceptConsent({
+                data: {
+                    consent_challenge: data.consent_challenge,
+                    granted_scope: data.requested_scope,
+                },
+            });
+            if (result.denied) {
+                await navigate({
+                    to: "/denied",
+                    search: { app: result.appId },
+                });
+                return;
+            }
+            // Cross-origin (back to the OAuth client): full navigation.
+            window.location.assign(result.redirectTo);
+        } catch (error) {
+            setSubmitting(false);
+            throw error;
+        }
+    };
 
     return (
         <Card className="w-full max-w-md">
@@ -185,16 +218,7 @@ function ConsentPage() {
                     >
                         Cancel
                     </Button>
-                    <Button
-                        onClick={async () => {
-                            await acceptConsent({
-                                data: {
-                                    consent_challenge: data.consent_challenge,
-                                    granted_scope: data.requested_scope,
-                                },
-                            });
-                        }}
-                    >
+                    <Button onClick={allow} disabled={submitting}>
                         Allow
                     </Button>
                 </div>
