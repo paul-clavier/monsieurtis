@@ -1,5 +1,6 @@
 # Defaults for the production deploy. CI (.github/workflows/linlin-cd.yml)
-# overrides `image.tag` and passes `server.secretEnv` from GitHub secrets.
+# overrides `image.tag`. Infra-owned config (object store credentials) comes
+# from `platform-*` Secrets that infra/cloud writes in the namespace.
 
 domain: monsieurtis.com
 
@@ -25,18 +26,17 @@ server:
     port: 8000
     env:
         ENV: production
-        S3_ENDPOINT: https://objectstore.fra1.civo.com
-        S3_REGION: FRA1
+        # Bucket `<app>-<name>` from infra/cloud `apps`; endpoint, region and
+        # keys come from the `platform-object-store` Secret.
         S3_BUCKET: linlin-photos
         S3_FORCE_PATH_STYLE: "true"
         # Auth: the API validates Hydra access tokens issued to the `linlin`
         # client (JWKS fetched from <issuer>/.well-known/jwks.json).
         OIDC_ISSUER_URL: https://oauth.monsieurtis.com
         OIDC_CLIENT_ID: linlin
-    # Rendered into a Secret. Values come from CI, never from this file.
-    secretEnv:
-        S3_ACCESS_KEY_ID: ""
-        S3_SECRET_ACCESS_KEY: ""
+    # App-owned secrets (e.g. third-party API keys), rendered into the
+    # `linlin-server` Secret. Values come from CI, never from this file.
+    secretEnv: {}
     resources:
         requests: { cpu: 50m, memory: 128Mi }
         limits: { cpu: 500m, memory: 384Mi }
