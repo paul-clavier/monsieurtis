@@ -1,12 +1,12 @@
 name: linlin-cd
 
 # Builds the linlin images and deploys the Helm chart (apps/linlin/chart) on
-# every push to linlin_main. Apps deploy with Helm; the platform (cluster,
+# every push to app_linlin_main. Apps deploy with Helm; the platform (cluster,
 # Traefik, CNPG operator, …) stays in OpenTofu — see tofu-cd.yml.
 on:
     push:
         branches:
-            - linlin_main
+            - app_linlin_main
     workflow_dispatch:
 
 permissions:
