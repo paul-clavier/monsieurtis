@@ -59,6 +59,7 @@ export interface SetupFilters {
 
 export type SetupCreate = Mutable<Setup> & {
     tagNames: string[];
+    ingredients: Omit<SetupIngredient, "setupId">[];
     subSetupIds: string[];
     newSubSetups: SetupCreate[];
 };

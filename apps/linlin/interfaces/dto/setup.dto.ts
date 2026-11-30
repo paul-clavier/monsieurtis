@@ -1,16 +1,35 @@
 import { z } from "zod";
+import { IngredientUnit, type IngredientUnitDTO } from "./ingredient.dto";
+import { TagName } from "./tag.dto";
+
+export { TagName };
 
 const csvToArray = (value: unknown): unknown =>
     typeof value === "string"
         ? value.split(",").filter((part) => part.length > 0)
         : value;
 
-export const TagName = z
-    .string()
-    .trim()
-    .min(1)
-    .max(40)
-    .regex(/^[^,]+$/, "Tags cannot contain commas");
+/** An ingredient of a setup, with how much of it goes in. */
+export interface SetupIngredientDTO {
+    ingredientId: string;
+    quantity: number;
+    unit: IngredientUnitDTO;
+}
+
+export const SetupIngredientCreate = z.object({
+    ingredientId: z.uuid("Pick an ingredient"),
+    quantity: z.number("Enter a quantity").positive("Must be more than zero"),
+    unit: IngredientUnit,
+});
+
+const SetupIngredients = z
+    .array(SetupIngredientCreate)
+    .refine(
+        (items) =>
+            new Set(items.map((item) => item.ingredientId)).size ===
+            items.length,
+        "Each ingredient can only be listed once",
+    );
 
 export interface SetupCreateDTO {
     name: string;
@@ -22,11 +41,16 @@ export interface SetupCreateDTO {
     /** Omitted on a nested new sub-setup: inherits its parent's visibility. */
     isPublic?: boolean;
     tagNames: string[];
+    ingredients: SetupIngredientDTO[];
     subSetupIds: string[];
     newSubSetups: SetupCreateDTO[];
 }
 
-export interface SetupCreateInput extends Omit<SetupCreateDTO, "newSubSetups"> {
+export interface SetupCreateInput extends Omit<
+    SetupCreateDTO,
+    "newSubSetups" | "ingredients"
+> {
+    ingredients?: SetupIngredientDTO[];
     newSubSetups?: SetupCreateInput[];
 }
 
@@ -46,6 +70,7 @@ export const SetupCreate = z.object({
     dressing: z.string().trim().nullable(),
     isPublic: z.boolean().optional(),
     tagNames: z.array(TagName),
+    ingredients: SetupIngredients.default([]),
     subSetupIds: z.array(z.uuid()),
     get newSubSetups(): z.ZodDefault<
         z.ZodArray<z.ZodType<SetupCreateDTO, SetupCreateInput>>
@@ -68,6 +93,7 @@ export const SetupCreateBody = SetupCreate.extend({
 
 export const SetupUpdate = SetupCreate.omit({
     tagNames: true,
+    ingredients: true,
     subSetupIds: true,
     newSubSetups: true,
 })

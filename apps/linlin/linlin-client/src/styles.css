@@ -445,23 +445,6 @@ h1.heading {
     text-underline-offset: 3px;
 }
 
-.tag-suggestion {
-    display: inline-flex;
-    align-items: center;
-    gap: 0.2rem;
-    color: var(--muted-foreground);
-    transition: color 120ms ease;
-}
-
-.tag-suggestion:hover {
-    color: var(--foreground);
-}
-
-.tag-suggestion svg {
-    width: 0.7rem;
-    height: 0.7rem;
-}
-
 [data-slot="card"] {
     border-radius: 1.1rem;
 }
