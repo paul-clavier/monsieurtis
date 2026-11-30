@@ -106,29 +106,22 @@ jobs:
                     > "$RUNNER_TEMP/kubeconfig"
                   echo "KUBECONFIG=$RUNNER_TEMP/kubeconfig" >> "$GITHUB_ENV"
 
-            # Secrets go through a values file rather than --set, which would
-            # split on commas and expose them in the process list.
-            - name: Write secret values
-              env:
-                  S3_ACCESS_KEY_ID: ${{ secrets.LINLIN_S3_ACCESS_KEY_ID }}
-                  S3_SECRET_ACCESS_KEY: ${{ secrets.LINLIN_S3_SECRET_ACCESS_KEY }}
-              run: |
-                  umask 077
-                  jq -n '{server: {secretEnv: {
-                      S3_ACCESS_KEY_ID: env.S3_ACCESS_KEY_ID,
-                      S3_SECRET_ACCESS_KEY: env.S3_SECRET_ACCESS_KEY
-                  }}}' > "$RUNNER_TEMP/secrets.json"
+            # Infra-owned config (namespace, object store credentials) is
+            # already in the cluster as `platform-*` Secrets — see infra/APPS.md.
+            # App-owned third-party secrets would be written here to a values
+            # file (never --set) under `server.secretEnv`.
 
+            # The namespace is created by infra/cloud (landing zone), so no
+            # --create-namespace: a missing landing zone fails loudly here.
             # --atomic rolls back on failure. The timeout covers a first install,
             # where the server waits for the CNPG cluster to come up.
             - name: helm upgrade
               run: |
                   helm upgrade --install linlin apps/linlin/chart \
-                      --namespace "$NAMESPACE" --create-namespace \
-                      --values "$RUNNER_TEMP/secrets.json" \
+                      --namespace "$NAMESPACE" \
                       --set image.tag=${{ github.sha }} \
                       --atomic --wait --timeout 10m
 
             - name: Clean up
               if: always()
-              run: rm -f "$RUNNER_TEMP/kubeconfig" "$RUNNER_TEMP/secrets.json"
+              run: rm -f "$RUNNER_TEMP/kubeconfig"
