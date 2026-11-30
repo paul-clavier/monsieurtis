@@ -54,9 +54,9 @@ Optional overrides: `civo_region`, `cluster_name`, `node_size`, `node_count`,
 
 The Cloudflare API token needs:
 
--   `Account → Cloudflare Tunnel → Edit`
--   `Zone → DNS → Edit` on the apex
--   `Zone → Zone → Read` on the apex
+- `Account → Cloudflare Tunnel → Edit`
+- `Zone → DNS → Edit` on the apex
+- `Zone → Zone → Read` on the apex
 
 The Tailscale OAuth client needs scopes `auth_keys:write`, `policy_file:write`,
 `devices:write`, and the single tag `tag:register`. That registrar tag owns the
@@ -115,23 +115,23 @@ hostname to Traefik, which does the actual host-based routing.
 
 ## Verification (post-apply)
 
--   `civo quota show` reflects the limits set via the dashboard
--   `KUBECONFIG=./kubeconfig kubectl get nodes` → `node_count` nodes `Ready`
-    (only works while the laptop has the exit node selected)
--   `kubectl get pods -A` → `traefik`, `cert-manager`, `cloudflared` `Running`
--   `kubectl logs -n cloudflared -l app.kubernetes.io/name=cloudflared` shows
-    8× `Registered tunnel connection` (2 replicas × 4 conns)
--   Cloudflare → Zero Trust → Networks → Tunnels → `<cluster_name>-civo` Healthy
--   Each entry in `var.subdomains` has a proxied CNAME in the Cloudflare zone
--   `kubectl get middleware -n traefik ratelimit` exists
--   Tailscale admin console → `monsieurtis-exit` appears, tagged `tag:monsieurtis`,
-    advertising exit-node routes (auto-approved)
+- `civo quota show` reflects the limits set via the dashboard
+- `KUBECONFIG=./kubeconfig kubectl get nodes` → `node_count` nodes `Ready`
+  (only works while the laptop has the exit node selected)
+- `kubectl get pods -A` → `traefik`, `cert-manager`, `cloudflared` `Running`
+- `kubectl logs -n cloudflared -l app.kubernetes.io/name=cloudflared` shows
+  8× `Registered tunnel connection` (2 replicas × 4 conns)
+- Cloudflare → Zero Trust → Networks → Tunnels → `<cluster_name>-civo` Healthy
+- Each entry in `var.subdomains` has a proxied CNAME in the Cloudflare zone
+- `kubectl get middleware -n traefik ratelimit` exists
+- Tailscale admin console → `monsieurtis-exit` appears, tagged `tag:monsieurtis`,
+  advertising exit-node routes (auto-approved)
 
 ## CI/CD
 
--   PRs to `main` touching `infra/` run `tofu-ci.yml` (fmt, validate, tflint,
-    trivy, and a `tofu plan` posted as a PR comment).
--   Merging `main` into `infra_cloud_main` applies this root via `tofu-cd.yml`.
+- PRs to `main` touching `infra/` run `tofu-ci.yml` (fmt, validate, tflint,
+  trivy, and a `tofu plan` posted as a PR comment).
+- Merging `main` into `infra_cloud_main` applies this root via `tofu-cd.yml`.
 
 CI/CD secrets come from 1Password. Runners reach the kube API only via the
 exit-node `/32`, so the runner itself must be on the tailnet with the exit
@@ -139,7 +139,7 @@ node selected (or run on the exit node).
 
 ## Out of scope
 
--   Civo dashboard steps: quota request, billing alert, virtual card (see
-    [BOOTSTRAP.md](./BOOTSTRAP.md))
--   Cluster workloads beyond the platform helm releases — apps are deployed by
-    their own modules (e.g. [`infra/identity`](../identity))
+- Civo dashboard steps: quota request, billing alert, virtual card (see
+  [BOOTSTRAP.md](./BOOTSTRAP.md))
+- Cluster workloads beyond the platform helm releases — apps are deployed by
+  their own modules (e.g. [`infra/identity`](../identity))

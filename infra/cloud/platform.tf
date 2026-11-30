@@ -22,6 +22,14 @@ resource "helm_release" "traefik" {
     name  = "service.type"
     value = "ClusterIP"
   }
+
+  # Let app IngressRoutes use the shared middlewares published in the
+  # `traefik` namespace (e.g. `traefik/ratelimit`). Without it Traefik drops
+  # any route referencing them and the host 404s. See infra/APPS.md.
+  set {
+    name  = "providers.kubernetesCRD.allowCrossNamespace"
+    value = "true"
+  }
 }
 
 resource "helm_release" "cert_manager" {
