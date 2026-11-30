@@ -9,5 +9,5 @@ This file states all technical decisions that have been made inside the repo. Th
    Example: `infra/cloud/platform.tf`
 
 2. Apps deploy with Helm, the platform with OpenTofu
-   Application workloads ship as an in-repo Helm chart (`apps/<app>/chart`) deployed by a GitHub workflow with `helm upgrade --install` on push to `<app>_main`. OpenTofu keeps owning the platform (cluster, Traefik, cert-manager, CNPG operator, identity stack). Apps get their database as a CNPG `Cluster` in their own chart.
+   Application workloads ship as an in-repo Helm chart (`apps/<app>/chart`) deployed by a GitHub workflow with `helm upgrade --install` on push to `app_<app>_main`. OpenTofu keeps owning the platform (cluster, Traefik, cert-manager, CNPG operator, identity stack). Apps get their database as a CNPG `Cluster` in their own chart.
    Example: `apps/linlin/chart`, `.github/workflows/linlin-cd.yml`
