@@ -46,12 +46,4 @@ export class PrismaSetupViewRepository
     protected readonly filters = {
         ownerId: (ownerId: string) => ({ ownerId }),
     };
-
-    async reassignOwner(fromOwnerId: string, toOwnerId: string) {
-        const { count } = await this.prisma.setupView.updateMany({
-            where: { ownerId: fromOwnerId },
-            data: { ownerId: toOwnerId },
-        });
-        return count;
-    }
 }

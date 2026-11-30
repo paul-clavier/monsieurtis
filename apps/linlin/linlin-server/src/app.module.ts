@@ -1,14 +1,9 @@
 import { OidcModule } from "@monsieurtis/ory-nest";
 import { Module } from "@nestjs/common";
 import { APP_FILTER } from "@nestjs/core";
-import {
-    LINLIN_LEGACY_OWNER_ID,
-    OIDC_CLIENT_ID,
-    OIDC_ISSUER_URL,
-} from "./app.constants";
+import { OIDC_CLIENT_ID, OIDC_ISSUER_URL } from "./app.constants";
 import { AppController } from "./app.controller";
 import { AppService } from "./app.service";
-import { LegacyOwnershipModule } from "./domain/auth/legacy-ownership.module";
 import { IngredientApiModule } from "./presentation/api/ingredient/ingredient.module";
 import { SetupPhotoApiModule } from "./presentation/api/setup-photo/setup-photo.module";
 import { SetupViewApiModule } from "./presentation/api/setup-view/setup-view.module";
@@ -23,7 +18,6 @@ import { DomainExceptionFilter } from "./presentation/errors/domain-exception.fi
             issuerUrl: OIDC_ISSUER_URL,
             clientId: OIDC_CLIENT_ID,
         }),
-        LegacyOwnershipModule.forRoot(LINLIN_LEGACY_OWNER_ID),
         IngredientApiModule,
         SetupApiModule,
         SetupPhotoApiModule,

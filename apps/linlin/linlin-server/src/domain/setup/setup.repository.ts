@@ -30,6 +30,4 @@ export interface SetupRepository extends CommonRepository<
     ): Promise<string>;
     /** Every setup reachable through sub-setup edges, roots excluded. */
     findDescendants(rootIds: string[]): Promise<Setup[]>;
-    /** Moves every setup of `fromOwnerId` to `toOwnerId`; returns the count. */
-    reassignOwner(fromOwnerId: string, toOwnerId: string): Promise<number>;
 }

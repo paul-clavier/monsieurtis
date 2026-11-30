@@ -239,14 +239,6 @@ export class PrismaSetupRepository
         return rows.map(mapSetup);
     }
 
-    async reassignOwner(fromOwnerId: string, toOwnerId: string) {
-        const { count } = await this.prisma.setup.updateMany({
-            where: { ownerId: fromOwnerId },
-            data: { ownerId: toOwnerId },
-        });
-        return count;
-    }
-
     private async publish(
         tx: Prisma.TransactionClient,
         ids: string[] | undefined,

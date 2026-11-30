@@ -1,19 +1,13 @@
 -- Ownership + visibility for setups, ownership for saved views.
---
--- Existing rows predate auth: they become public and are owned by the
--- placeholder 'legacy'. On boot, the server reassigns 'legacy' rows to
--- LINLIN_LEGACY_OWNER_ID when that env var is set (ClaimLegacySetupsService).
--- Kratos identity IDs are UUIDs, so 'legacy' can never collide with a user.
+-- Written for the first deployment: the tables are empty, so the NOT NULL
+-- columns need no backfill.
 
 -- AlterTable
-ALTER TABLE "Setup" ADD COLUMN     "isPublic" BOOLEAN NOT NULL DEFAULT true,
-ADD COLUMN     "ownerId" TEXT NOT NULL DEFAULT 'legacy';
-ALTER TABLE "Setup" ALTER COLUMN "isPublic" SET DEFAULT false;
-ALTER TABLE "Setup" ALTER COLUMN "ownerId" DROP DEFAULT;
+ALTER TABLE "Setup" ADD COLUMN     "isPublic" BOOLEAN NOT NULL DEFAULT false,
+ADD COLUMN     "ownerId" TEXT NOT NULL;
 
 -- AlterTable
-ALTER TABLE "SetupView" ADD COLUMN     "ownerId" TEXT NOT NULL DEFAULT 'legacy';
-ALTER TABLE "SetupView" ALTER COLUMN "ownerId" DROP DEFAULT;
+ALTER TABLE "SetupView" ADD COLUMN     "ownerId" TEXT NOT NULL;
 
 -- CreateIndex
 CREATE INDEX "Setup_ownerId_idx" ON "Setup"("ownerId");

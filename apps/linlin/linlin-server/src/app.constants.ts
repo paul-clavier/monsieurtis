@@ -43,6 +43,3 @@ export const S3_FORCE_PATH_STYLE = process.env.S3_FORCE_PATH_STYLE === "true";
 export const OIDC_ISSUER_URL =
     process.env.OIDC_ISSUER_URL ?? "https://oauth.monsieurtis.com";
 export const OIDC_CLIENT_ID = process.env.OIDC_CLIENT_ID ?? "linlin";
-/** Kratos identity ID that inherits the setups created before auth existed. */
-export const LINLIN_LEGACY_OWNER_ID =
-    process.env.LINLIN_LEGACY_OWNER_ID || undefined;
