@@ -21,6 +21,7 @@ const mapIngredient = (row: IngredientRow): Ingredient => ({
     id: row.id,
     name: row.name,
     label: row.label,
+    labelFr: row.labelFr,
     defaultUnit: row.defaultUnit,
 });
 
@@ -58,6 +59,7 @@ export class PrismaIngredientRepository
             OR: [
                 { name: { contains: q, mode: "insensitive" as const } },
                 { label: { contains: q, mode: "insensitive" as const } },
+                { labelFr: { contains: q, mode: "insensitive" as const } },
             ],
         }),
         name: (name: string) => ({ name }),

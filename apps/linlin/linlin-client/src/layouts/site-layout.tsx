@@ -1,4 +1,5 @@
 import { UserMenu } from "@/blocks/user-menu";
+import { useI18n } from "@/i18n/i18n";
 import { useAuth } from "@monsieurtis/ory-react";
 import { Button } from "@monsieurtis/ui/components/button";
 import { Toaster } from "@monsieurtis/ui/components/sonner";
@@ -10,6 +11,7 @@ import { PlusIcon } from "lucide-react";
 
 export const SiteLayout = () => {
     const { isAuthenticated } = useAuth();
+    const { t, lang, setLang } = useI18n();
     return (
         <div className="site flex min-h-screen flex-col">
             <header className="site-header">
@@ -18,25 +20,23 @@ export const SiteLayout = () => {
                         Linlin
                     </Link>
                     <nav className="site-nav">
-                        <Link
-                            to="/"
-                            className="nav-link"
-                            activeOptions={{
-                                exact: true,
-                                includeSearch: false,
-                            }}
-                            activeProps={{ "data-active": "" }}
-                        >
-                            Index
-                        </Link>
                         {isAuthenticated && (
                             <Button size="sm" asChild>
                                 <Link to="/setups/new">
                                     <PlusIcon />
-                                    New setup
+                                    {t.layout.newSetup}
                                 </Link>
                             </Button>
                         )}
+                        <Button
+                            size="sm"
+                            variant="ghost"
+                            title={t.language.switchTitle}
+                            aria-label={t.language.switchTitle}
+                            onClick={() => setLang(lang === "fr" ? "en" : "fr")}
+                        >
+                            {t.language.switchLabel}
+                        </Button>
                         <UserMenu />
                     </nav>
                 </div>
@@ -44,9 +44,7 @@ export const SiteLayout = () => {
             <main className="site-main">
                 <Outlet />
             </main>
-            <footer className="site-footer">
-                Linlin · a collection of setups
-            </footer>
+            <footer className="site-footer">{t.layout.footer}</footer>
             <Toaster position="bottom-center" />
             {import.meta.env.DEV && (
                 <TanStackDevtools

@@ -9,6 +9,7 @@ import { PublishDescendantsDialog } from "@/blocks/publish-descendants-dialog";
 import type { SetupFormSubmit } from "@/blocks/setup-form";
 import { SetupForm } from "@/blocks/setup-form";
 import { useCreateSetup } from "@/hooks/use-setup-mutations";
+import { apiErrorMessage, useI18n } from "@/i18n/i18n";
 import { useSuspenseQuery } from "@tanstack/react-query";
 import { useNavigate, useRouter } from "@tanstack/react-router";
 import { useState } from "react";
@@ -26,6 +27,7 @@ export const NewSetupPage = () => {
     const { data: tags } = useSuspenseQuery(tagsQueryOptions("all"));
     const { data: ingredients } = useSuspenseQuery(ingredientsQueryOptions());
     const createSetup = useCreateSetup();
+    const { t } = useI18n();
     const [blocked, setBlocked] = useState<{
         values: SetupFormSubmit;
         error: PrivateDescendantsError;
@@ -38,10 +40,10 @@ export const NewSetupPage = () => {
                 onSuccess: ({ id, failedPhotos }) => {
                     if (failedPhotos.length > 0) {
                         toast.warning(
-                            `Saved, but ${failedPhotos.length} photo(s) could not be uploaded`,
+                            t.newPage.photosFailed(failedPhotos.length),
                         );
                     } else {
-                        toast.success(`${values.setup.label} is in the book`);
+                        toast.success(t.newPage.saved(values.setup.label));
                     }
                     void navigate({
                         to: "/setups/$setupId",
@@ -53,7 +55,7 @@ export const NewSetupPage = () => {
                         setBlocked({ values, error });
                     } else {
                         setBlocked(null);
-                        toast.error(error.message);
+                        toast.error(apiErrorMessage(error, t));
                     }
                 },
             },
@@ -62,8 +64,8 @@ export const NewSetupPage = () => {
     return (
         <article className="surface sheet mx-auto max-w-3xl">
             <header className="mb-8 text-center">
-                <p className="eyebrow">New</p>
-                <h1 className="heading">Add a setup</h1>
+                <p className="eyebrow">{t.newPage.eyebrow}</p>
+                <h1 className="heading">{t.newPage.title}</h1>
             </header>
             <SetupForm
                 publicSetups={publicSetups}

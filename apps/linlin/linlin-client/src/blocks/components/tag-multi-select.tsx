@@ -1,3 +1,4 @@
+import { useI18n } from "@/i18n/i18n";
 import type { Tag } from "@monsieurtis/linlin-interfaces/domain/tag.entity";
 import { Button } from "@monsieurtis/ui/components/button";
 import {
@@ -42,10 +43,11 @@ export const TagMultiSelect = ({
     value,
     onChange,
     tags,
-    placeholder = "italian, sauce, vegan…",
+    placeholder,
     creatable = true,
 }: TagMultiSelectProps) => {
     const anchor = useComboboxAnchor();
+    const { t } = useI18n();
     const [query, setQuery] = useState("");
     const [creating, setCreating] = useState<string | null>(null);
 
@@ -96,7 +98,11 @@ export const TagMultiSelect = ({
                     </ComboboxValue>
                     <ComboboxChipsInput
                         id={id}
-                        placeholder={selected.length ? "" : placeholder}
+                        placeholder={
+                            selected.length
+                                ? ""
+                                : (placeholder ?? t.tagSelect.placeholder)
+                        }
                         // Enter picks the highlighted tag (Base UI skips that
                         // if the event is default-prevented, so only block it
                         // when there is nothing to pick): it must never
@@ -111,7 +117,7 @@ export const TagMultiSelect = ({
                     />
                 </ComboboxChips>
                 <ComboboxContent anchor={anchor}>
-                    <ComboboxEmpty>No tag with that name.</ComboboxEmpty>
+                    <ComboboxEmpty>{t.tagSelect.empty}</ComboboxEmpty>
                     <ComboboxList>
                         {(tag: Tag) => (
                             <ComboboxItem key={tag.name} value={tag}>
@@ -134,7 +140,7 @@ export const TagMultiSelect = ({
                                 onClick={() => openCreate(draft)}
                             >
                                 <PlusIcon />
-                                Create tag “{draft}”
+                                {t.tagSelect.create(draft)}
                             </Button>
                         </div>
                     )}
@@ -149,7 +155,7 @@ export const TagMultiSelect = ({
                     onClick={() => openCreate("")}
                 >
                     <PlusIcon />
-                    New tag
+                    {t.tagSelect.new}
                 </Button>
             )}
             {creatable && (

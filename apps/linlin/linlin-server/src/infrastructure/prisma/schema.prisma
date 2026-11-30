@@ -16,6 +16,8 @@ model Ingredient {
   id          String            @id @default(uuid()) @db.Uuid
   name        String            @unique
   label       String
+  /// French name, shown when the site is in French (falls back to `label`).
+  labelFr     String?
   /// Unit pre-filled when the ingredient is added to a setup.
   defaultUnit String?
   setups      SetupIngredient[]

@@ -1,4 +1,5 @@
 import type { IngredientWithTags } from "@/api/ingredients";
+import { ingredientLabel, unitLabel, useI18n } from "@/i18n/i18n";
 import type { Ingredient } from "@monsieurtis/linlin-interfaces/domain/ingredient.entity";
 import type { Tag } from "@monsieurtis/linlin-interfaces/domain/tag.entity";
 import { INGREDIENT_UNITS } from "@monsieurtis/linlin-interfaces/dto/ingredient.dto";
@@ -61,20 +62,24 @@ const IngredientPicker = ({
     onCreate,
     invalid,
 }: IngredientPickerProps) => {
-    const [query, setQuery] = useState(value?.label ?? "");
+    const { t, lang } = useI18n();
+    const nameOf = (ingredient: Ingredient) =>
+        ingredientLabel(ingredient, lang);
     // Show the picked ingredient's name, also when it is set from outside
-    // (e.g. just created in the dialog).
-    const label = value?.label ?? "";
+    // (e.g. just created in the dialog) or the language changes.
+    const label = value ? nameOf(value) : "";
+    const [query, setQuery] = useState(label);
     useEffect(() => {
         if (label) setQuery(label);
     }, [label]);
     const draft = query.trim();
     const canCreate =
         draft !== "" &&
-        draft !== value?.label &&
-        !ingredients.some(
-            (ingredient) =>
-                ingredient.label.toLowerCase() === draft.toLowerCase(),
+        draft !== label &&
+        !ingredients.some((ingredient) =>
+            [ingredient.label, ingredient.labelFr].some(
+                (name) => name?.toLowerCase() === draft.toLowerCase(),
+            ),
         );
 
     return (
@@ -90,21 +95,21 @@ const IngredientPicker = ({
             onInputValueChange={(next, details) =>
                 setQuery(details.reason === "escape-key" ? label : next)
             }
-            itemToStringLabel={(ingredient: Ingredient) => ingredient.label}
+            itemToStringLabel={nameOf}
             isItemEqualToValue={(a: Ingredient, b: Ingredient) => a.id === b.id}
         >
             <ComboboxInput
                 className="w-full"
-                placeholder="Flour, tomato, thyme…"
+                placeholder={t.ingredients.placeholder}
                 aria-invalid={invalid}
                 onKeyDown={preventSubmitOnEnter}
             />
             <ComboboxContent>
-                <ComboboxEmpty>Not in the pantry yet.</ComboboxEmpty>
+                <ComboboxEmpty>{t.ingredients.empty}</ComboboxEmpty>
                 <ComboboxList>
                     {(ingredient: Ingredient) => (
                         <ComboboxItem key={ingredient.id} value={ingredient}>
-                            {ingredient.label}
+                            {nameOf(ingredient)}
                         </ComboboxItem>
                     )}
                 </ComboboxList>
@@ -118,7 +123,7 @@ const IngredientPicker = ({
                             onClick={() => onCreate(draft)}
                         >
                             <PlusIcon />
-                            Create ingredient “{draft}”
+                            {t.ingredients.create(draft)}
                         </Button>
                     </div>
                 )}
@@ -141,6 +146,7 @@ export const IngredientsField = ({
     tags,
 }: IngredientsFieldProps) => {
     const form = useFormContext<SetupCreateInput>();
+    const { t, lang } = useI18n();
     const name = (path ? `${path}.ingredients` : "ingredients") as never;
     const { fields, append, remove } = useFieldArray({
         control: form.control,
@@ -158,7 +164,9 @@ export const IngredientsField = ({
         ...created.filter(
             (ingredient) => !ingredients.some((i) => i.id === ingredient.id),
         ),
-    ];
+    ].sort((a, b) =>
+        ingredientLabel(a, lang).localeCompare(ingredientLabel(b, lang), lang),
+    );
     const byId = new Map(
         catalog.map((ingredient) => [ingredient.id, ingredient]),
     );
@@ -233,8 +241,13 @@ export const IngredientsField = ({
                                                     min={0}
                                                     step="any"
                                                     inputMode="decimal"
-                                                    placeholder="Qty"
-                                                    aria-label="Quantity"
+                                                    placeholder={
+                                                        t.ingredients
+                                                            .quantityShort
+                                                    }
+                                                    aria-label={
+                                                        t.ingredients.quantity
+                                                    }
                                                     name={input.name}
                                                     ref={input.ref}
                                                     onBlur={input.onBlur}
@@ -266,7 +279,9 @@ export const IngredientsField = ({
                                         <FormItem>
                                             <FormControl>
                                                 <NativeSelect
-                                                    aria-label="Unit"
+                                                    aria-label={
+                                                        t.ingredients.unit
+                                                    }
                                                     name={input.name}
                                                     ref={input.ref}
                                                     onBlur={input.onBlur}
@@ -283,7 +298,10 @@ export const IngredientsField = ({
                                                                 key={unit}
                                                                 value={unit}
                                                             >
-                                                                {unit}
+                                                                {unitLabel(
+                                                                    unit,
+                                                                    t,
+                                                                )}
                                                             </NativeSelectOption>
                                                         ),
                                                     )}
@@ -297,7 +315,7 @@ export const IngredientsField = ({
                                     type="button"
                                     variant="ghost"
                                     size="icon"
-                                    aria-label="Remove ingredient"
+                                    aria-label={t.ingredients.remove}
                                     onClick={() => remove(index)}
                                 >
                                     <Trash2Icon />
@@ -324,7 +342,7 @@ export const IngredientsField = ({
                     onClick={() => append({ ...EMPTY_ROW } as never)}
                 >
                     <PlusIcon />
-                    Add an ingredient
+                    {t.ingredients.add}
                 </Button>
                 <Button
                     type="button"
@@ -335,7 +353,7 @@ export const IngredientsField = ({
                     }
                 >
                     <PlusIcon />
-                    New ingredient
+                    {t.ingredients.new}
                 </Button>
             </div>
             <CreateIngredientDialog
