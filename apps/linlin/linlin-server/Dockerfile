@@ -39,6 +39,15 @@ EXPOSE 8000
 CMD ["bun", "run", "start:dev"]
 
 # ============================================================
+# Stage 3b: migrate — applies pending Prisma migrations, then exits.
+# Run as an initContainer of the server pod (see apps/linlin/chart).
+# The prod image ships neither the Prisma CLI nor the migrations.
+# ============================================================
+FROM source AS migrate
+WORKDIR /app/apps/linlin/linlin-server
+CMD ["bun", "--bun", "run", "prisma", "migrate", "deploy"]
+
+# ============================================================
 # Stage 4: build the production bundle
 # ============================================================
 FROM source AS build

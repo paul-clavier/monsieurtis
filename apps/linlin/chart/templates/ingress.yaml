@@ -1,0 +1,35 @@
+{{- $clientHost := include "linlin.host" (dict "root" . "sub" .Values.hosts.client) -}}
+{{- $apiHost := include "linlin.host" (dict "root" . "sub" .Values.hosts.api) -}}
+# Cloudflare Tunnel → Traefik → these routes.
+apiVersion: traefik.io/v1alpha1
+kind: IngressRoute
+metadata:
+  name: linlin
+  labels:
+    {{- include "linlin.labels" . | nindent 4 }}
+spec:
+  entryPoints:
+    {{- toYaml .Values.ingress.entryPoints | nindent 4 }}
+  routes:
+    # Same-origin API for the SPA, and the dedicated API host.
+    - match: (Host(`{{ $clientHost }}`) && PathPrefix(`/api`)) || Host(`{{ $apiHost }}`)
+      kind: Rule
+      priority: 100
+      {{- with .Values.ingress.middlewares }}
+      middlewares:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
+      services:
+        - name: linlin-server
+          port: 80
+    # Everything else on the client host → the SPA.
+    - match: Host(`{{ $clientHost }}`)
+      kind: Rule
+      priority: 10
+      {{- with .Values.ingress.middlewares }}
+      middlewares:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
+      services:
+        - name: linlin-client
+          port: 80

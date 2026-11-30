@@ -1,0 +1,102 @@
+apiVersion: v1
+kind: Secret
+metadata:
+  name: linlin-server
+  labels:
+    {{- include "linlin.labels" . | nindent 4 }}
+type: Opaque
+stringData:
+  {{- range $k, $v := .Values.server.secretEnv }}
+  {{ $k }}: {{ required (printf "server.secretEnv.%s is required" $k) $v | quote }}
+  {{- end }}
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: linlin-server
+  labels:
+    {{- include "linlin.labels" . | nindent 4 }}
+    app.kubernetes.io/name: linlin-server
+spec:
+  replicas: {{ .Values.server.replicas }}
+  selector:
+    matchLabels:
+      app.kubernetes.io/name: linlin-server
+  template:
+    metadata:
+      labels:
+        app.kubernetes.io/name: linlin-server
+      annotations:
+        # Roll the pods when secret values change.
+        checksum/secret: {{ toJson .Values.server.secretEnv | sha256sum }}
+    spec:
+      {{- with .Values.imagePullSecrets }}
+      imagePullSecrets:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
+      # Apply pending migrations before the new server starts. Prisma takes an
+      # advisory lock, so concurrent pods are safe. Until the CNPG cluster is
+      # ready on first install, this fails and the kubelet retries it.
+      initContainers:
+        - name: migrate
+          image: {{ include "linlin.image" (dict "root" . "name" "linlin-migrate") }}
+          imagePullPolicy: {{ .Values.image.pullPolicy }}
+          env:
+            - name: DATABASE_URL
+              valueFrom:
+                secretKeyRef:
+                  name: {{ include "linlin.dbCluster" . }}-app
+                  key: uri
+          resources:
+            requests: { cpu: 50m, memory: 128Mi }
+            limits: { cpu: 500m, memory: 512Mi }
+      containers:
+        - name: server
+          image: {{ include "linlin.image" (dict "root" . "name" "linlin-server") }}
+          imagePullPolicy: {{ .Values.image.pullPolicy }}
+          ports:
+            - name: http
+              containerPort: {{ .Values.server.port }}
+          env:
+            - name: PORT
+              value: {{ .Values.server.port | quote }}
+            - name: CLIENT_HOST
+              value: {{ include "linlin.host" (dict "root" . "sub" .Values.hosts.client) }}
+            {{- range $k, $v := .Values.server.env }}
+            - name: {{ $k }}
+              value: {{ $v | quote }}
+            {{- end }}
+            - name: DATABASE_URL
+              valueFrom:
+                secretKeyRef:
+                  name: {{ include "linlin.dbCluster" . }}-app
+                  key: uri
+          envFrom:
+            - secretRef:
+                name: linlin-server
+          resources:
+            {{- toYaml .Values.server.resources | nindent 12 }}
+          # GET /api is the root AppController route.
+          readinessProbe:
+            httpGet: { path: /api, port: http }
+            initialDelaySeconds: 5
+            periodSeconds: 5
+          livenessProbe:
+            httpGet: { path: /api, port: http }
+            initialDelaySeconds: 20
+            periodSeconds: 20
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: linlin-server
+  labels:
+    {{- include "linlin.labels" . | nindent 4 }}
+spec:
+  type: ClusterIP
+  selector:
+    app.kubernetes.io/name: linlin-server
+  ports:
+    - name: http
+      port: 80
+      targetPort: http
