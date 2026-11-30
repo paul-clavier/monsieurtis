@@ -1,15 +1,19 @@
+{{- with .Values.server.secretEnv }}
+# App-owned secrets passed by CI (none today). Infra-owned ones come from the
+# `platform-*` Secrets written by infra/cloud.
 apiVersion: v1
 kind: Secret
 metadata:
   name: linlin-server
   labels:
-    {{- include "linlin.labels" . | nindent 4 }}
+    {{- include "linlin.labels" $ | nindent 4 }}
 type: Opaque
 stringData:
-  {{- range $k, $v := .Values.server.secretEnv }}
+  {{- range $k, $v := . }}
   {{ $k }}: {{ required (printf "server.secretEnv.%s is required" $k) $v | quote }}
   {{- end }}
 ---
+{{- end }}
 apiVersion: apps/v1
 kind: Deployment
 metadata:
@@ -72,8 +76,13 @@ spec:
                   name: {{ include "linlin.dbCluster" . }}-app
                   key: uri
           envFrom:
+            # S3_ENDPOINT, S3_REGION, S3_ACCESS_KEY_ID, S3_SECRET_ACCESS_KEY.
+            - secretRef:
+                name: platform-object-store
+            {{- if .Values.server.secretEnv }}
             - secretRef:
                 name: linlin-server
+            {{- end }}
           resources:
             {{- toYaml .Values.server.resources | nindent 12 }}
           # GET /api is the root AppController route.
