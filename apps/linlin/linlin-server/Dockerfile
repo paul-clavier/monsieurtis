@@ -42,10 +42,21 @@ CMD ["bun", "run", "start:dev"]
 # Stage 3b: migrate — applies pending Prisma migrations, then exits.
 # Run as an initContainer of the server pod (see apps/linlin/chart).
 # The prod image ships neither the Prisma CLI nor the migrations.
+# Standalone on purpose: only the Prisma CLI (pinned to the workspace
+# catalog version), the config, the schema and the migrations. It does not
+# build on `source`, which carries the whole workspace toolchain.
 # ============================================================
-FROM source AS migrate
-WORKDIR /app/apps/linlin/linlin-server
-CMD ["bun", "--bun", "run", "prisma", "migrate", "deploy"]
+FROM oven/bun:${BUN_VERSION}-alpine AS migrate
+WORKDIR /migrate
+COPY package.json /tmp/root-package.json
+RUN PRISMA_VERSION=$(bun -e 'console.log(require("/tmp/root-package.json").workspaces.catalogs.prisma.prisma)') \
+    && echo '{"name":"linlin-migrate","private":true}' > package.json \
+    && bun add --exact "prisma@${PRISMA_VERSION}" \
+    && rm -rf /root/.bun/install/cache /tmp/root-package.json
+COPY apps/linlin/linlin-server/prisma.config.ts ./
+COPY apps/linlin/linlin-server/src/infrastructure/prisma/schema.prisma ./src/infrastructure/prisma/
+COPY apps/linlin/linlin-server/src/infrastructure/prisma/migrations ./src/infrastructure/prisma/migrations
+CMD ["bun", "--bun", "x", "prisma", "migrate", "deploy"]
 
 # ============================================================
 # Stage 4: build the production bundle
@@ -54,12 +65,23 @@ FROM source AS build
 RUN cd apps/linlin/linlin-server && bun run build
 
 # ============================================================
+# Stage 4b: production-only dependencies (no dev tooling: Prisma CLI,
+# swc, TypeScript, vitest, … stay in `deps`).
+# ============================================================
+FROM oven/bun:${BUN_VERSION}-alpine AS prod-deps
+WORKDIR /app
+COPY package.json bun.lock ./
+COPY --parents **/package.json ./
+RUN bun install --frozen-lockfile --production --omit=peer --filter linlin-server \
+    && rm -rf /root/.bun/install/cache
+
+# ============================================================
 # Stage 5: slim production runtime
 # ============================================================
-FROM oven/bun:${BUN_VERSION}-slim AS prod
+FROM oven/bun:${BUN_VERSION}-alpine AS prod
 WORKDIR /app
-COPY --from=build /app/node_modules ./node_modules
-COPY --from=build /app/apps/linlin/linlin-server/node_modules ./apps/linlin/linlin-server/node_modules
+COPY --from=prod-deps /app/node_modules ./node_modules
+COPY --from=prod-deps /app/apps/linlin/linlin-server/node_modules ./apps/linlin/linlin-server/node_modules
 COPY --from=build /app/apps/linlin/linlin-server/dist ./apps/linlin/linlin-server/dist
 COPY --from=build /app/apps/linlin/linlin-server/package.json ./apps/linlin/linlin-server/
 # Bun takes its decorator settings for the workspace lib sources below from
