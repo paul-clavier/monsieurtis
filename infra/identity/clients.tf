@@ -59,6 +59,7 @@ resource "kubernetes_config_map" "client_specs" {
           client_id                  = client_id
           client_name                = client_id
           redirect_uris              = cfg.redirect_uris
+          post_logout_redirect_uris  = cfg.post_logout_redirect_uris
           scope                      = cfg.scopes
           grant_types                = ["authorization_code", "refresh_token"]
           response_types             = ["code"]
@@ -72,10 +73,46 @@ resource "kubernetes_config_map" "client_specs" {
   }
 }
 
+locals {
+  register_clients_script = <<-EOT
+              set -eu
+              apk add --no-cache --quiet curl jq
+              jq -c '.[]' /spec/clients.json | while read -r body; do
+                client_id=$(echo "$body" | jq -r '.client_id')
+
+                # Upsert: try to update; on 404 fall through to create.
+                # No `-f` here: we need the status code, and `-f` + `|| ...`
+                # would mangle it (e.g. "404failed") and skip the create.
+                status=$(curl -sS -o /tmp/out -w '%%{http_code}' -X PUT \
+                  -H 'Content-Type: application/json' \
+                  -d "$body" \
+                  ${local.hydra_admin_svc}/admin/clients/$client_id)
+
+                case "$status" in
+                  2??)
+                    echo "Updated client $client_id (HTTP $status)"
+                    ;;
+                  404)
+                    echo "Creating client $client_id"
+                    curl -fsS -o /dev/null -X POST \
+                      -H 'Content-Type: application/json' \
+                      -d "$body" \
+                      ${local.hydra_admin_svc}/admin/clients
+                    ;;
+                  *)
+                    echo "Failed to upsert client $client_id (HTTP $status):" >&2
+                    cat /tmp/out >&2
+                    exit 1
+                    ;;
+                esac
+              done
+            EOT
+}
+
 resource "kubernetes_job" "register_clients" {
   metadata {
-    # Re-run only when the client specs actually change.
-    name      = "hydra-clients-${substr(sha256(kubernetes_config_map.client_specs.data["clients.json"]), 0, 10)}"
+    # Re-run only when the client specs or the registration script change.
+    name      = "hydra-clients-${substr(sha256("${kubernetes_config_map.client_specs.data["clients.json"]}${local.register_clients_script}"), 0, 10)}"
     namespace = kubernetes_namespace.identity.metadata[0].name
   }
 
@@ -93,31 +130,7 @@ resource "kubernetes_job" "register_clients" {
           image = "alpine:3.20"
 
           command = ["/bin/sh", "-c"]
-          args = [
-            <<-EOT
-              set -eu
-              apk add --no-cache --quiet curl jq
-              jq -c '.[]' /spec/clients.json | while read -r body; do
-                client_id=$(echo "$body" | jq -r '.client_id')
-
-                # Upsert: try to update; on 404 fall through to create.
-                status=$(curl -fsS -o /tmp/out -w '%%{http_code}' -X PUT \
-                  -H 'Content-Type: application/json' \
-                  -d "$body" \
-                  ${local.hydra_admin_svc}/admin/clients/$client_id || echo failed)
-
-                if [ "$status" = "failed" ] || [ "$status" = "404" ]; then
-                  echo "Creating client $client_id"
-                  curl -fsS -X POST \
-                    -H 'Content-Type: application/json' \
-                    -d "$body" \
-                    ${local.hydra_admin_svc}/admin/clients
-                else
-                  echo "Updated client $client_id (HTTP $status)"
-                fi
-              done
-            EOT
-          ]
+          args    = [local.register_clients_script]
 
           volume_mount {
             name       = "spec"

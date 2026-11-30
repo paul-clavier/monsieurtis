@@ -1,0 +1,8 @@
+apiVersion: v2
+name: linlin
+description: Linlin (server + client + Postgres) on the monsieurtis cluster.
+type: application
+# Chart version; bump on template changes. The deployed app version is the
+# image tag passed by CI (`--set image.tag=<sha>`).
+version: 0.1.0
+appVersion: "0.0.1"

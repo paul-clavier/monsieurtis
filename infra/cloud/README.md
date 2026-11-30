@@ -13,20 +13,21 @@ groundwork is done.
 
 ## Layout
 
-| File                  | Purpose                                                                   |
-| --------------------- | ------------------------------------------------------------------------- |
-| _Common_              |                                                                           |
-| `versions.tf`         | Required OpenTofu + provider versions                                     |
-| `providers.tf`        | civo, cloudflare, tailscale, kubernetes, helm wiring                      |
-| `backend.tf`          | S3-compatible state backend on Civo Object Store                          |
-| `variables.tf`        | Inputs (see table below)                                                  |
-| `outputs.tf`          | kubeconfig + IDs (cluster, firewall, tunnel, exit-node IP)                |
-| _Infra_               |                                                                           |
-| `cluster.tf`          | Default-deny firewall + kube API rule (pinned to exit node) + k3s cluster |
-| `network.tf`          | Tailscale ACL + preauth key + exit-node VPS (Debian 12) + its firewall    |
-| `cloud-init.sh.tftpl` | First-boot script that installs Tailscale and joins the tailnet           |
-| `platform.tf`         | Traefik, cert-manager, cloudflared, `ratelimit` middleware                |
-| `cloudflare.tf`       | Tunnel, tunnel token, catch-all config, per-subdomain CNAMEs              |
+| File                  | Purpose                                                                             |
+| --------------------- | ----------------------------------------------------------------------------------- |
+| _Common_              |                                                                                     |
+| `versions.tf`         | Required OpenTofu + provider versions                                               |
+| `providers.tf`        | civo, cloudflare, tailscale, kubernetes, helm wiring                                |
+| `backend.tf`          | S3-compatible state backend on Civo Object Store                                    |
+| `variables.tf`        | Inputs (see table below)                                                            |
+| `outputs.tf`          | kubeconfig + IDs (cluster, firewall, tunnel, exit-node IP)                          |
+| _Infra_               |                                                                                     |
+| `cluster.tf`          | Default-deny firewall + kube API rule (pinned to exit node) + k3s cluster           |
+| `network.tf`          | Tailscale ACL + preauth key + exit-node VPS (Debian 12) + its firewall              |
+| `cloud-init.sh.tftpl` | First-boot script that installs Tailscale and joins the tailnet                     |
+| `platform.tf`         | Traefik, cert-manager, cloudflared, `ratelimit` middleware                          |
+| `cloudflare.tf`       | Tunnel, tunnel token, catch-all config, per-subdomain CNAMEs                        |
+| `apps.tf`             | App landing zones: namespace, buckets, `platform-*` Secrets ([APPS.md](../APPS.md)) |
 
 ## Required `terraform.tfvars`
 

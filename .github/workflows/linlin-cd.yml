@@ -1,0 +1,129 @@
+name: linlin-cd
+
+# Builds the linlin images and deploys the Helm chart (apps/linlin/chart) on
+# every push to app_linlin_main. Apps deploy with Helm; the platform (cluster,
+# Traefik, CNPG operator, …) stays in OpenTofu — see tofu-cd.yml.
+on:
+    push:
+        branches:
+            - app_linlin_main
+    workflow_dispatch:
+
+permissions:
+    contents: read
+
+env:
+    REGISTRY: ghcr.io/paul-clavier
+
+jobs:
+    build:
+        runs-on: ubuntu-latest
+        permissions:
+            contents: read
+            packages: write
+        strategy:
+            fail-fast: true
+            matrix:
+                include:
+                    - image: linlin-server
+                      file: apps/linlin/linlin-server/Dockerfile
+                      target: prod
+                    - image: linlin-migrate
+                      file: apps/linlin/linlin-server/Dockerfile
+                      target: migrate
+                    - image: linlin-client
+                      file: apps/linlin/linlin-client/Dockerfile
+                      target: runtime
+        name: build (${{ matrix.image }})
+        steps:
+            - uses: actions/checkout@v4
+
+            - uses: docker/setup-buildx-action@v3
+
+            - uses: docker/login-action@v3
+              with:
+                  registry: ghcr.io
+                  username: ${{ github.actor }}
+                  password: ${{ secrets.GITHUB_TOKEN }}
+
+            # Build context is the monorepo root so the Dockerfiles can copy
+            # workspace siblings.
+            - uses: docker/build-push-action@v6
+              with:
+                  context: .
+                  file: ${{ matrix.file }}
+                  target: ${{ matrix.target }}
+                  push: true
+                  tags: |
+                      ${{ env.REGISTRY }}/${{ matrix.image }}:${{ github.sha }}
+                      ${{ env.REGISTRY }}/${{ matrix.image }}:latest
+                  cache-from: type=gha,scope=${{ matrix.image }}
+                  cache-to: type=gha,mode=max,scope=${{ matrix.image }}
+
+    deploy:
+        needs: [build]
+        runs-on: ubuntu-latest
+        environment: production
+        # One deploy at a time; never cancel a running upgrade (it would leave
+        # the release in a pending state).
+        concurrency:
+            group: helm-deploy-linlin
+            cancel-in-progress: false
+        env:
+            CLUSTER_NAME: monsieurtis
+            CIVO_REGION: FRA1
+            NAMESPACE: linlin
+        steps:
+            - uses: actions/checkout@v4
+
+            - uses: azure/setup-helm@v4
+              with:
+                  version: v3.16.4
+
+            # Same as tofu-cd: the cluster firewall only accepts the exit
+            # node's public IP, so route the runner's egress through it.
+            - name: Tailscale up
+              uses: tailscale/github-action@v3
+              with:
+                  oauth-client-id: ${{ secrets.TAILSCALE_OAUTH_CLIENT_ID }}
+                  oauth-secret: ${{ secrets.TAILSCALE_OAUTH_CLIENT_SECRET }}
+                  tags: tag:ci
+
+            - name: Route kube API traffic through the exit node
+              timeout-minutes: 2
+              run: until sudo tailscale set --exit-node=monsieurtis-exit --exit-node-allow-lan-access; do sleep 2; done
+
+            # Fetch the kubeconfig live from the Civo API (as infra/identity
+            # does), so no long-lived kubeconfig is stored in secrets.
+            - name: Fetch kubeconfig
+              env:
+                  CIVO_TOKEN: ${{ secrets.CIVO_TOKEN }}
+              run: |
+                  umask 077
+                  curl -fsS -H "Authorization: Bearer $CIVO_TOKEN" \
+                      "https://api.civo.com/v2/kubernetes/clusters?region=$CIVO_REGION&per_page=100" \
+                    | jq -er --arg name "$CLUSTER_NAME" '.items[] | select(.name == $name) | .kubeconfig' \
+                    > "$RUNNER_TEMP/kubeconfig"
+                  echo "KUBECONFIG=$RUNNER_TEMP/kubeconfig" >> "$GITHUB_ENV"
+
+            # Infra-owned config (namespace, object store credentials) is
+            # already in the cluster as `platform-*` Secrets — see infra/APPS.md.
+            # App-owned third-party secrets would be written here to a values
+            # file (never --set) under `server.secretEnv`.
+
+            # The namespace is created by infra/cloud (landing zone), so no
+            # --create-namespace: a missing landing zone fails loudly here.
+            # --atomic rolls back on failure (the CNPG cluster is kept, see
+            # resource-policy in postgres.yaml, and re-adopted next install).
+            # The timeout covers a first install on the 1-vCPU nodes: image
+            # pulls, volume attach and CNPG boot before the server is ready.
+            - name: helm upgrade
+              run: |
+                  helm upgrade --install linlin apps/linlin/chart \
+                      --namespace "$NAMESPACE" \
+                      --set image.tag=${{ github.sha }} \
+                      --atomic --wait --timeout 15m
+
+            - name: Clean up
+              if: always()
+              run: rm -f "$RUNNER_TEMP/kubeconfig"

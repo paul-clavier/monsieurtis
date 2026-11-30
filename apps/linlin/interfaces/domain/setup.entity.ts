@@ -1,30 +1,67 @@
-import { Entity } from "@monsieurtis/core";
+import { Entity, Mutable } from "@monsieurtis/core";
 import { Ingredient } from "./ingredient.entity";
+import { SetupPhoto } from "./setup-photo.entity";
+import { Tag } from "./tag.entity";
 
-export interface SetupIngredient {
-    setupId: string;
-    ingredientId: string;
-    ingredient: Ingredient;
-    quantity: number;
-    unit: string;
-}
-export interface SetupRelations {
-    ingredients: SetupIngredient[];
-    subSetups: Setup[];
-}
-
-export interface Setup extends Entity, Partial<SetupRelations> {
+export interface Setup extends Entity {
     name: string;
     label: string;
     description: string;
     time: number;
     capacity: number | null;
+    dressing: string | null;
+    /** Kratos identity ID of the author. */
+    ownerId: string;
+    /**
+     * Readable by everyone, including anonymous visitors. Invariant: every
+     * sub-setup (at any depth) of a public setup is public.
+     */
+    isPublic: boolean;
 }
 
-export type WithIngredients<T> = T & {
-    ingredients: SetupIngredient[];
+/** `public`: setups anyone can read. `private`: the viewer's own private setups. */
+export type SetupVisibility = "public" | "private";
+
+export interface SetupIngredient {
+    setupId: string;
+    ingredientId: string;
+    quantity: number;
+    unit: string;
+}
+
+export type SetupIngredientWithIngredient = SetupIngredient & {
+    ingredient: Ingredient;
 };
 
-export type WithSubSetups<T> = T & {
+export type SetupWithPhotos = Setup & { photos: SetupPhoto[] };
+
+export interface SetupRelations {
+    ingredients: SetupIngredientWithIngredient[];
     subSetups: Setup[];
+    parentSetups: SetupWithPhotos[];
+    tags: Tag[];
+    photos: SetupPhoto[];
+}
+
+export interface SetupFilters {
+    name: string;
+    search: string;
+    tagsAll: string[];
+    tagsAny: string[];
+    root: boolean;
+    visibility: SetupVisibility;
+    /**
+     * Access scope: public setups plus those owned by this Kratos identity
+     * (`null` = anonymous, public only). Set by the server, never by clients.
+     */
+    visibleTo: string | null;
+}
+
+export type SetupCreate = Mutable<Setup> & {
+    tagNames: string[];
+    subSetupIds: string[];
+    newSubSetups: SetupCreate[];
 };
+
+/** Ownership is fixed at creation. */
+export type SetupUpdate = Partial<Omit<Mutable<Setup>, "ownerId">>;
