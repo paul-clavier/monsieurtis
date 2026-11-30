@@ -1,4 +1,5 @@
 import type { SetupWithTagsAndPhotosAndSubSetupsAndParentSetups } from "@/api/setups";
+import { useI18n } from "@/i18n/i18n";
 import {
     Card,
     CardContent,
@@ -19,6 +20,7 @@ interface SetupCardProps {
 export const SetupCard = ({ setup }: SetupCardProps) => {
     const cover = setup.photos[0];
     const isRoot = setup.parentSetups.length === 0;
+    const { t } = useI18n();
 
     return (
         <Link
@@ -34,11 +36,8 @@ export const SetupCard = ({ setup }: SetupCardProps) => {
                 >
                     {!setup.isPublic && <PrivateTag />}
                     {isRoot && (
-                        <span
-                            className="root-tag"
-                            title="Not part of another setup"
-                        >
-                            Root
+                        <span className="root-tag" title={t.card.rootTitle}>
+                            {t.card.root}
                         </span>
                     )}
                 </PhotoFrame>

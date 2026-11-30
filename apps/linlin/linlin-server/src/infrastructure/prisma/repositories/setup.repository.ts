@@ -208,7 +208,7 @@ export class PrismaSetupRepository
             this.prisma.$transaction(async (tx) => {
                 const row = await tx.setup.update({
                     where: { id },
-                    data,
+                    data: await this.toUpdateInput(tx, data),
                     select: { id: true },
                 });
                 await this.publish(tx, options.alsoPublish);
@@ -248,6 +248,42 @@ export class PrismaSetupRepository
             where: { id: { in: ids } },
             data: { isPublic: true },
         });
+    }
+
+    /** Lists replace the current ones; `undefined` leaves a field as is. */
+    private async toUpdateInput(
+        tx: Prisma.TransactionClient,
+        { tagNames, ingredients, subSetupIds, ...scalars }: SetupUpdate,
+    ): Promise<Prisma.SetupUpdateInput> {
+        if (tagNames?.length) {
+            await tx.tag.createMany({
+                data: [...new Set(tagNames)].map((name) => ({ name })),
+                skipDuplicates: true,
+            });
+        }
+        return {
+            ...scalars,
+            ...(tagNames && {
+                tags: { set: [...new Set(tagNames)].map((name) => ({ name })) },
+            }),
+            ...(ingredients && {
+                ingredients: {
+                    deleteMany: {},
+                    create: ingredients.map(
+                        ({ ingredientId, quantity, unit }) => ({
+                            ingredient: { connect: { id: ingredientId } },
+                            quantity,
+                            unit,
+                        }),
+                    ),
+                },
+            }),
+            ...(subSetupIds && {
+                subSetups: {
+                    set: [...new Set(subSetupIds)].map((id) => ({ id })),
+                },
+            }),
+        };
     }
 
     private toCreateInput({

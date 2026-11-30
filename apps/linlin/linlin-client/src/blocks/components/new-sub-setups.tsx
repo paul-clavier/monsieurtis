@@ -1,4 +1,5 @@
 import type { IngredientWithTags } from "@/api/ingredients";
+import { useI18n } from "@/i18n/i18n";
 import { slugify } from "@/utils/format";
 import type { Tag } from "@monsieurtis/linlin-interfaces/domain/tag.entity";
 import type { SetupCreateInput } from "@monsieurtis/linlin-interfaces/dto/setup.dto";
@@ -50,6 +51,7 @@ export const NewSubSetups = ({
     depth = 0,
 }: NewSubSetupsProps) => {
     const form = useFormContext<SetupCreateInput>();
+    const { t } = useI18n();
     const name = (path ? `${path}.newSubSetups` : "newSubSetups") as never;
     const { fields, append, remove } = useFieldArray({
         control: form.control,
@@ -63,12 +65,12 @@ export const NewSubSetups = ({
             {fields.map((field, index) => (
                 <fieldset key={field.id} className="new-sub-setup">
                     <div className="new-sub-setup-head">
-                        <span className="eyebrow">New sub-setup</span>
+                        <span className="eyebrow">{t.subSetups.heading}</span>
                         <Button
                             type="button"
                             variant="ghost"
                             size="icon-xs"
-                            aria-label="Remove sub-setup"
+                            aria-label={t.subSetups.remove}
                             onClick={() => remove(index)}
                         >
                             <Trash2Icon />
@@ -79,14 +81,16 @@ export const NewSubSetups = ({
                         name={at(index, "label")}
                         render={({ field: input }) => (
                             <FormItem>
-                                <FormLabel>Title</FormLabel>
+                                <FormLabel>{t.form.title}</FormLabel>
                                 <FormControl>
                                     <Input
                                         name={input.name}
                                         ref={input.ref}
                                         onBlur={input.onBlur}
                                         value={String(input.value ?? "")}
-                                        placeholder="Pizza dough"
+                                        placeholder={
+                                            t.subSetups.titlePlaceholder
+                                        }
                                         onChange={(event) => {
                                             input.onChange(event.target.value);
                                             form.setValue(
@@ -120,7 +124,7 @@ export const NewSubSetups = ({
                             name={at(index, "time")}
                             render={({ field: input }) => (
                                 <FormItem>
-                                    <FormLabel>Time (minutes)</FormLabel>
+                                    <FormLabel>{t.form.time}</FormLabel>
                                     <FormControl>
                                         <Input
                                             type="number"
@@ -150,7 +154,7 @@ export const NewSubSetups = ({
                             name={at(index, "capacity")}
                             render={({ field: input }) => (
                                 <FormItem>
-                                    <FormLabel>Serves</FormLabel>
+                                    <FormLabel>{t.form.serves}</FormLabel>
                                     <FormControl>
                                         <Input
                                             type="number"
@@ -182,7 +186,7 @@ export const NewSubSetups = ({
                         name={at(index, "description")}
                         render={({ field: input }) => (
                             <FormItem>
-                                <FormLabel>Method</FormLabel>
+                                <FormLabel>{t.form.method}</FormLabel>
                                 <FormControl>
                                     <Textarea
                                         name={input.name}
@@ -204,7 +208,7 @@ export const NewSubSetups = ({
                         name={at(index, "tagNames")}
                         render={({ field: input }) => (
                             <FormItem>
-                                <FormLabel>Tags</FormLabel>
+                                <FormLabel>{t.form.tags}</FormLabel>
                                 <FormControl>
                                     <TagMultiSelect
                                         value={
@@ -221,7 +225,7 @@ export const NewSubSetups = ({
                         )}
                     />
                     <div className="flex flex-col gap-2">
-                        <span className="eyebrow">What goes in</span>
+                        <span className="eyebrow">{t.form.whatGoesIn}</span>
                         <IngredientsField
                             path={`${name}.${index}`}
                             ingredients={ingredients}
@@ -247,7 +251,7 @@ export const NewSubSetups = ({
                     onClick={() => append({ ...EMPTY_SUB_SETUP } as never)}
                 >
                     <PlusIcon />
-                    {depth === 0 ? "Create a sub-setup" : "Add a nested one"}
+                    {depth === 0 ? t.subSetups.add : t.subSetups.addNested}
                 </Button>
             )}
         </div>

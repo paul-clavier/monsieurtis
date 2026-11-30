@@ -13,6 +13,8 @@ export interface IngredientRelations {
 export interface Ingredient extends Entity, Partial<IngredientRelations> {
     name: string;
     label: string;
+    /** French name; `null` falls back to `label`. */
+    labelFr: string | null;
     /** Unit pre-filled when the ingredient is added to a setup. */
     defaultUnit: string | null;
 }

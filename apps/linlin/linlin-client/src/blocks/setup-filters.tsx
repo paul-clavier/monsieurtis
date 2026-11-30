@@ -1,5 +1,7 @@
 import type { SetupScope, TagMatch } from "@/api/setups";
 import { useDebouncedValue } from "@/hooks/use-debounced-value";
+import { useI18n } from "@/i18n/i18n";
+import type { Messages } from "@/i18n/messages";
 import { groupTagsByCategory } from "@/utils/tags";
 import type { SetupView } from "@monsieurtis/linlin-interfaces/domain/setup-view.entity";
 import type { Tag } from "@monsieurtis/linlin-interfaces/domain/tag.entity";
@@ -21,10 +23,10 @@ import { SetupViews } from "./setup-views";
 
 const route = getRouteApi("/");
 
-const SCOPES: { value: SetupScope; label: string }[] = [
-    { value: "all", label: "All" },
-    { value: "root", label: "Roots" },
-    { value: "nested", label: "Components" },
+const SCOPES: { value: SetupScope; label: keyof Messages["filters"] }[] = [
+    { value: "all", label: "scopeAll" },
+    { value: "root", label: "scopeRoot" },
+    { value: "nested", label: "scopeNested" },
 ];
 
 interface SetupFiltersProps {
@@ -34,6 +36,7 @@ interface SetupFiltersProps {
 
 export const SetupFilters = ({ tags, views }: SetupFiltersProps) => {
     const search = route.useSearch();
+    const { t } = useI18n();
     const navigate = route.useNavigate();
     const [query, setQuery] = useState(search.q ?? "");
     const debouncedQuery = useDebouncedValue(query, 300);
@@ -84,7 +87,7 @@ export const SetupFilters = ({ tags, views }: SetupFiltersProps) => {
     const hasFilters = !!search.q || selectedTags.length > 0 || scope !== "all";
 
     return (
-        <section className="filters" aria-label="Filters">
+        <section className="filters" aria-label={t.filters.label}>
             <SetupViews views={views} current={current} onApply={apply} />
             <InputGroup className="filters-search">
                 <InputGroupAddon>
@@ -93,8 +96,8 @@ export const SetupFilters = ({ tags, views }: SetupFiltersProps) => {
                 <InputGroupInput
                     value={query}
                     onChange={(event) => setQuery(event.target.value)}
-                    placeholder="Search setups"
-                    aria-label="Search setups"
+                    placeholder={t.filters.search}
+                    aria-label={t.filters.search}
                 />
             </InputGroup>
             <div className="filters-chips">
@@ -126,11 +129,11 @@ export const SetupFilters = ({ tags, views }: SetupFiltersProps) => {
                             replace: true,
                         })
                     }
-                    aria-label="Setup scope"
+                    aria-label={t.filters.scopeLabel}
                 >
                     {SCOPES.map((entry) => (
                         <ToggleGroupItem key={entry.value} value={entry.value}>
-                            {entry.label}
+                            {t.filters[entry.label] as string}
                         </ToggleGroupItem>
                     ))}
                 </ToggleGroup>
@@ -153,19 +156,19 @@ export const SetupFilters = ({ tags, views }: SetupFiltersProps) => {
                                 replace: true,
                             })
                         }
-                        aria-label="Tag matching"
+                        aria-label={t.filters.matchLabel}
                     >
                         <ToggleGroupItem
                             value="any"
-                            title="Has any selected tag"
+                            title={t.filters.anyTagTitle}
                         >
-                            Any tag
+                            {t.filters.anyTag}
                         </ToggleGroupItem>
                         <ToggleGroupItem
                             value="all"
-                            title="Has every selected tag"
+                            title={t.filters.allTagsTitle}
                         >
-                            All tags
+                            {t.filters.allTags}
                         </ToggleGroupItem>
                     </ToggleGroup>
                 )}
@@ -183,7 +186,7 @@ export const SetupFilters = ({ tags, views }: SetupFiltersProps) => {
                         }
                     >
                         <XIcon />
-                        Clear
+                        {t.filters.clear}
                     </button>
                 )}
             </div>

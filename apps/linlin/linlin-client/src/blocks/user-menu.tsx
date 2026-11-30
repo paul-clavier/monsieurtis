@@ -1,3 +1,4 @@
+import { useI18n } from "@/i18n/i18n";
 import { useAuth } from "@monsieurtis/ory-react";
 import { Button } from "@monsieurtis/ui/components/button";
 import {
@@ -14,21 +15,22 @@ import { LogInIcon, LogOutIcon, UserRoundIcon } from "lucide-react";
 export const UserMenu = () => {
     const { user, login, logout, logoutEverywhere } = useAuth();
     const navigate = useNavigate();
+    const { t } = useI18n();
 
     if (!user) {
         return (
             <Button size="sm" variant="outline" onClick={() => void login()}>
                 <LogInIcon />
-                Sign in
+                {t.user.signIn}
             </Button>
         );
     }
 
-    const label = user.name ?? user.email ?? "Account";
+    const label = user.name ?? user.email ?? t.user.account;
     return (
         <DropdownMenu>
             <DropdownMenuTrigger asChild>
-                <Button size="sm" variant="ghost" aria-label="Account">
+                <Button size="sm" variant="ghost" aria-label={t.user.account}>
                     <UserRoundIcon />
                     <span className="max-w-32 truncate">{label}</span>
                 </Button>
@@ -48,11 +50,11 @@ export const UserMenu = () => {
                     }
                 >
                     <LogOutIcon />
-                    Sign out of Linlin
+                    {t.user.signOut}
                 </DropdownMenuItem>
                 <DropdownMenuItem onSelect={() => void logoutEverywhere()}>
                     <LogOutIcon />
-                    Sign out everywhere
+                    {t.user.signOutEverywhere}
                 </DropdownMenuItem>
             </DropdownMenuContent>
         </DropdownMenu>

@@ -1,4 +1,5 @@
 import { useCreateView, useDeleteView } from "@/hooks/use-view-mutations";
+import { apiErrorMessage, useI18n } from "@/i18n/i18n";
 import type {
     SetupScope,
     SetupView,
@@ -64,6 +65,7 @@ const EMPTY: FilterState = {
 
 export const SetupViews = ({ views, current, onApply }: SetupViewsProps) => {
     const { isAuthenticated } = useAuth();
+    const { t } = useI18n();
     const [name, setName] = useState("");
     const [open, setOpen] = useState(false);
     const createView = useCreateView();
@@ -89,15 +91,15 @@ export const SetupViews = ({ views, current, onApply }: SetupViewsProps) => {
                 onSuccess: () => {
                     setName("");
                     setOpen(false);
-                    toast.success(`View “${trimmed}” saved`);
+                    toast.success(t.views.saved(trimmed));
                 },
-                onError: (error) => toast.error(error.message),
+                onError: (error) => toast.error(apiErrorMessage(error, t)),
             },
         );
     };
 
     return (
-        <div className="views" role="tablist" aria-label="Views">
+        <div className="views" role="tablist" aria-label={t.views.label}>
             <button
                 type="button"
                 role="tab"
@@ -105,7 +107,7 @@ export const SetupViews = ({ views, current, onApply }: SetupViewsProps) => {
                 aria-selected={isEmpty}
                 onClick={() => onApply(EMPTY)}
             >
-                All setups
+                {t.views.all}
             </button>
             {views.map((view) => (
                 <span key={view.id} className="view-tab-wrap">
@@ -121,10 +123,11 @@ export const SetupViews = ({ views, current, onApply }: SetupViewsProps) => {
                     <button
                         type="button"
                         className="view-tab-remove"
-                        aria-label={`Delete view ${view.name}`}
+                        aria-label={t.views.delete(view.name)}
                         onClick={() =>
                             deleteView.mutate(view.id, {
-                                onError: (error) => toast.error(error.message),
+                                onError: (error) =>
+                                    toast.error(apiErrorMessage(error, t)),
                             })
                         }
                     >
@@ -138,7 +141,7 @@ export const SetupViews = ({ views, current, onApply }: SetupViewsProps) => {
                     <PopoverTrigger asChild>
                         <button type="button" className="view-save">
                             <BookmarkPlusIcon />
-                            Save as view
+                            {t.views.saveAsView}
                         </button>
                     </PopoverTrigger>
                     <PopoverContent align="start" className="view-save-menu">
@@ -149,16 +152,16 @@ export const SetupViews = ({ views, current, onApply }: SetupViewsProps) => {
                                 onChange={(event) =>
                                     setName(event.target.value)
                                 }
-                                placeholder="Name this view"
+                                placeholder={t.views.namePlaceholder}
                                 maxLength={60}
-                                aria-label="View name"
+                                aria-label={t.views.nameLabel}
                             />
                             <Button
                                 type="submit"
                                 size="sm"
                                 disabled={!name.trim() || createView.isPending}
                             >
-                                Save view
+                                {t.views.save}
                             </Button>
                         </form>
                     </PopoverContent>

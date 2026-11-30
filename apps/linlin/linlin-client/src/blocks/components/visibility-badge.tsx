@@ -1,28 +1,34 @@
+import { useI18n } from "@/i18n/i18n";
 import type { Setup } from "@monsieurtis/linlin-interfaces/domain/setup.entity";
 import { Badge } from "@monsieurtis/ui/components/badge";
 import { GlobeIcon, LockIcon } from "lucide-react";
 
 /** Corner tag on a photo for setups only their author can see. */
-export const PrivateTag = () => (
-    <span className="private-tag" title="Only you can see this setup">
-        <LockIcon />
-        Private
-    </span>
-);
+export const PrivateTag = () => {
+    const { t } = useI18n();
+    return (
+        <span className="private-tag" title={t.visibility.privateTagTitle}>
+            <LockIcon />
+            {t.common.private}
+        </span>
+    );
+};
 
 export const VisibilityBadge = ({
     setup,
 }: {
     setup: Pick<Setup, "isPublic">;
-}) =>
-    setup.isPublic ? (
-        <Badge variant="outline" title="Anyone can read it, even signed out">
+}) => {
+    const { t } = useI18n();
+    return setup.isPublic ? (
+        <Badge variant="outline" title={t.visibility.publicTitle}>
             <GlobeIcon />
-            Public
+            {t.common.public}
         </Badge>
     ) : (
-        <Badge variant="secondary" title="Only you can see it">
+        <Badge variant="secondary" title={t.visibility.privateTitle}>
             <LockIcon />
-            Private
+            {t.common.private}
         </Badge>
     );
+};

@@ -91,14 +91,21 @@ export const SetupCreateBody = SetupCreate.extend({
     publishDescendants: PublishDescendants,
 });
 
+/**
+ * Body of `PATCH /setups/:id`. Every field is optional: omitted = unchanged.
+ * `tagNames`, `ingredients` and `subSetupIds` replace the whole list. New
+ * sub-setups can only be created along with their parent (`POST`).
+ */
 export const SetupUpdate = SetupCreate.omit({
-    tagNames: true,
     ingredients: true,
-    subSetupIds: true,
     newSubSetups: true,
 })
     .partial()
-    .extend({ publishDescendants: PublishDescendants });
+    .extend({
+        // No `.default([])` here: an omitted list must stay unchanged.
+        ingredients: SetupIngredients.optional(),
+        publishDescendants: PublishDescendants,
+    });
 
 export const SetupFilters = z.object({
     search: z.string().trim().min(1).optional(),
