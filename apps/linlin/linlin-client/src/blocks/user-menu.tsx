@@ -12,7 +12,7 @@ import { useNavigate } from "@tanstack/react-router";
 import { LogInIcon, LogOutIcon, UserRoundIcon } from "lucide-react";
 
 export const UserMenu = () => {
-    const { user, login, logout } = useAuth();
+    const { user, login, logout, logoutEverywhere } = useAuth();
     const navigate = useNavigate();
 
     if (!user) {
@@ -49,6 +49,10 @@ export const UserMenu = () => {
                 >
                     <LogOutIcon />
                     Sign out of Linlin
+                </DropdownMenuItem>
+                <DropdownMenuItem onSelect={() => void logoutEverywhere()}>
+                    <LogOutIcon />
+                    Sign out everywhere
                 </DropdownMenuItem>
             </DropdownMenuContent>
         </DropdownMenu>

@@ -1,11 +1,10 @@
+import type { ReactNode } from "react";
 import {
     createContext,
     useContext,
     useMemo,
-    useSyncExternalStore
-    
+    useSyncExternalStore,
 } from "react";
-import type {ReactNode} from "react";
 
 import type { OidcClient, OidcUser } from "./oidc-client";
 
@@ -15,7 +14,10 @@ export interface AuthState {
     isAuthenticated: boolean;
     /** Redirects to the SSO login; comes back to `returnTo` (defaults to the current path). */
     login: (returnTo?: string) => Promise<never>;
+    /** Signs out of this app only; the SSO session stays. */
     logout: () => Promise<void>;
+    /** Signs out of the SSO (every app); navigates away. */
+    logoutEverywhere: () => Promise<never>;
     client: OidcClient;
 }
 
@@ -44,6 +46,7 @@ export const AuthProvider = ({
                         window.location.pathname + window.location.search,
                 ),
             logout: () => client.logout(),
+            logoutEverywhere: () => client.logoutEverywhere(),
             client,
         }),
         [client, user],

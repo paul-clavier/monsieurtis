@@ -9,6 +9,9 @@
  *   getAccessToken() → a valid access token, refreshed with the refresh token
  *                      when close to expiry; `null` when signed out.
  *   logout()         → revoke the refresh token and forget the session locally.
+ *   logoutEverywhere() → `logout()`, then RP-initiated logout at Hydra: Crocus
+ *                      ends the SSO session (Hydra + Kratos) and Hydra sends
+ *                      the browser back to `postLogoutRedirectUri`.
  *
  * Tokens live in `localStorage` so a reload keeps the session. Hydra rotates
  * refresh tokens and treats reuse of an old one as theft (revoking the whole
@@ -26,6 +29,12 @@ export interface OidcClientOptions {
     clientId: string;
     /** Must be registered in the client's `redirect_uris`. */
     redirectUri: string;
+    /**
+     * Where Hydra returns the browser after `logoutEverywhere()`. Must be
+     * registered in the client's `post_logout_redirect_uris`. Defaults to
+     * `{origin}/`.
+     */
+    postLogoutRedirectUri?: string;
     /** Defaults to `openid offline_access profile email`. */
     scope?: string;
     /** Namespace for storage keys. Defaults to `oidc:<clientId>`. */
@@ -296,6 +305,33 @@ export class OidcClient {
                 }),
             }).catch(() => undefined);
         }
+    }
+
+    /**
+     * Signs out of the whole SSO: this app, Crocus and every app relying on
+     * the same Hydra/Kratos session. Navigates away; never resolves.
+     *
+     * Hydra only honours `post_logout_redirect_uri` together with an
+     * `id_token_hint`; without an id_token the user ends on Hydra's default
+     * post-logout page instead of coming back here.
+     */
+    async logoutEverywhere(): Promise<never> {
+        const idToken = this.readTokens()?.idToken ?? null;
+        await this.logout();
+
+        const params = new URLSearchParams();
+        if (idToken) {
+            params.set("id_token_hint", idToken);
+            params.set(
+                "post_logout_redirect_uri",
+                this.options.postLogoutRedirectUri ??
+                    `${window.location.origin}/`,
+            );
+        }
+        const query = params.toString() ? `?${params}` : "";
+        window.location.assign(`${this.issuer}/oauth2/sessions/logout${query}`);
+        // The page is navigating away.
+        return new Promise<never>(() => {});
     }
 
     // ---- internals -------------------------------------------------------
