@@ -1,5 +1,11 @@
 import { assertSignedIn, viewerId, type Viewer } from "@/domain/auth/viewer";
-import { PHOTO_STORAGE, SETUP_REPOSITORY } from "@/domain/injection-tokens";
+import { IngredientNotFoundError } from "@/domain/ingredient/ingredient.error";
+import type { IngredientRepository } from "@/domain/ingredient/ingredient.repository";
+import {
+    INGREDIENT_REPOSITORY,
+    PHOTO_STORAGE,
+    SETUP_REPOSITORY,
+} from "@/domain/injection-tokens";
 import type { PhotoStorage } from "@/domain/setup-photo/photo-storage.client";
 import type { Page, PageQuery, Query } from "@monsieurtis/core";
 import {
@@ -48,6 +54,8 @@ export class SetupUseCases {
         private readonly repository: SetupRepository,
         @Inject(PHOTO_STORAGE)
         private readonly photoStorage: PhotoStorage,
+        @Inject(INGREDIENT_REPOSITORY)
+        private readonly ingredientRepository: IngredientRepository,
     ) {}
 
     // ---- reads -----------------------------------------------------------
@@ -91,6 +99,11 @@ export class SetupUseCases {
         const nodes = flattenSetups([tree]);
 
         await this.assertNamesAvailable(nodes.map((node) => node.name));
+        await this.assertIngredientsExist(
+            nodes.flatMap((node) =>
+                node.ingredients.map((item) => item.ingredientId),
+            ),
+        );
 
         // Existing setups linked anywhere in the tree must be readable.
         const linked = await this.getReadable(
@@ -216,6 +229,11 @@ export class SetupUseCases {
             ownerId,
             isPublic,
             tagNames: dto.tagNames,
+            ingredients: dto.ingredients.map((item) => ({
+                ingredientId: item.ingredientId,
+                quantity: item.quantity,
+                unit: item.unit,
+            })),
             subSetupIds: dto.subSetupIds,
             newSubSetups: dto.newSubSetups.map((child) =>
                 this.toSetupCreate(child, ownerId, isPublic),
@@ -269,6 +287,20 @@ export class SetupUseCases {
             throw new SetupHasPrivateDescendantsError(own, foreignCount);
         }
         return closure.map((setup) => setup.id);
+    }
+
+    private async assertIngredientsExist(ids: string[]): Promise<void> {
+        const uniqueIds = [...new Set(ids)];
+        if (uniqueIds.length === 0) return;
+        const found = new Set(
+            (
+                await this.ingredientRepository.getAll({
+                    filters: [{ ids: uniqueIds }],
+                })
+            ).map((ingredient) => ingredient.id),
+        );
+        const missing = uniqueIds.find((id) => !found.has(id));
+        if (missing) throw new IngredientNotFoundError({ id: missing });
     }
 
     /**

@@ -1,3 +1,4 @@
+import type { IngredientWithTags } from "@/api/ingredients";
 import { slugify } from "@/utils/format";
 import { zodResolver } from "@hookform/resolvers/zod";
 import type { Setup } from "@monsieurtis/linlin-interfaces/domain/setup.entity";
@@ -23,10 +24,11 @@ import { Textarea } from "@monsieurtis/ui/components/textarea";
 import { GlobeIcon, Loader2Icon, LockIcon } from "lucide-react";
 import { useState } from "react";
 import { useForm } from "react-hook-form";
+import { IngredientsField } from "./components/ingredients-field";
 import { NewSubSetups } from "./components/new-sub-setups";
 import { PhotoPicker } from "./components/photo-picker";
 import { SubSetupPicker } from "./components/sub-setup-picker";
-import { TagInput } from "./components/tag-input";
+import { TagMultiSelect } from "./components/tag-multi-select";
 
 export interface SetupFormSubmit {
     setup: SetupCreateDTO;
@@ -36,7 +38,9 @@ export interface SetupFormSubmit {
 interface SetupFormProps {
     publicSetups: Setup[];
     privateSetups: Setup[];
+    /** Every tag, to pick from. */
     tags: Tag[];
+    ingredients: IngredientWithTags[];
     submitting: boolean;
     onSubmit: (values: SetupFormSubmit) => void;
     onCancel: () => void;
@@ -51,6 +55,7 @@ const DEFAULT_VALUES: SetupCreateInput = {
     dressing: null,
     isPublic: false,
     tagNames: [],
+    ingredients: [],
     subSetupIds: [],
     newSubSetups: [],
 };
@@ -63,6 +68,7 @@ export const SetupForm = ({
     publicSetups,
     privateSetups,
     tags,
+    ingredients,
     submitting,
     onSubmit,
     onCancel,
@@ -256,6 +262,11 @@ export const SetupForm = ({
                 </section>
 
                 <section className="form-section">
+                    <h2 className="form-section-title">What goes in</h2>
+                    <IngredientsField ingredients={ingredients} tags={tags} />
+                </section>
+
+                <section className="form-section">
                     <h2 className="form-section-title">Who can see it</h2>
                     <FormField
                         control={form.control}
@@ -307,10 +318,10 @@ export const SetupForm = ({
                             <FormItem>
                                 <FormLabel>Tags</FormLabel>
                                 <FormControl>
-                                    <TagInput
+                                    <TagMultiSelect
                                         value={field.value}
                                         onChange={field.onChange}
-                                        suggestions={tags}
+                                        tags={tags}
                                     />
                                 </FormControl>
                                 <FormMessage />
@@ -340,7 +351,7 @@ export const SetupForm = ({
                     />
                     <div className="flex flex-col gap-3">
                         <span className="eyebrow">Or create new ones here</span>
-                        <NewSubSetups tags={tags} />
+                        <NewSubSetups tags={tags} ingredients={ingredients} />
                     </div>
                 </section>
 

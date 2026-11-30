@@ -1,3 +1,4 @@
+import type { IngredientWithTags } from "@/api/ingredients";
 import { slugify } from "@/utils/format";
 import type { Tag } from "@monsieurtis/linlin-interfaces/domain/tag.entity";
 import type { SetupCreateInput } from "@monsieurtis/linlin-interfaces/dto/setup.dto";
@@ -14,7 +15,8 @@ import { Textarea } from "@monsieurtis/ui/components/textarea";
 import { PlusIcon, Trash2Icon } from "lucide-react";
 import type { Path } from "react-hook-form";
 import { useFieldArray, useFormContext } from "react-hook-form";
-import { TagInput } from "./tag-input";
+import { IngredientsField } from "./ingredients-field";
+import { TagMultiSelect } from "./tag-multi-select";
 
 type FormPath = Path<SetupCreateInput>;
 
@@ -27,6 +29,7 @@ const EMPTY_SUB_SETUP: SetupCreateInput = {
     dressing: null,
     // isPublic omitted: a new sub-setup inherits its parent's visibility.
     tagNames: [],
+    ingredients: [],
     subSetupIds: [],
     newSubSetups: [],
 };
@@ -34,12 +37,18 @@ const EMPTY_SUB_SETUP: SetupCreateInput = {
 interface NewSubSetupsProps {
     path?: string;
     tags: Tag[];
+    ingredients: IngredientWithTags[];
     depth?: number;
 }
 
 const MAX_DEPTH = 3;
 
-export const NewSubSetups = ({ path, tags, depth = 0 }: NewSubSetupsProps) => {
+export const NewSubSetups = ({
+    path,
+    tags,
+    ingredients,
+    depth = 0,
+}: NewSubSetupsProps) => {
     const form = useFormContext<SetupCreateInput>();
     const name = (path ? `${path}.newSubSetups` : "newSubSetups") as never;
     const { fields, append, remove } = useFieldArray({
@@ -197,24 +206,33 @@ export const NewSubSetups = ({ path, tags, depth = 0 }: NewSubSetupsProps) => {
                             <FormItem>
                                 <FormLabel>Tags</FormLabel>
                                 <FormControl>
-                                    <TagInput
+                                    <TagMultiSelect
                                         value={
                                             Array.isArray(input.value)
                                                 ? input.value.map(String)
                                                 : []
                                         }
                                         onChange={input.onChange}
-                                        suggestions={tags}
+                                        tags={tags}
                                     />
                                 </FormControl>
                                 <FormMessage />
                             </FormItem>
                         )}
                     />
+                    <div className="flex flex-col gap-2">
+                        <span className="eyebrow">What goes in</span>
+                        <IngredientsField
+                            path={`${name}.${index}`}
+                            ingredients={ingredients}
+                            tags={tags}
+                        />
+                    </div>
                     {depth < MAX_DEPTH && (
                         <NewSubSetups
                             path={`${name}.${index}`}
                             tags={tags}
+                            ingredients={ingredients}
                             depth={depth + 1}
                         />
                     )}

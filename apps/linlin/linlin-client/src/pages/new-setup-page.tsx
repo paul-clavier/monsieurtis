@@ -1,3 +1,4 @@
+import { ingredientsQueryOptions } from "@/api/ingredients";
 import type { PrivateDescendantsError } from "@/api/setups";
 import {
     isPrivateDescendantsError,
@@ -22,7 +23,8 @@ export const NewSetupPage = () => {
     const { data: privateSetups } = useSuspenseQuery(
         setupOptionsQueryOptions("private"),
     );
-    const { data: tags } = useSuspenseQuery(tagsQueryOptions());
+    const { data: tags } = useSuspenseQuery(tagsQueryOptions("all"));
+    const { data: ingredients } = useSuspenseQuery(ingredientsQueryOptions());
     const createSetup = useCreateSetup();
     const [blocked, setBlocked] = useState<{
         values: SetupFormSubmit;
@@ -67,6 +69,7 @@ export const NewSetupPage = () => {
                 publicSetups={publicSetups}
                 privateSetups={privateSetups}
                 tags={tags}
+                ingredients={ingredients}
                 submitting={createSetup.isPending}
                 onSubmit={(values) => onSubmit(values)}
                 onCancel={() => router.history.back()}
