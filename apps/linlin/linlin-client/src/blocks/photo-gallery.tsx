@@ -1,4 +1,3 @@
-import { photoUrl } from "@/api/setups";
 import {
     useDeleteSetupPhoto,
     useUploadSetupPhotos,
@@ -15,9 +14,18 @@ interface PhotoGalleryProps {
     setupId: string;
     label: string;
     photos: SetupPhoto[];
+    isPrivate: boolean;
+    /** Only the owner can add or remove photos. */
+    editable: boolean;
 }
 
-export const PhotoGallery = ({ setupId, label, photos }: PhotoGalleryProps) => {
+export const PhotoGallery = ({
+    setupId,
+    label,
+    photos,
+    isPrivate,
+    editable,
+}: PhotoGalleryProps) => {
     const input = useRef<HTMLInputElement>(null);
     const upload = useUploadSetupPhotos(setupId);
     const remove = useDeleteSetupPhoto();
@@ -36,19 +44,21 @@ export const PhotoGallery = ({ setupId, label, photos }: PhotoGalleryProps) => {
         <section className="flex flex-col gap-5">
             <div className="flex items-center justify-between gap-4">
                 <h2 className="form-section-title m-0">Photos</h2>
-                <Button
-                    variant="outline"
-                    size="sm"
-                    disabled={upload.isPending}
-                    onClick={() => input.current?.click()}
-                >
-                    {upload.isPending ? (
-                        <Loader2Icon className="animate-spin" />
-                    ) : (
-                        <ImagePlusIcon />
-                    )}
-                    Add photos
-                </Button>
+                {editable && (
+                    <Button
+                        variant="outline"
+                        size="sm"
+                        disabled={upload.isPending}
+                        onClick={() => input.current?.click()}
+                    >
+                        {upload.isPending ? (
+                            <Loader2Icon className="animate-spin" />
+                        ) : (
+                            <ImagePlusIcon />
+                        )}
+                        Add photos
+                    </Button>
+                )}
                 <input
                     ref={input}
                     type="file"
@@ -68,27 +78,30 @@ export const PhotoGallery = ({ setupId, label, photos }: PhotoGalleryProps) => {
                     {photos.map((photo, index) => (
                         <PhotoFrame
                             key={photo.id}
-                            src={photoUrl(photo)}
+                            photo={photo}
+                            isPrivate={isPrivate}
                             alt={`${label}, photo ${index + 1}`}
                         >
-                            <Button
-                                size="icon-xs"
-                                variant="secondary"
-                                className="photo-action"
-                                disabled={
-                                    remove.isPending &&
-                                    remove.variables === photo.id
-                                }
-                                onClick={() =>
-                                    remove.mutate(photo.id, {
-                                        onError: (error) =>
-                                            toast.error(error.message),
-                                    })
-                                }
-                                aria-label="Remove photo"
-                            >
-                                <Trash2Icon />
-                            </Button>
+                            {editable && (
+                                <Button
+                                    size="icon-xs"
+                                    variant="secondary"
+                                    className="photo-action"
+                                    disabled={
+                                        remove.isPending &&
+                                        remove.variables === photo.id
+                                    }
+                                    onClick={() =>
+                                        remove.mutate(photo.id, {
+                                            onError: (error) =>
+                                                toast.error(error.message),
+                                        })
+                                    }
+                                    aria-label="Remove photo"
+                                >
+                                    <Trash2Icon />
+                                </Button>
+                            )}
                         </PhotoFrame>
                     ))}
                 </div>

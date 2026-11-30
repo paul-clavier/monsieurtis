@@ -99,19 +99,27 @@ variable "registered_apps" {
                                 (e.g. harley). No Keto tuples are written for
                                 the app.
 
+    - `post_logout_redirect_uris` Where Hydra may send the browser after an
+                            RP-initiated logout (`/oauth2/sessions/logout`
+                            with `post_logout_redirect_uri` + `id_token_hint`).
+                            Defaults to none: Hydra then shows its own
+                            post-logout page.
+
     Resource servers (APIs that only validate access tokens) are NOT OAuth clients
     and do not belong here — they just trust Hydra's JWKS at `https://<oauth_host>/.well-known/jwks.json`.
   EOT
   type = map(object({
-    type          = string
-    redirect_uris = list(string)
-    scopes        = optional(string, "openid offline_access profile email")
-    gated         = optional(bool, true)
+    type                      = string
+    redirect_uris             = list(string)
+    post_logout_redirect_uris = optional(list(string), [])
+    scopes                    = optional(string, "openid offline_access profile email")
+    gated                     = optional(bool, true)
   }))
   default = {
     linlin = {
-      type          = "public"
-      redirect_uris = ["https://linlin.monsieurtis.com/auth/callback"]
+      type                      = "public"
+      redirect_uris             = ["https://linlin.monsieurtis.com/auth/callback"]
+      post_logout_redirect_uris = ["https://linlin.monsieurtis.com/"]
     }
   }
   validation {

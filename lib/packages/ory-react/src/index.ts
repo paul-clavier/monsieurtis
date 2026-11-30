@@ -1,11 +1,14 @@
 /**
- * React / TanStack Start integration.
+ * React integration for the Ory stack.
  *
- * Apps wrap their root layout (or specific routes) with `<RequireAppAccess>`.
- * The component runs a server function that calls Keto; on deny it issues a
- * redirect to the canonical Crocus denied page.
+ *   - `OidcClient` + `<AuthProvider>` / `useAuth()` : SPA sign-in against
+ *     Hydra (authorization code + PKCE) for apps registered as public clients.
+ *   - `<RequireAppAccess>` : TanStack Start render guard acting on a Keto
+ *     check made server-side.
  *
- * The check is server-side only — never trust the client to enforce auth.
+ * Authorization is always enforced server-side — never trust the client.
  */
 
+export * from "./auth-provider";
+export * from "./oidc-client";
 export * from "./RequireAppAccess";

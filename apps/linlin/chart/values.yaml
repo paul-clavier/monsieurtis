@@ -1,0 +1,69 @@
+# Defaults for the production deploy. CI (.github/workflows/linlin-cd.yml)
+# overrides `image.tag` and passes `server.secretEnv` from GitHub secrets.
+
+domain: monsieurtis.com
+
+# Public hostnames, each a 1-level subdomain of `domain` already exposed
+# through the Cloudflare tunnel (infra/cloud `subdomains`).
+hosts:
+    # SPA + same-origin API under /api.
+    client: linlin
+    # Direct API access (e.g. tooling); serves the same server.
+    api: api-linlin
+
+image:
+    registry: ghcr.io/paul-clavier
+    # Immutable tag set by CI to the commit SHA.
+    tag: latest
+    pullPolicy: IfNotPresent
+
+# Needed only if the ghcr packages are private.
+imagePullSecrets: []
+
+server:
+    replicas: 1
+    port: 8000
+    env:
+        ENV: production
+        S3_ENDPOINT: https://objectstore.fra1.civo.com
+        S3_REGION: FRA1
+        S3_BUCKET: linlin-photos
+        S3_FORCE_PATH_STYLE: "true"
+        # Auth: the API validates Hydra access tokens issued to the `linlin`
+        # client (JWKS fetched from <issuer>/.well-known/jwks.json).
+        OIDC_ISSUER_URL: https://oauth.monsieurtis.com
+        OIDC_CLIENT_ID: linlin
+    # Rendered into a Secret. Values come from CI, never from this file.
+    secretEnv:
+        S3_ACCESS_KEY_ID: ""
+        S3_SECRET_ACCESS_KEY: ""
+    resources:
+        requests: { cpu: 50m, memory: 128Mi }
+        limits: { cpu: 500m, memory: 384Mi }
+
+client:
+    replicas: 1
+    port: 8080
+    resources:
+        requests: { cpu: 10m, memory: 16Mi }
+        limits: { cpu: 100m, memory: 64Mi }
+
+# CloudNativePG cluster (the operator is installed cluster-wide by
+# infra/identity). The generated `<release>-db-app` Secret provides
+# DATABASE_URL to the server.
+postgres:
+    instances: 1
+    # Keep small: all PVCs share the Civo volume quota.
+    storage: 1Gi
+    database: linlin
+    owner: linlin
+    resources:
+        requests: { cpu: 50m, memory: 128Mi }
+        limits: { cpu: 300m, memory: 256Mi }
+
+ingress:
+    entryPoints: [web]
+    # Shared Traefik middleware from infra/cloud; empty list to disable.
+    middlewares:
+        - name: ratelimit
+          namespace: traefik

@@ -25,6 +25,7 @@ const EMPTY_SUB_SETUP: SetupCreateInput = {
     time: 15,
     capacity: null,
     dressing: null,
+    // isPublic omitted: a new sub-setup inherits its parent's visibility.
     tagNames: [],
     subSetupIds: [],
     newSubSetups: [],

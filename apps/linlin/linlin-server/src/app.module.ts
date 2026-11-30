@@ -1,5 +1,7 @@
+import { OidcModule } from "@monsieurtis/ory-nest";
 import { Module } from "@nestjs/common";
 import { APP_FILTER } from "@nestjs/core";
+import { OIDC_CLIENT_ID, OIDC_ISSUER_URL } from "./app.constants";
 import { AppController } from "./app.controller";
 import { AppService } from "./app.service";
 import { IngredientApiModule } from "./presentation/api/ingredient/ingredient.module";
@@ -11,6 +13,11 @@ import { DomainExceptionFilter } from "./presentation/errors/domain-exception.fi
 
 @Module({
     imports: [
+        // Global guard: validates `Authorization: Bearer` access tokens.
+        OidcModule.forRoot({
+            issuerUrl: OIDC_ISSUER_URL,
+            clientId: OIDC_CLIENT_ID,
+        }),
         IngredientApiModule,
         SetupApiModule,
         SetupPhotoApiModule,

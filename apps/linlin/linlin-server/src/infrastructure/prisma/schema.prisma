@@ -28,11 +28,20 @@ model Setup {
   time         Int
   capacity     Int?
   dressing     String?
+  /// Kratos identity ID of the author. Only the owner can edit or delete.
+  ownerId      String
+  /// Readable by everyone, including anonymous visitors. Invariant (enforced
+  /// by DB triggers, see migration add_setup_ownership): every sub-setup of a
+  /// public setup is public.
+  isPublic     Boolean           @default(false)
   subSetups    Setup[]           @relation("SetupSubSetups")
   parentSetups Setup[]           @relation("SetupSubSetups")
   ingredients  SetupIngredient[]
   tags         Tag[]
   photos       SetupPhoto[]
+
+  @@index([ownerId])
+  @@index([isPublic])
 }
 
 model SetupIngredient {
@@ -74,10 +83,13 @@ model Tag {
 
 model SetupView {
   id        String   @id @default(uuid()) @db.Uuid
+  ownerId   String
   name      String
   query     String?
   tagNames  String[]
   match     String   @default("any")
   scope     String   @default("all")
   createdAt DateTime @default(now())
+
+  @@index([ownerId])
 }

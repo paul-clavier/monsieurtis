@@ -19,6 +19,8 @@ export interface SetupCreateDTO {
     time: number;
     capacity: number | null;
     dressing: string | null;
+    /** Omitted on a nested new sub-setup: inherits its parent's visibility. */
+    isPublic?: boolean;
     tagNames: string[];
     subSetupIds: string[];
     newSubSetups: SetupCreateDTO[];
@@ -42,6 +44,7 @@ export const SetupCreate = z.object({
     time: z.number().int().min(0, "Time cannot be negative"),
     capacity: z.number().int().min(1, "Serves at least one").nullable(),
     dressing: z.string().trim().nullable(),
+    isPublic: z.boolean().optional(),
     tagNames: z.array(TagName),
     subSetupIds: z.array(z.uuid()),
     get newSubSetups(): z.ZodDefault<
@@ -51,11 +54,25 @@ export const SetupCreate = z.object({
     },
 });
 
+/**
+ * `publishDescendants`: when the setup is (or becomes) public and some of its
+ * sub-setups (at any depth) are private, publish them too instead of failing
+ * with `SetupHasPrivateDescendants`. Only works if the viewer owns them all.
+ */
+const PublishDescendants = z.boolean().default(false);
+
+/** Body of `POST /setups`. */
+export const SetupCreateBody = SetupCreate.extend({
+    publishDescendants: PublishDescendants,
+});
+
 export const SetupUpdate = SetupCreate.omit({
     tagNames: true,
     subSetupIds: true,
     newSubSetups: true,
-}).partial();
+})
+    .partial()
+    .extend({ publishDescendants: PublishDescendants });
 
 export const SetupFilters = z.object({
     search: z.string().trim().min(1).optional(),
@@ -65,7 +82,35 @@ export const SetupFilters = z.object({
         .enum(["true", "false"])
         .transform((value) => value === "true")
         .optional(),
+    visibility: z.enum(["public", "private"]).optional(),
 });
 
+export type SetupCreateBodyDTO = z.infer<typeof SetupCreateBody>;
+export type SetupCreateBodyInput = z.input<typeof SetupCreateBody>;
 export type SetupUpdateDTO = z.infer<typeof SetupUpdate>;
+export type SetupUpdateInput = z.input<typeof SetupUpdate>;
+
+/** A setup named in a visibility error. */
+export interface SetupRefDTO {
+    id: string;
+    label: string;
+}
+
+/** `details` of a 422 `SetupHasPrivateDescendants` error. */
+export interface SetupHasPrivateDescendantsDetails {
+    /** Private sub-setups (any depth) owned by the viewer. */
+    ownPrivateDescendants: SetupRefDTO[];
+    /**
+     * Private sub-setups owned by someone else (only possible when they made
+     * theirs private after it was linked). Not named: the viewer can't see them.
+     */
+    foreignPrivateCount: number;
+    /** True when the viewer owns them all: retry with `publishDescendants`. */
+    canPublishAll: boolean;
+}
+
+/** `details` of a 422 `SetupUsedByPublicSetups` error. */
+export interface SetupUsedByPublicSetupsDetails {
+    publicParents: SetupRefDTO[];
+}
 export type SetupFiltersParams = z.input<typeof SetupFilters>;

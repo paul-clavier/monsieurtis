@@ -59,6 +59,7 @@ resource "kubernetes_config_map" "client_specs" {
           client_id                  = client_id
           client_name                = client_id
           redirect_uris              = cfg.redirect_uris
+          post_logout_redirect_uris  = cfg.post_logout_redirect_uris
           scope                      = cfg.scopes
           grant_types                = ["authorization_code", "refresh_token"]
           response_types             = ["code"]

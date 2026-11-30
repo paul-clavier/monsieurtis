@@ -111,18 +111,26 @@ export const getRecoveryFlow = (
 /**
  * Resolve the one-shot logout URL for the browser's current session.
  * Visiting the returned URL completes the logout at Kratos and redirects to
+ * `returnTo` when given (it must match Kratos' `allowed_return_urls`), or to
  * the configured `default_browser_return_url`. Returns null when there is no
  * active session (nothing to log out of).
  */
 export const getLogoutUrl = async (
     client: KratosPublicClient,
     cookieHeader: string,
+    returnTo?: string,
 ): Promise<string | null> => {
     const f = client.fetch ?? fetch;
-    const res = await f(`${client.publicUrl}/self-service/logout/browser`, {
-        method: "GET",
-        headers: { Cookie: cookieHeader, Accept: "application/json" },
-    });
+    const query = returnTo
+        ? `?${new URLSearchParams({ return_to: returnTo })}`
+        : "";
+    const res = await f(
+        `${client.publicUrl}/self-service/logout/browser${query}`,
+        {
+            method: "GET",
+            headers: { Cookie: cookieHeader, Accept: "application/json" },
+        },
+    );
 
     if (res.status === 401 || res.status === 404) return null;
     if (!res.ok) {

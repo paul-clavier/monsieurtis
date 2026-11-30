@@ -7,12 +7,17 @@ import type {
 import type {
     Setup,
     SetupRelations,
+    SetupVisibility,
 } from "@monsieurtis/linlin-interfaces/domain/setup.entity";
 import type { Tag } from "@monsieurtis/linlin-interfaces/domain/tag.entity";
 import type { SetupViewCreateDTO } from "@monsieurtis/linlin-interfaces/dto/setup-view.dto";
-import type { SetupCreateDTO } from "@monsieurtis/linlin-interfaces/dto/setup.dto";
+import type {
+    SetupCreateBodyInput,
+    SetupHasPrivateDescendantsDetails,
+    SetupUpdateInput,
+} from "@monsieurtis/linlin-interfaces/dto/setup.dto";
 import { queryOptions } from "@tanstack/react-query";
-import { request, toQueryString } from "./http";
+import { ApiError, apiFetch, request, toQueryString } from "./http";
 
 export type { SetupScope, TagMatch };
 
@@ -47,7 +52,8 @@ export const setupKeys = {
     lists: () => [...setupKeys.all, "list"] as const,
     list: (params: SetupListParams) =>
         [...setupKeys.lists(), normalize(params)] as const,
-    options: () => [...setupKeys.all, "options"] as const,
+    options: (visibility: SetupVisibility) =>
+        [...setupKeys.all, "options", visibility] as const,
     detail: (id: string) => [...setupKeys.all, "detail", id] as const,
 };
 
@@ -71,11 +77,17 @@ export const setupListQueryOptions = (params: SetupListParams) => {
     });
 };
 
-export const setupOptionsQueryOptions = () =>
+/** Candidates for "made with": public setups, or the viewer's private ones. */
+export const setupOptionsQueryOptions = (visibility: SetupVisibility) =>
     queryOptions({
-        queryKey: setupKeys.options(),
+        queryKey: setupKeys.options(visibility),
         queryFn: () =>
-            request<Setup[]>(`/setups${toQueryString({ sort: "label:ASC" })}`),
+            request<Setup[]>(
+                `/setups${toQueryString({
+                    "filters[visibility]": visibility,
+                    sort: "label:ASC",
+                })}`,
+            ),
     });
 
 export const setupQueryOptions = (id: string) =>
@@ -111,8 +123,21 @@ export const createView = (data: SetupViewCreateDTO) =>
 export const deleteView = (id: string) =>
     request<{ id: string }>(`/setup-views/${id}`, { method: "DELETE" });
 
-export const createSetup = (data: SetupCreateDTO) =>
+export const createSetup = (data: SetupCreateBodyInput) =>
     request<{ id: string }>("/setups", { method: "POST", json: data });
+
+export const updateSetup = (id: string, data: SetupUpdateInput) =>
+    request<{ id: string }>(`/setups/${id}`, { method: "PATCH", json: data });
+
+/** 422 raised when a public setup would contain private sub-setups. */
+export type PrivateDescendantsError = ApiError & {
+    details: SetupHasPrivateDescendantsDetails;
+};
+
+export const isPrivateDescendantsError = (
+    error: unknown,
+): error is PrivateDescendantsError =>
+    error instanceof ApiError && error.code === "SetupHasPrivateDescendants";
 
 export const uploadSetupPhoto = (setupId: string, file: File) => {
     const body = new FormData();
@@ -128,3 +153,18 @@ export const deleteSetupPhoto = (photoId: string) =>
 
 export const photoUrl = (photo: Pick<SetupPhoto, "id">) =>
     `/api/photos/${photo.id}/file`;
+
+/** Photos of private setups need the access token, so `<img src>` won't do. */
+export const photoBlobQueryOptions = (photo: Pick<SetupPhoto, "id">) =>
+    queryOptions({
+        queryKey: ["photo-blob", photo.id] as const,
+        queryFn: async () => {
+            const response = await apiFetch(`/photos/${photo.id}/file`);
+            if (!response.ok) {
+                throw new ApiError(response.status, response.statusText);
+            }
+            return response.blob();
+        },
+        staleTime: Infinity,
+        gcTime: 5 * 60_000,
+    });

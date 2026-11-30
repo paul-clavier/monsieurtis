@@ -6,6 +6,7 @@ import {
 import { SetupCard } from "@/blocks/setup-card";
 import { SetupFilters } from "@/blocks/setup-filters";
 import { plural } from "@/utils/format";
+import { useAuth } from "@monsieurtis/ory-react";
 import { Button } from "@monsieurtis/ui/components/button";
 import {
     Empty,
@@ -26,6 +27,7 @@ export const SetupsPage = () => {
     const { data: setups } = useSuspenseQuery(setupListQueryOptions(search));
     const { data: tags } = useSuspenseQuery(tagsQueryOptions());
     const { data: views } = useSuspenseQuery(viewsQueryOptions());
+    const { isAuthenticated } = useAuth();
 
     return (
         <div className="flex flex-col gap-6">
@@ -41,14 +43,18 @@ export const SetupsPage = () => {
                             Nothing matches
                         </EmptyTitle>
                         <EmptyDescription>
-                            Loosen the filters, or add a new setup.
+                            {isAuthenticated
+                                ? "Loosen the filters, or add a new setup."
+                                : "Loosen the filters, or sign in to see your private setups."}
                         </EmptyDescription>
                     </EmptyHeader>
-                    <EmptyContent>
-                        <Button asChild>
-                            <Link to="/setups/new">New setup</Link>
-                        </Button>
-                    </EmptyContent>
+                    {isAuthenticated && (
+                        <EmptyContent>
+                            <Button asChild>
+                                <Link to="/setups/new">New setup</Link>
+                            </Button>
+                        </EmptyContent>
+                    )}
                 </Empty>
             ) : (
                 <div className="setup-grid">

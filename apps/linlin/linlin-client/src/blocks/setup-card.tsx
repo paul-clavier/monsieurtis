@@ -1,5 +1,4 @@
 import type { SetupWithTagsAndPhotosAndSubSetupsAndParentSetups } from "@/api/setups";
-import { photoUrl } from "@/api/setups";
 import {
     Card,
     CardContent,
@@ -11,6 +10,7 @@ import { Link } from "@tanstack/react-router";
 import { PhotoFrame } from "./components/photo-frame";
 import { SetupMeta } from "./components/setup-meta";
 import { TagGroups } from "./components/tag-groups";
+import { PrivateTag } from "./components/visibility-badge";
 
 interface SetupCardProps {
     setup: SetupWithTagsAndPhotosAndSubSetupsAndParentSetups;
@@ -28,9 +28,11 @@ export const SetupCard = ({ setup }: SetupCardProps) => {
         >
             <Card className="setup-tile h-full">
                 <PhotoFrame
-                    src={cover ? photoUrl(cover) : undefined}
+                    photo={cover}
+                    isPrivate={!setup.isPublic}
                     alt={setup.label}
                 >
+                    {!setup.isPublic && <PrivateTag />}
                     {isRoot && (
                         <span
                             className="root-tag"

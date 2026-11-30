@@ -8,7 +8,18 @@ import {
     IngredientFilters,
 } from "@monsieurtis/linlin-interfaces/dto/ingredient.dto";
 import { CommonControllerMixin } from "@monsieurtis/nest-rest-crud";
+import { REQUIRE_AUTH_KEY } from "@monsieurtis/ory-nest";
 import { Controller } from "@nestjs/common";
+
+/** Ingredients are a shared vocabulary: anyone reads, signed-in users write. */
+const WRITE_ROUTES = [
+    "create",
+    "createMany",
+    "update",
+    "updateMany",
+    "delete",
+    "deleteMany",
+] as const;
 
 @Controller("ingredients")
 export class IngredientController extends CommonControllerMixin<
@@ -25,4 +36,15 @@ export class IngredientController extends CommonControllerMixin<
     constructor(public readonly useCases: IngredientUseCases) {
         super();
     }
+}
+
+// The mixin declares the routes; tag the inherited write handlers so the
+// global OidcAuthGuard requires a signed-in user on them.
+for (const route of WRITE_ROUTES) {
+    const handler = Object.getOwnPropertyDescriptor(
+        Object.getPrototypeOf(IngredientController.prototype),
+        route,
+    )?.value as object | undefined;
+    if (!handler) throw new Error(`IngredientController: no ${route} route`);
+    Reflect.defineMetadata(REQUIRE_AUTH_KEY, true, handler);
 }

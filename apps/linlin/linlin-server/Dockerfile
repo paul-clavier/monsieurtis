@@ -23,6 +23,8 @@ COPY lib/tsconfig lib/tsconfig
 COPY lib/core lib/core
 COPY apps/linlin/interfaces apps/linlin/interfaces
 COPY lib/packages/nest-rest-crud lib/packages/nest-rest-crud
+COPY lib/packages/ory lib/packages/ory
+COPY lib/packages/ory-nest lib/packages/ory-nest
 COPY lib/packages/prisma lib/packages/prisma
 COPY apps/linlin/linlin-server apps/linlin/linlin-server
 # <<< tis repo sync
@@ -35,6 +37,15 @@ FROM source AS dev
 WORKDIR /app/apps/linlin/linlin-server
 EXPOSE 8000
 CMD ["bun", "run", "start:dev"]
+
+# ============================================================
+# Stage 3b: migrate — applies pending Prisma migrations, then exits.
+# Run as an initContainer of the server pod (see apps/linlin/chart).
+# The prod image ships neither the Prisma CLI nor the migrations.
+# ============================================================
+FROM source AS migrate
+WORKDIR /app/apps/linlin/linlin-server
+CMD ["bun", "--bun", "run", "prisma", "migrate", "deploy"]
 
 # ============================================================
 # Stage 4: build the production bundle
@@ -62,6 +73,8 @@ COPY --from=build /app/lib/tsconfig lib/tsconfig
 COPY --from=build /app/lib/core lib/core
 COPY --from=build /app/apps/linlin/interfaces apps/linlin/interfaces
 COPY --from=build /app/lib/packages/nest-rest-crud lib/packages/nest-rest-crud
+COPY --from=build /app/lib/packages/ory lib/packages/ory
+COPY --from=build /app/lib/packages/ory-nest lib/packages/ory-nest
 COPY --from=build /app/lib/packages/prisma lib/packages/prisma
 # <<< tis repo sync
 COPY --from=build /app/apps/linlin/linlin-server/src/infrastructure/prisma/generated ./apps/linlin/linlin-server/src/infrastructure/prisma/generated
