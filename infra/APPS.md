@@ -13,16 +13,16 @@ infra/identity   ──►  identity       (OIDC client, access groups)
 apps/<app>/chart ──►  the app        (workloads, routes, database, app Secrets)
 ```
 
--   **Infra provisions, apps consume.** Infra never renders an app's workloads;
-    an app never creates cloud resources or reaches into another namespace.
--   **The handoff is a Kubernetes Secret, not CI.** Anything infra creates for
-    an app (credentials, endpoints) is written by OpenTofu as a `platform-*`
-    Secret in the app namespace. The chart mounts it by name. Infra credentials
-    never transit through GitHub secrets or Helm values, so they can be rotated
-    by `tofu apply` alone.
--   **Infra lands first.** An app's first deploy needs its landing zone
-    applied. The app CD deliberately omits `--create-namespace`, so a missing
-    landing zone fails loudly instead of half-installing.
+- **Infra provisions, apps consume.** Infra never renders an app's workloads;
+  an app never creates cloud resources or reaches into another namespace.
+- **The handoff is a Kubernetes Secret, not CI.** Anything infra creates for
+  an app (credentials, endpoints) is written by OpenTofu as a `platform-*`
+  Secret in the app namespace. The chart mounts it by name. Infra credentials
+  never transit through GitHub secrets or Helm values, so they can be rotated
+  by `tofu apply` alone.
+- **Infra lands first.** An app's first deploy needs its landing zone
+  applied. The app CD deliberately omits `--create-namespace`, so a missing
+  landing zone fails loudly instead of half-installing.
 
 ## Decision rule: where does a resource go?
 
@@ -80,55 +80,55 @@ merged and applied (push to the `infra_*_main` branch) before the next layer.
 ```md
 ### Landing zone — infra/cloud (apply first)
 
--   [ ] `var.apps`: add `<app> = { buckets = [...] }` (empty if none)
--   [ ] `var.subdomains`: add `<app>` (and `api-<app>` if the API is exposed directly)
--   [ ] push to `infra_cloud_main`; check `kubectl get secret -n <app>`
+- [ ] `var.apps`: add `<app> = { buckets = [...] }` (empty if none)
+- [ ] `var.subdomains`: add `<app>` (and `api-<app>` if the API is exposed directly)
+- [ ] push to `infra_cloud_main`; check `kubectl get secret -n <app>`
 
 ### Identity — infra/identity (only if users log in)
 
--   [ ] `var.registered_apps`: `<app>` with type, redirect_uris, post_logout_redirect_uris
--   [ ] `var.user_groups`: `<app>_user = { apps = ["<app>"] }` if gated
--   [ ] push to `infra_identity_main`
+- [ ] `var.registered_apps`: `<app>` with type, redirect_uris, post_logout_redirect_uris
+- [ ] `var.user_groups`: `<app>_user = { apps = ["<app>"] }` if gated
+- [ ] push to `infra_identity_main`
 
 ### App — apps/<app>
 
--   [ ] scaffold the workspace (see the `bootstrap-new-app` skill)
--   [ ] `chart/`: start from `apps/linlin/chart`; mount `platform-*` Secrets by name,
-        bucket names as plain env (`<app>-<name>`)
--   [ ] `.github/workflows/<app>-cd.yml`: start from `linlin-cd.yml`
-        (no `--create-namespace`, `--atomic`, concurrency group per app)
--   [ ] third-party secrets only: add `<APP>_<NAME>` to the `production` environment
--   [ ] create `app_<app>_main` and push to deploy
+- [ ] scaffold the workspace (see the `bootstrap-new-app` skill)
+- [ ] `chart/`: start from `apps/linlin/chart`; mount `platform-*` Secrets by name,
+      bucket names as plain env (`<app>-<name>`)
+- [ ] `.github/workflows/<app>-cd.yml`: start from `linlin-cd.yml`
+      (no `--create-namespace`, `--atomic`, concurrency group per app)
+- [ ] third-party secrets only: add `<APP>_<NAME>` to the `production` environment
+- [ ] create `app_<app>_main` and push to deploy
 ```
 
 ## Lifecycle
 
--   **Rotating object store keys:** taint or replace the credential
-    (`tofu apply -replace='civo_object_store_credential.app["<app>"]'`), then
-    `kubectl rollout restart deploy -n <app>`. Pods read env at start, so a
-    rotated Secret is not picked up until restart.
--   **Removing an app:** `helm uninstall` first, then remove it from
-    `var.apps`. That **destroys its buckets and data**: back them up first.
-    Remove its subdomains and identity entries in the same sweep.
--   **Renaming an app:** treat as remove + add. Ids are baked into bucket and
-    DNS names that cannot be renamed in place.
+- **Rotating object store keys:** taint or replace the credential
+  (`tofu apply -replace='civo_object_store_credential.app["<app>"]'`), then
+  `kubectl rollout restart deploy -n <app>`. Pods read env at start, so a
+  rotated Secret is not picked up until restart.
+- **Removing an app:** `helm uninstall` first, then remove it from
+  `var.apps`. That **destroys its buckets and data**: back them up first.
+  Remove its subdomains and identity entries in the same sweep.
+- **Renaming an app:** treat as remove + add. Ids are baked into bucket and
+  DNS names that cannot be renamed in place.
 
 ## Where this is heading
 
 Directions to converge to, so new work does not move away from them:
 
--   **One app manifest.** `var.subdomains` and `infra/identity`'s
-    `registered_apps` should eventually derive from the same per-app entry as
-    `var.apps`, so adding an app is one block, not three.
--   **Confidential OAuth clients in the landing zone.** Today
-    `hydra-client-<id>` lands in the `identity` namespace, where apps cannot
-    mount it. When the first confidential app arrives, deliver it as
-    `platform-oidc-client` in the app namespace instead.
--   **Guardrails per namespace.** `ResourceQuota`/`LimitRange` and a default
-    `NetworkPolicy` belong in the landing zone, so one app cannot starve or
-    reach another.
--   **Backups.** CNPG backups and bucket replication should target a
-    platform-owned backup bucket, configured from the landing zone.
--   **Third-party secrets.** If they multiply, replace the CI → values-file path
-    with an in-cluster secret store (e.g. External Secrets) fed from
-    1Password, keeping the same `envFrom` contract for charts.
+- **One app manifest.** `var.subdomains` and `infra/identity`'s
+  `registered_apps` should eventually derive from the same per-app entry as
+  `var.apps`, so adding an app is one block, not three.
+- **Confidential OAuth clients in the landing zone.** Today
+  `hydra-client-<id>` lands in the `identity` namespace, where apps cannot
+  mount it. When the first confidential app arrives, deliver it as
+  `platform-oidc-client` in the app namespace instead.
+- **Guardrails per namespace.** `ResourceQuota`/`LimitRange` and a default
+  `NetworkPolicy` belong in the landing zone, so one app cannot starve or
+  reach another.
+- **Backups.** CNPG backups and bucket replication should target a
+  platform-owned backup bucket, configured from the landing zone.
+- **Third-party secrets.** If they multiply, replace the CI → values-file path
+  with an in-cluster secret store (e.g. External Secrets) fed from
+  1Password, keeping the same `envFrom` contract for charts.
