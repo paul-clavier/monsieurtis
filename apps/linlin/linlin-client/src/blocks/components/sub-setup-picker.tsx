@@ -1,3 +1,4 @@
+import { useI18n } from "@/i18n/i18n";
 import { formatDuration } from "@/utils/format";
 import type {
     Setup,
@@ -29,12 +30,14 @@ interface SubSetupPickerProps {
     onChange: (value: string[]) => void;
 }
 
-const VisibilityIcon = ({ setup }: { setup: Setup }) =>
-    setup.isPublic ? (
-        <GlobeIcon className="size-3 opacity-60" aria-label="Public" />
+const VisibilityIcon = ({ setup }: { setup: Setup }) => {
+    const { t } = useI18n();
+    return setup.isPublic ? (
+        <GlobeIcon className="size-3 opacity-60" aria-label={t.common.public} />
     ) : (
-        <LockIcon className="size-3 opacity-60" aria-label="Private" />
+        <LockIcon className="size-3 opacity-60" aria-label={t.common.private} />
     );
+};
 
 /**
  * Pick existing setups to build from. Public and private setups are browsed
@@ -48,6 +51,7 @@ export const SubSetupPicker = ({
     onChange,
 }: SubSetupPickerProps) => {
     const anchor = useComboboxAnchor();
+    const { t } = useI18n();
     const [tab, setTab] = useState<SetupVisibility>("public");
     const all = [...publicSetups, ...privateSetups];
     const selected = all.filter((setup) => value.includes(setup.id));
@@ -64,14 +68,14 @@ export const SubSetupPicker = ({
                 <TabsList>
                     <TabsTrigger value="public">
                         <GlobeIcon />
-                        Public
+                        {t.subSetupPicker.public}
                         <span className="text-muted-foreground">
                             {publicSetups.length}
                         </span>
                     </TabsTrigger>
                     <TabsTrigger value="private">
                         <LockIcon />
-                        My private setups
+                        {t.subSetupPicker.private}
                         <span className="text-muted-foreground">
                             {privateSetups.length}
                         </span>
@@ -110,16 +114,16 @@ export const SubSetupPicker = ({
                             selected.length
                                 ? ""
                                 : tab === "public"
-                                  ? "Pick public sauces, doughs, garnishes…"
-                                  : "Pick from your private setups…"
+                                  ? t.subSetupPicker.publicPlaceholder
+                                  : t.subSetupPicker.privatePlaceholder
                         }
                     />
                 </ComboboxChips>
                 <ComboboxContent anchor={anchor}>
                     <ComboboxEmpty>
                         {tab === "public"
-                            ? "No public setup with that name."
-                            : "No private setup of yours with that name."}
+                            ? t.subSetupPicker.publicEmpty
+                            : t.subSetupPicker.privateEmpty}
                     </ComboboxEmpty>
                     <ComboboxList>
                         {(setup: Setup) => (

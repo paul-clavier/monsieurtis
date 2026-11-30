@@ -1,3 +1,5 @@
+import { useI18n } from "@/i18n/i18n";
+import { OTHER_CATEGORY } from "@/utils/tags";
 import type { Tag } from "@monsieurtis/linlin-interfaces/domain/tag.entity";
 import {
     Command,
@@ -25,13 +27,14 @@ export const CategoryChip = ({
     selected,
     onToggle,
 }: CategoryChipProps) => {
+    const { t } = useI18n();
     const active = tags.filter((tag) => selected.includes(tag.name));
     const summary =
         active.length === 0
             ? null
             : active.length === 1
               ? active[0]?.name
-              : `${active.length} selected`;
+              : t.filters.selectedCount(active.length);
 
     return (
         <Popover>
@@ -41,7 +44,11 @@ export const CategoryChip = ({
                     className="category-chip"
                     data-active={active.length > 0 || undefined}
                 >
-                    <span className="category-chip-label">{category}</span>
+                    <span className="category-chip-label">
+                        {category === OTHER_CATEGORY
+                            ? t.common.other
+                            : category}
+                    </span>
                     {summary && (
                         <span className="category-chip-value">{summary}</span>
                     )}

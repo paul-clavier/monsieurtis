@@ -64,5 +64,9 @@ export type SetupCreate = Mutable<Setup> & {
     newSubSetups: SetupCreate[];
 };
 
-/** Ownership is fixed at creation. */
-export type SetupUpdate = Partial<Omit<Mutable<Setup>, "ownerId">>;
+/**
+ * Ownership is fixed at creation. Lists (`tagNames`, `ingredients`,
+ * `subSetupIds`) replace the current ones when set.
+ */
+export type SetupUpdate = Partial<Omit<Mutable<Setup>, "ownerId">> &
+    Partial<Pick<SetupCreate, "tagNames" | "ingredients" | "subSetupIds">>;

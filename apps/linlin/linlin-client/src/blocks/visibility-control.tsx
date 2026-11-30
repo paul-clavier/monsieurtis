@@ -1,6 +1,7 @@
 import type { PrivateDescendantsError } from "@/api/setups";
 import { isPrivateDescendantsError } from "@/api/setups";
 import { useUpdateSetup } from "@/hooks/use-setup-mutations";
+import { apiErrorMessage, useI18n } from "@/i18n/i18n";
 import type { Setup } from "@monsieurtis/linlin-interfaces/domain/setup.entity";
 import { Button } from "@monsieurtis/ui/components/button";
 import { GlobeIcon, Loader2Icon, LockIcon } from "lucide-react";
@@ -15,6 +16,7 @@ export const VisibilityControl = ({
     setup: Pick<Setup, "id" | "label" | "isPublic">;
 }) => {
     const update = useUpdateSetup(setup.id);
+    const { t } = useI18n();
     const [blocked, setBlocked] = useState<PrivateDescendantsError | null>(
         null,
     );
@@ -27,13 +29,13 @@ export const VisibilityControl = ({
                     setBlocked(null);
                     toast.success(
                         isPublic
-                            ? `${setup.label} is now public`
-                            : `${setup.label} is now private`,
+                            ? t.visibility.nowPublic(setup.label)
+                            : t.visibility.nowPrivate(setup.label),
                     );
                 },
                 onError: (error) => {
                     if (isPrivateDescendantsError(error)) setBlocked(error);
-                    else toast.error(error.message);
+                    else toast.error(apiErrorMessage(error, t));
                 },
             },
         );
@@ -53,7 +55,9 @@ export const VisibilityControl = ({
                 ) : (
                     <GlobeIcon />
                 )}
-                {setup.isPublic ? "Make private" : "Make public"}
+                {setup.isPublic
+                    ? t.visibility.makePrivate
+                    : t.visibility.makePublic}
             </Button>
             <PublishDescendantsDialog
                 error={blocked}

@@ -1,5 +1,12 @@
 import { ApiError } from "@/api/http";
 import { useCreateIngredient } from "@/hooks/use-catalog-mutations";
+import {
+    apiErrorMessage,
+    ingredientLabel,
+    unitLabel,
+    useI18n,
+    useLocalizedResolver,
+} from "@/i18n/i18n";
 import { slugify } from "@/utils/format";
 import { zodResolver } from "@hookform/resolvers/zod";
 import type { Ingredient } from "@monsieurtis/linlin-interfaces/domain/ingredient.entity";
@@ -37,6 +44,7 @@ import {
 } from "@monsieurtis/ui/components/native-select";
 import { Loader2Icon } from "lucide-react";
 import { useEffect, useState } from "react";
+import type { Resolver } from "react-hook-form";
 import { useForm } from "react-hook-form";
 import { toast } from "sonner";
 import { TagMultiSelect } from "./tag-multi-select";
@@ -51,13 +59,13 @@ interface CreateIngredientDialogProps {
     onCreated: (ingredient: Ingredient) => void;
 }
 
-const defaultsFor = (label: string): IngredientCreateInput => ({
-    label,
-    name: slugify(label),
-    defaultUnit: null,
-    tagNames: [],
-});
+type NameField = "label" | "labelFr";
 
+/**
+ * The required name follows the site's language; the other one is optional.
+ * In French, an empty English name (`label`, required by the API) falls back
+ * to the French one.
+ */
 export const CreateIngredientDialog = ({
     open,
     onOpenChange,
@@ -65,10 +73,38 @@ export const CreateIngredientDialog = ({
     tags,
     onCreated,
 }: CreateIngredientDialogProps) => {
+    const { t, lang } = useI18n();
+    const primary: NameField = lang === "fr" ? "labelFr" : "label";
+    const secondary: NameField = lang === "fr" ? "label" : "labelFr";
     const [slugTouched, setSlugTouched] = useState(false);
     const createIngredient = useCreateIngredient();
+
+    const defaultsFor = (name: string): IngredientCreateInput => ({
+        label: "",
+        labelFr: null,
+        [primary]: name,
+        name: slugify(name),
+        defaultUnit: null,
+        tagNames: [],
+    });
+
+    const validate = useLocalizedResolver(zodResolver(IngredientCreate));
+    const resolver: Resolver<
+        IngredientCreateInput,
+        unknown,
+        IngredientCreateDTO
+    > = (values, context, options) =>
+        validate(
+            {
+                ...values,
+                label: values.label.trim() || (values.labelFr ?? ""),
+            },
+            context,
+            options,
+        );
+
     const form = useForm<IngredientCreateInput, unknown, IngredientCreateDTO>({
-        resolver: zodResolver(IngredientCreate),
+        resolver,
         defaultValues: defaultsFor(initialLabel),
     });
 
@@ -77,25 +113,34 @@ export const CreateIngredientDialog = ({
             form.reset(defaultsFor(initialLabel));
             setSlugTouched(false);
         }
-    }, [open, initialLabel, form]);
+        // `defaultsFor` only depends on the language, already in `primary`.
+    }, [open, initialLabel, form, primary]);
 
     const submit = form.handleSubmit((data) =>
         createIngredient.mutate(data, {
             onSuccess: ({ id }) => {
-                toast.success(`${data.label} added to the pantry`);
-                onCreated({
+                const ingredient: Ingredient = {
                     id,
                     name: data.name,
                     label: data.label,
+                    labelFr: data.labelFr,
                     defaultUnit: data.defaultUnit,
-                });
+                };
+                toast.success(
+                    t.ingredientDialog.created(
+                        ingredientLabel(ingredient, lang),
+                    ),
+                );
+                onCreated(ingredient);
                 onOpenChange(false);
             },
             onError: (error) => {
                 if (error instanceof ApiError && error.status === 409) {
-                    form.setError("name", { message: error.message });
+                    form.setError("name", {
+                        message: apiErrorMessage(error, t),
+                    });
                 } else {
-                    toast.error(error.message);
+                    toast.error(apiErrorMessage(error, t));
                 }
             },
         }),
@@ -105,10 +150,9 @@ export const CreateIngredientDialog = ({
         <Dialog open={open} onOpenChange={onOpenChange}>
             <DialogContent>
                 <DialogHeader>
-                    <DialogTitle>New ingredient</DialogTitle>
+                    <DialogTitle>{t.ingredientDialog.title}</DialogTitle>
                     <DialogDescription>
-                        Ingredients are shared: everyone can use them once
-                        created.
+                        {t.ingredientDialog.description}
                     </DialogDescription>
                 </DialogHeader>
                 <Form {...form}>
@@ -124,17 +168,27 @@ export const CreateIngredientDialog = ({
                     >
                         <FormField
                             control={form.control}
-                            name="label"
+                            name={primary}
                             render={({ field }) => (
                                 <FormItem>
-                                    <FormLabel>Name</FormLabel>
+                                    <FormLabel>
+                                        {t.ingredientDialog.name}
+                                    </FormLabel>
                                     <FormControl>
                                         <Input
-                                            {...field}
-                                            placeholder="Yuzu"
+                                            name={field.name}
+                                            ref={field.ref}
+                                            onBlur={field.onBlur}
+                                            value={field.value ?? ""}
+                                            placeholder={
+                                                t.ingredientDialog
+                                                    .namePlaceholder
+                                            }
                                             autoFocus
                                             onChange={(event) => {
-                                                field.onChange(event);
+                                                field.onChange(
+                                                    event.target.value,
+                                                );
                                                 if (!slugTouched) {
                                                     form.setValue(
                                                         "name",
@@ -155,12 +209,55 @@ export const CreateIngredientDialog = ({
                                 </FormItem>
                             )}
                         />
+                        {primary === "labelFr" && (
+                            // The required `label` is checked after the
+                            // fallback: its error belongs to this field.
+                            <FormField
+                                control={form.control}
+                                name="label"
+                                render={() => (
+                                    <FormItem className="-mt-4">
+                                        <FormMessage />
+                                    </FormItem>
+                                )}
+                            />
+                        )}
+                        <FormField
+                            control={form.control}
+                            name={secondary}
+                            render={({ field }) => (
+                                <FormItem>
+                                    <FormLabel>
+                                        {t.ingredientDialog.otherName}
+                                    </FormLabel>
+                                    <FormControl>
+                                        <Input
+                                            name={field.name}
+                                            ref={field.ref}
+                                            onBlur={field.onBlur}
+                                            value={field.value ?? ""}
+                                            onChange={(event) =>
+                                                field.onChange(
+                                                    event.target.value,
+                                                )
+                                            }
+                                        />
+                                    </FormControl>
+                                    <FormDescription>
+                                        {t.ingredientDialog.otherNameHelp}
+                                    </FormDescription>
+                                    {secondary === "labelFr" && <FormMessage />}
+                                </FormItem>
+                            )}
+                        />
                         <FormField
                             control={form.control}
                             name="name"
                             render={({ field }) => (
                                 <FormItem>
-                                    <FormLabel>Slug</FormLabel>
+                                    <FormLabel>
+                                        {t.ingredientDialog.slug}
+                                    </FormLabel>
                                     <FormControl>
                                         <Input
                                             {...field}
@@ -181,7 +278,9 @@ export const CreateIngredientDialog = ({
                             name="defaultUnit"
                             render={({ field }) => (
                                 <FormItem>
-                                    <FormLabel>Usual unit</FormLabel>
+                                    <FormLabel>
+                                        {t.ingredientDialog.unit}
+                                    </FormLabel>
                                     <FormControl>
                                         <NativeSelect
                                             name={field.name}
@@ -204,13 +303,13 @@ export const CreateIngredientDialog = ({
                                                     key={unit}
                                                     value={unit}
                                                 >
-                                                    {unit}
+                                                    {unitLabel(unit, t)}
                                                 </NativeSelectOption>
                                             ))}
                                         </NativeSelect>
                                     </FormControl>
                                     <FormDescription>
-                                        Pre-filled when you add it to a setup.
+                                        {t.ingredientDialog.unitHelp}
                                     </FormDescription>
                                     <FormMessage />
                                 </FormItem>
@@ -221,13 +320,18 @@ export const CreateIngredientDialog = ({
                             name="tagNames"
                             render={({ field }) => (
                                 <FormItem>
-                                    <FormLabel>Tags</FormLabel>
+                                    <FormLabel>
+                                        {t.ingredientDialog.tags}
+                                    </FormLabel>
                                     <FormControl>
                                         <TagMultiSelect
                                             value={field.value ?? []}
                                             onChange={field.onChange}
                                             tags={tags}
-                                            placeholder="vegetable, spice…"
+                                            placeholder={
+                                                t.ingredientDialog
+                                                    .tagsPlaceholder
+                                            }
                                             creatable={false}
                                         />
                                     </FormControl>
@@ -241,7 +345,7 @@ export const CreateIngredientDialog = ({
                                 variant="ghost"
                                 onClick={() => onOpenChange(false)}
                             >
-                                Cancel
+                                {t.common.cancel}
                             </Button>
                             <Button
                                 type="submit"
@@ -250,7 +354,7 @@ export const CreateIngredientDialog = ({
                                 {createIngredient.isPending && (
                                     <Loader2Icon className="animate-spin" />
                                 )}
-                                Create ingredient
+                                {t.ingredientDialog.submit}
                             </Button>
                         </DialogFooter>
                     </form>

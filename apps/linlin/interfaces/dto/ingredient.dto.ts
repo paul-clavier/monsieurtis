@@ -33,6 +33,12 @@ export const IngredientCreate = z.object({
             "Lowercase letters, digits and dashes",
         ),
     label: z.string().trim().min(1, "Name the ingredient"),
+    labelFr: z
+        .string()
+        .trim()
+        .transform((value) => value || null)
+        .nullable()
+        .default(null),
     defaultUnit: IngredientUnit.nullable().default(null),
     tagNames: z.array(TagName).default([]),
 });

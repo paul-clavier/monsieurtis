@@ -8,12 +8,14 @@ import type {
     Setup,
     SetupCreate,
     SetupFilters,
+    SetupUpdate,
 } from "@monsieurtis/linlin-interfaces/domain/setup.entity";
 import type { SetupCreateDTO } from "@monsieurtis/linlin-interfaces/dto/setup.dto";
 import { randomUUID } from "node:crypto";
 import { beforeEach, describe, expect, it } from "vitest";
 import {
     InvalidSubSetupVisibilityError,
+    SetupCycleError,
     SetupHasPrivateDescendantsError,
     SetupNotFoundError,
     SetupUsedByPublicSetupsError,
@@ -174,10 +176,18 @@ class FakeSetupRepository {
 
     update = async (
         id: string,
-        data: Partial<Setup>,
+        data: SetupUpdate,
         options: SetupWriteOptions = {},
     ) => {
-        this.setups.set(id, { ...this.setups.get(id)!, ...data });
+        const { tagNames, ingredients, subSetupIds, ...fields } = data;
+        void tagNames;
+        // Like Prisma, `undefined` leaves a column unchanged.
+        const defined = Object.fromEntries(
+            Object.entries(fields).filter(([, value]) => value !== undefined),
+        );
+        this.setups.set(id, { ...this.setups.get(id)!, ...defined });
+        if (ingredients) this.ingredients.set(id, ingredients);
+        if (subSetupIds) this.edges.set(id, new Set(subSetupIds));
         this.publish(options.alsoPublish);
         this.assertInvariant();
         return id;
@@ -507,6 +517,109 @@ describe("SetupUseCases", () => {
     });
 
     describe("update", () => {
+        const children = (setup: Setup) =>
+            [...(repo.edges.get(setup.id) ?? [])].sort();
+
+        it("replaces ingredients, and leaves them alone when omitted", async () => {
+            const flour = ingredients.seed();
+            const salt = ingredients.seed();
+            const dough = repo.seed({ label: "Dough", ownerId: "alice" });
+            const item = (ingredientId: string) => ({
+                ingredientId,
+                quantity: 1,
+                unit: "g" as const,
+            });
+
+            await useCases.update(alice, dough.id, {
+                ingredients: [item(flour)],
+                publishDescendants: false,
+            });
+            await useCases.update(alice, dough.id, {
+                label: "Bread dough",
+                publishDescendants: false,
+            });
+            expect(repo.ingredients.get(dough.id)).toEqual([item(flour)]);
+            expect(repo.setups.get(dough.id)?.label).toBe("Bread dough");
+
+            await useCases.update(alice, dough.id, {
+                ingredients: [item(salt)],
+                publishDescendants: false,
+            });
+            expect(repo.ingredients.get(dough.id)).toEqual([item(salt)]);
+
+            await expect(
+                useCases.update(alice, dough.id, {
+                    ingredients: [item(randomUUID())],
+                    publishDescendants: false,
+                }),
+            ).rejects.toBeInstanceOf(IngredientNotFoundError);
+        });
+
+        it("replaces linked sub-setups", async () => {
+            const pizza = repo.seed({ label: "Pizza", ownerId: "alice" });
+            const dough = repo.seed({ label: "Dough", ownerId: "alice" });
+            const sauce = repo.seed({ label: "Sauce", ownerId: "alice" });
+            repo.link(pizza, dough);
+
+            await useCases.update(alice, pizza.id, {
+                subSetupIds: [sauce.id],
+                publishDescendants: false,
+            });
+            expect(children(pizza)).toEqual([sauce.id]);
+        });
+
+        it("refuses links that would make a cycle", async () => {
+            const pizza = repo.seed({ label: "Pizza", ownerId: "alice" });
+            const dough = repo.seed({ label: "Dough", ownerId: "alice" });
+            const yeast = repo.seed({ label: "Yeast", ownerId: "alice" });
+            repo.link(pizza, dough);
+            repo.link(dough, yeast);
+
+            for (const target of [yeast, pizza]) {
+                await expect(
+                    useCases.update(alice, target.id, {
+                        subSetupIds: [pizza.id],
+                        publishDescendants: false,
+                    }),
+                ).rejects.toBeInstanceOf(SetupCycleError);
+            }
+        });
+
+        it("keeps links to setups the editor cannot see", async () => {
+            const pizza = repo.seed({ label: "Pizza", ownerId: "alice" });
+            const bobs = repo.seed({ label: "Bob's", ownerId: "bob" });
+            const sauce = repo.seed({ label: "Sauce", ownerId: "alice" });
+            repo.link(pizza, bobs);
+
+            await useCases.update(alice, pizza.id, {
+                subSetupIds: [sauce.id],
+                publishDescendants: false,
+            });
+            expect(children(pizza)).toEqual([bobs.id, sauce.id].sort());
+        });
+
+        it("a public setup can only link public setups", async () => {
+            const pizza = repo.seed({
+                label: "Pizza",
+                ownerId: "alice",
+                isPublic: true,
+            });
+            const sauce = repo.seed({ label: "Sauce", ownerId: "alice" });
+
+            await expect(
+                useCases.update(alice, pizza.id, {
+                    subSetupIds: [sauce.id],
+                    publishDescendants: false,
+                }),
+            ).rejects.toBeInstanceOf(SetupHasPrivateDescendantsError);
+
+            await useCases.update(alice, pizza.id, {
+                subSetupIds: [sauce.id],
+                publishDescendants: true,
+            });
+            expect(repo.setups.get(sauce.id)?.isPublic).toBe(true);
+        });
+
         it("is owner-only", async () => {
             const pub = repo.seed({
                 label: "Pub",

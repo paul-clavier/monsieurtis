@@ -1,4 +1,5 @@
-import { formatDuration, plural } from "@/utils/format";
+import { useI18n } from "@/i18n/i18n";
+import { formatDuration } from "@/utils/format";
 import type { Setup } from "@monsieurtis/linlin-interfaces/domain/setup.entity";
 import { cn } from "@monsieurtis/ui/lib/utils";
 import { ClockIcon, LayersIcon, UsersIcon } from "lucide-react";
@@ -13,32 +14,35 @@ export const SetupMeta = ({
     setup,
     componentCount,
     className,
-}: SetupMetaProps) => (
-    <dl className={cn("setup-meta", className)}>
-        <div>
-            <dt className="sr-only">Time</dt>
-            <dd>
-                <ClockIcon />
-                {formatDuration(setup.time)}
-            </dd>
-        </div>
-        {setup.capacity !== null && (
+}: SetupMetaProps) => {
+    const { t } = useI18n();
+    return (
+        <dl className={cn("setup-meta", className)}>
             <div>
-                <dt className="sr-only">Serves</dt>
+                <dt className="sr-only">{t.meta.time}</dt>
                 <dd>
-                    <UsersIcon />
-                    serves {setup.capacity}
+                    <ClockIcon />
+                    {formatDuration(setup.time)}
                 </dd>
             </div>
-        )}
-        {componentCount !== undefined && componentCount > 0 && (
-            <div>
-                <dt className="sr-only">Components</dt>
-                <dd>
-                    <LayersIcon />
-                    {plural(componentCount, "component")}
-                </dd>
-            </div>
-        )}
-    </dl>
-);
+            {setup.capacity !== null && (
+                <div>
+                    <dt className="sr-only">{t.meta.serves}</dt>
+                    <dd>
+                        <UsersIcon />
+                        {t.meta.servesCount(setup.capacity)}
+                    </dd>
+                </div>
+            )}
+            {componentCount !== undefined && componentCount > 0 && (
+                <div>
+                    <dt className="sr-only">{t.meta.components}</dt>
+                    <dd>
+                        <LayersIcon />
+                        {t.meta.componentCount(componentCount)}
+                    </dd>
+                </div>
+            )}
+        </dl>
+    );
+};

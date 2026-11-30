@@ -1,4 +1,5 @@
 import { ApiError } from "@/api/http";
+import { apiErrorMessage, useI18n } from "@/i18n/i18n";
 import { Button } from "@monsieurtis/ui/components/button";
 import {
     Empty,
@@ -18,6 +19,7 @@ import { useEffect } from "react";
 export const PageError = ({ error, reset }: ErrorComponentProps) => {
     const router = useRouter();
     const queryErrorResetBoundary = useQueryErrorResetBoundary();
+    const { t } = useI18n();
 
     useEffect(() => {
         queryErrorResetBoundary.reset();
@@ -32,15 +34,13 @@ export const PageError = ({ error, reset }: ErrorComponentProps) => {
                     <CookingPotIcon />
                 </EmptyMedia>
                 <EmptyTitle className="heading">
-                    {notFound
-                        ? "This page fell out of the book"
-                        : "Something burnt"}
+                    {notFound ? t.errorPage.notFound : t.errorPage.generic}
                 </EmptyTitle>
-                <EmptyDescription>{error.message}</EmptyDescription>
+                <EmptyDescription>{apiErrorMessage(error, t)}</EmptyDescription>
             </EmptyHeader>
             <EmptyContent className="flex-row justify-center">
                 <Button variant="outline" asChild>
-                    <Link to="/">Back to the index</Link>
+                    <Link to="/">{t.common.backToIndex}</Link>
                 </Button>
                 {!notFound && (
                     <Button
@@ -49,7 +49,7 @@ export const PageError = ({ error, reset }: ErrorComponentProps) => {
                             void router.invalidate();
                         }}
                     >
-                        Try again
+                        {t.common.tryAgain}
                     </Button>
                 )}
             </EmptyContent>

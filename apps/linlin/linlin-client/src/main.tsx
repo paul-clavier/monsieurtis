@@ -5,6 +5,7 @@ import { StrictMode, useEffect, useRef } from "react";
 import { createRoot } from "react-dom/client";
 import { oidc } from "./api/auth";
 import { queryClient } from "./api/query-client";
+import { I18nProvider } from "./i18n/i18n";
 import { router } from "./router";
 import "./styles.css";
 
@@ -30,11 +31,13 @@ const ResetOnUserChange = () => {
 
 createRoot(document.getElementById("app")!).render(
     <StrictMode>
-        <AuthProvider client={oidc}>
-            <QueryClientProvider client={queryClient}>
-                <ResetOnUserChange />
-                <RouterProvider router={router} />
-            </QueryClientProvider>
-        </AuthProvider>
+        <I18nProvider>
+            <AuthProvider client={oidc}>
+                <QueryClientProvider client={queryClient}>
+                    <ResetOnUserChange />
+                    <RouterProvider router={router} />
+                </QueryClientProvider>
+            </AuthProvider>
+        </I18nProvider>
     </StrictMode>,
 );

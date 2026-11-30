@@ -1,4 +1,5 @@
 import type { PrivateDescendantsError } from "@/api/setups";
+import { useI18n } from "@/i18n/i18n";
 import {
     AlertDialog,
     AlertDialogAction,
@@ -31,6 +32,7 @@ export const PublishDescendantsDialog = ({
     onPublishAll,
     onClose,
 }: PublishDescendantsDialogProps) => {
+    const { t } = useI18n();
     const details = error?.details;
     const own = details?.ownPrivateDescendants ?? [];
     const foreign = details?.foreignPrivateCount ?? 0;
@@ -42,14 +44,10 @@ export const PublishDescendantsDialog = ({
         >
             <AlertDialogContent>
                 <AlertDialogHeader>
-                    <AlertDialogTitle>
-                        A public setup needs public sub-setups
-                    </AlertDialogTitle>
+                    <AlertDialogTitle>{t.publishDialog.title}</AlertDialogTitle>
                     <AlertDialogDescription>
-                        Everything a public setup is made with must be public
-                        too.{" "}
-                        {own.length > 0 &&
-                            "These sub-setups of yours are private:"}
+                        {t.publishDialog.description}{" "}
+                        {own.length > 0 && t.publishDialog.ownList}
                     </AlertDialogDescription>
                 </AlertDialogHeader>
                 {own.length > 0 && (
@@ -61,16 +59,14 @@ export const PublishDescendantsDialog = ({
                 )}
                 {foreign > 0 && (
                     <p className="text-sm text-destructive">
-                        {foreign === 1
-                            ? "One private sub-setup belongs to someone else"
-                            : `${foreign} private sub-setups belong to someone else`}
-                        , so this setup can’t be made public. Remove{" "}
-                        {foreign === 1 ? "it" : "them"} from “Made with” first.
+                        {t.publishDialog.foreign(foreign)}
                     </p>
                 )}
                 <AlertDialogFooter>
                     <AlertDialogCancel disabled={pending}>
-                        {details?.canPublishAll ? "Cancel" : "Close"}
+                        {details?.canPublishAll
+                            ? t.common.cancel
+                            : t.common.close}
                     </AlertDialogCancel>
                     {details?.canPublishAll && (
                         <AlertDialogAction
@@ -83,7 +79,7 @@ export const PublishDescendantsDialog = ({
                             {pending && (
                                 <Loader2Icon className="animate-spin" />
                             )}
-                            Make all children public
+                            {t.publishDialog.publishAll}
                         </AlertDialogAction>
                     )}
                 </AlertDialogFooter>

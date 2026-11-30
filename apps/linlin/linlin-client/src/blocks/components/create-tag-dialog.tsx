@@ -1,5 +1,6 @@
 import { ApiError } from "@/api/http";
 import { useCreateTag } from "@/hooks/use-catalog-mutations";
+import { apiErrorMessage, useI18n, useLocalizedResolver } from "@/i18n/i18n";
 import { zodResolver } from "@hookform/resolvers/zod";
 import type { Tag } from "@monsieurtis/linlin-interfaces/domain/tag.entity";
 import type {
@@ -50,8 +51,10 @@ export const CreateTagDialog = ({
 }: CreateTagDialogProps) => {
     const listId = useId();
     const createTag = useCreateTag();
+    const { t } = useI18n();
+    const resolver = useLocalizedResolver(zodResolver(TagCreate));
     const form = useForm<TagCreateInput, unknown, TagCreateDTO>({
-        resolver: zodResolver(TagCreate),
+        resolver,
         defaultValues: { name: initialName, categoryName: null },
     });
 
@@ -62,15 +65,17 @@ export const CreateTagDialog = ({
     const submit = form.handleSubmit((data) =>
         createTag.mutate(data, {
             onSuccess: (tag) => {
-                toast.success(`Tag “${tag.name}” created`);
+                toast.success(t.tagDialog.created(tag.name));
                 onCreated(tag);
                 onOpenChange(false);
             },
             onError: (error) => {
                 if (error instanceof ApiError && error.status === 409) {
-                    form.setError("name", { message: error.message });
+                    form.setError("name", {
+                        message: apiErrorMessage(error, t),
+                    });
                 } else {
-                    toast.error(error.message);
+                    toast.error(apiErrorMessage(error, t));
                 }
             },
         }),
@@ -80,9 +85,9 @@ export const CreateTagDialog = ({
         <Dialog open={open} onOpenChange={onOpenChange}>
             <DialogContent>
                 <DialogHeader>
-                    <DialogTitle>New tag</DialogTitle>
+                    <DialogTitle>{t.tagDialog.title}</DialogTitle>
                     <DialogDescription>
-                        Tags are shared: everyone can use them once created.
+                        {t.tagDialog.description}
                     </DialogDescription>
                 </DialogHeader>
                 <Form {...form}>
@@ -101,11 +106,13 @@ export const CreateTagDialog = ({
                             name="name"
                             render={({ field }) => (
                                 <FormItem>
-                                    <FormLabel>Name</FormLabel>
+                                    <FormLabel>{t.tagDialog.name}</FormLabel>
                                     <FormControl>
                                         <Input
                                             {...field}
-                                            placeholder="brunch"
+                                            placeholder={
+                                                t.tagDialog.namePlaceholder
+                                            }
                                             autoFocus
                                         />
                                     </FormControl>
@@ -118,14 +125,18 @@ export const CreateTagDialog = ({
                             name="categoryName"
                             render={({ field }) => (
                                 <FormItem>
-                                    <FormLabel>Category</FormLabel>
+                                    <FormLabel>
+                                        {t.tagDialog.category}
+                                    </FormLabel>
                                     <FormControl>
                                         <Input
                                             name={field.name}
                                             ref={field.ref}
                                             onBlur={field.onBlur}
                                             list={listId}
-                                            placeholder="Occasion, Cuisine…"
+                                            placeholder={
+                                                t.tagDialog.categoryPlaceholder
+                                            }
                                             value={field.value ?? ""}
                                             onChange={(event) =>
                                                 field.onChange(
@@ -146,8 +157,7 @@ export const CreateTagDialog = ({
                                         ))}
                                     </datalist>
                                     <FormDescription>
-                                        Optional. Pick an existing one or name a
-                                        new one.
+                                        {t.tagDialog.categoryHelp}
                                     </FormDescription>
                                     <FormMessage />
                                 </FormItem>
@@ -159,7 +169,7 @@ export const CreateTagDialog = ({
                                 variant="ghost"
                                 onClick={() => onOpenChange(false)}
                             >
-                                Cancel
+                                {t.common.cancel}
                             </Button>
                             <Button
                                 type="submit"
@@ -168,7 +178,7 @@ export const CreateTagDialog = ({
                                 {createTag.isPending && (
                                     <Loader2Icon className="animate-spin" />
                                 )}
-                                Create tag
+                                {t.tagDialog.submit}
                             </Button>
                         </DialogFooter>
                     </form>
