@@ -252,6 +252,7 @@ export class PrismaSetupRepository
 
     private toCreateInput({
         tagNames,
+        ingredients,
         subSetupIds,
         newSubSetups,
         ...scalars
@@ -262,6 +263,13 @@ export class PrismaSetupRepository
                 connectOrCreate: [...new Set(tagNames)].map((name) => ({
                     where: { name },
                     create: { name },
+                })),
+            },
+            ingredients: {
+                create: ingredients.map(({ ingredientId, quantity, unit }) => ({
+                    ingredient: { connect: { id: ingredientId } },
+                    quantity,
+                    unit,
                 })),
             },
             subSetups: {

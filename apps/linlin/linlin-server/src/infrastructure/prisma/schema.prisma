@@ -13,11 +13,13 @@ datasource db {
 }
 
 model Ingredient {
-  id     String            @id @default(uuid()) @db.Uuid
-  name   String            @unique
-  label  String
-  setups SetupIngredient[]
-  tags   Tag[]
+  id          String            @id @default(uuid()) @db.Uuid
+  name        String            @unique
+  label       String
+  /// Unit pre-filled when the ingredient is added to a setup.
+  defaultUnit String?
+  setups      SetupIngredient[]
+  tags        Tag[]
 }
 
 model Setup {

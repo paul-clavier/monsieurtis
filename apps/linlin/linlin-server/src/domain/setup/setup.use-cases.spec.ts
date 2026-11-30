@@ -1,5 +1,7 @@
 /* eslint-disable @typescript-eslint/require-await -- in-memory fakes of async ports */
 import type { Viewer } from "@/domain/auth/viewer";
+import { IngredientNotFoundError } from "@/domain/ingredient/ingredient.error";
+import type { IngredientRepository } from "@/domain/ingredient/ingredient.repository";
 import type { PhotoStorage } from "@/domain/setup-photo/photo-storage.client";
 import { AuthenticationRequiredError, ForbiddenError } from "@/utils/errors";
 import type {
@@ -27,6 +29,8 @@ class FakeSetupRepository {
     setups = new Map<string, Setup>();
     /** parent id → child ids */
     edges = new Map<string, Set<string>>();
+    /** setup id → its ingredients, as written */
+    ingredients = new Map<string, SetupCreate["ingredients"]>();
 
     seed(setup: Partial<Setup> & Pick<Setup, "label" | "ownerId">): Setup {
         const row: Setup = {
@@ -139,15 +143,23 @@ class FakeSetupRepository {
                 "ownerId",
                 "isPublic",
                 "tagNames",
+                "ingredients",
                 "subSetupIds",
                 "newSubSetups",
             ]);
             const unknown = Object.keys(node).filter((k) => !allowed.has(k));
             if (unknown.length)
                 throw new Error(`Unknown argument ${unknown.join(", ")}`);
-            const { tagNames, subSetupIds, newSubSetups, ...fields } = node;
+            const {
+                tagNames,
+                ingredients,
+                subSetupIds,
+                newSubSetups,
+                ...fields
+            } = node;
             void tagNames;
             const row = this.seed(fields);
+            this.ingredients.set(row.id, ingredients);
             for (const childId of subSetupIds) {
                 this.link(row, this.setups.get(childId)!);
             }
@@ -198,6 +210,24 @@ class FakeSetupRepository {
     }
 }
 
+/** Only the lookups the setup use cases make: `getAll` by `ids`. */
+class FakeIngredientRepository {
+    ids = new Set<string>();
+
+    seed(): string {
+        const id = randomUUID();
+        this.ids.add(id);
+        return id;
+    }
+
+    async getAll(query: { filters: { ids: string[] }[] }) {
+        return query.filters
+            .flatMap((filter) => filter.ids)
+            .filter((id) => this.ids.has(id))
+            .map((id) => ({ id }));
+    }
+}
+
 const noPhotos: PhotoStorage = {
     put: async () => undefined,
     get: async () => null,
@@ -215,6 +245,7 @@ const dto = (
     capacity: null,
     dressing: null,
     tagNames: [],
+    ingredients: [],
     subSetupIds: [],
     newSubSetups: [],
     ...overrides,
@@ -226,13 +257,16 @@ const anonymous: Viewer = null;
 
 describe("SetupUseCases", () => {
     let repo: FakeSetupRepository;
+    let ingredients: FakeIngredientRepository;
     let useCases: SetupUseCases;
 
     beforeEach(() => {
         repo = new FakeSetupRepository();
+        ingredients = new FakeIngredientRepository();
         useCases = new SetupUseCases(
             repo as unknown as SetupRepository,
             noPhotos,
+            ingredients as unknown as IngredientRepository,
         );
     });
 
@@ -308,6 +342,62 @@ describe("SetupUseCases", () => {
     });
 
     describe("create", () => {
+        it("stores ingredients with their quantities, nested ones too", async () => {
+            const flour = ingredients.seed();
+            const tomato = ingredients.seed();
+            const id = await useCases.create(alice, {
+                ...dto("Pizza", {
+                    ingredients: [
+                        { ingredientId: tomato, quantity: 3, unit: "piece" },
+                    ],
+                    newSubSetups: [
+                        dto("Dough", {
+                            ingredients: [
+                                {
+                                    ingredientId: flour,
+                                    quantity: 500,
+                                    unit: "g",
+                                },
+                            ],
+                        }),
+                    ],
+                }),
+                publishDescendants: false,
+            });
+            expect(repo.ingredients.get(id)).toEqual([
+                { ingredientId: tomato, quantity: 3, unit: "piece" },
+            ]);
+            const dough = [...repo.setups.values()].find(
+                (s) => s.label === "Dough",
+            )!;
+            expect(repo.ingredients.get(dough.id)).toEqual([
+                { ingredientId: flour, quantity: 500, unit: "g" },
+            ]);
+        });
+
+        it("rejects unknown ingredients, nested ones too", async () => {
+            const unknown = randomUUID();
+            await expect(
+                useCases.create(alice, {
+                    ...dto("Pizza", {
+                        newSubSetups: [
+                            dto("Dough", {
+                                ingredients: [
+                                    {
+                                        ingredientId: unknown,
+                                        quantity: 1,
+                                        unit: "g",
+                                    },
+                                ],
+                            }),
+                        ],
+                    }),
+                    publishDescendants: false,
+                }),
+            ).rejects.toBeInstanceOf(IngredientNotFoundError);
+            expect(repo.setups.size).toBe(0);
+        });
+
         it("requires sign-in", async () => {
             await expect(
                 useCases.create(anonymous, {
