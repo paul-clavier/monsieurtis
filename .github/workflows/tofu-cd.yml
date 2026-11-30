@@ -12,10 +12,12 @@ permissions:
 jobs:
     build-crocus:
         if: github.ref_name == 'infra_identity_main'
+        permissions:
+            contents: read
+            packages: write
         uses: ./.github/workflows/crocus-publish.yml
         with:
-            image: ghcr.io/monsieurtis/crocus:${{ github.sha }}
-        secrets: inherit
+            image: ghcr.io/paul-clavier/crocus:${{ github.sha }}
 
     deploy-tofu:
         needs: [build-crocus]
@@ -53,13 +55,13 @@ jobs:
             TF_VAR_google_oauth_client_secret: ${{ github.ref_name == 'infra_identity_main' && secrets.GOOGLE_OAUTH_CLIENT_SECRET || '' }}
             TF_VAR_smtp_connection_uri: ${{ github.ref_name == 'infra_identity_main' && secrets.SMTP_CONNECTION_URI || '' }}
             # Pin the deploy to the immutable image just published by build-crocus.
-            TF_VAR_crocus_image: ${{ github.ref_name == 'infra_identity_main' && format('ghcr.io/monsieurtis/crocus:{0}', github.sha) || '' }}
+            TF_VAR_crocus_image: ${{ github.ref_name == 'infra_identity_main' && format('ghcr.io/paul-clavier/crocus:{0}', github.sha) || '' }}
         steps:
             - uses: actions/checkout@v4
 
             - uses: opentofu/setup-opentofu@v1
               with:
-                  tofu_version: 1.9.1
+                  tofu_version: 1.13.10
                   tofu_wrapper: false
 
             - name: tofu init
@@ -68,10 +70,10 @@ jobs:
 
             # The cluster firewall accepts traffic only from the exit node's
             # public IP. Route the runner's egress through it via tailnet so the
-            # kubernetes/helm/kubectl providers can reach the kube API.
+            # kubernetes/helm/kubectl providers can reach the kube API. Both
+            # projects talk to the kube API, so this runs unconditionally.
             # tag:ci devices are ephemeral and deregister when the job ends.
             - name: Tailscale up
-              if: env.PROJECT == 'cloud'
               uses: tailscale/github-action@v3
               with:
                   oauth-client-id: ${{ secrets.TAILSCALE_OAUTH_CLIENT_ID }}
@@ -86,7 +88,6 @@ jobs:
             # 2. --exit-node-allow-lan-access keeps LAN/private ranges on the direct
             # route while everything public egresses via the exit node.
             - name: Route kube API traffic through the exit node
-              if: env.PROJECT == 'cloud'
               timeout-minutes: 2
               run: until sudo tailscale set --exit-node=monsieurtis-exit --exit-node-allow-lan-access; do sleep 2; done
 

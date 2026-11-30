@@ -114,3 +114,27 @@ variable "chart_versions" {
     cloudflared  = "0.1.2"
   }
 }
+
+################################
+#         APPS.                #
+################################
+variable "apps" {
+  description = <<-EOT
+    App landing zones (see infra/APPS.md). The key is the app id: it names the
+    namespace, the Helm release and the bucket prefix.
+
+    - `buckets` Object Store buckets to create, named `<app>-<name>`. They
+                share one credential, delivered as the `platform-object-store`
+                Secret in the app namespace.
+  EOT
+  type = map(object({
+    buckets = optional(list(string), [])
+  }))
+  default = {
+    linlin = { buckets = ["photos"] }
+  }
+  validation {
+    condition     = alltrue([for app in keys(var.apps) : can(regex("^[a-z][a-z0-9-]{1,30}$", app))])
+    error_message = "App ids must match ^[a-z][a-z0-9-]{1,30}$ (they become namespace and bucket names)."
+  }
+}

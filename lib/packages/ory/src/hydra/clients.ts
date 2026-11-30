@@ -4,6 +4,8 @@ import { HydraClient } from "../types";
  * Hydra admin helpers. Used by:
  *   - Crocus consent handler (`getLoginRequest`, `acceptLoginRequest`,
  *     `getConsentRequest`, `acceptConsentRequest`)
+ *   - Crocus logout handler (`getLogoutRequest`, `acceptLogoutRequest`) for
+ *     RP-initiated logout via `{issuer}/oauth2/sessions/logout`
  *   - Crocus admin UI (`listClients` to populate the per-user grant matrix)
  */
 export interface HydraAdminClient {
@@ -27,6 +29,19 @@ export interface OAuth2ConsentRequest {
     requested_scope: string[];
     subject: string;
     skip: boolean;
+}
+
+export interface OAuth2LogoutRequest {
+    challenge: string;
+    /** Hydra subject (Kratos identity ID) being logged out. */
+    subject: string;
+    /** Hydra login session ID. */
+    sid?: string;
+    request_url?: string;
+    /** True when an OAuth client started the logout (`/oauth2/sessions/logout`). */
+    rp_initiated?: boolean;
+    /** The client that started the logout, when RP-initiated. */
+    client?: HydraClient | null;
 }
 
 export interface CompletedRequest {
@@ -95,6 +110,35 @@ export const acceptConsentRequest = async (
         },
     );
     if (!res.ok) throw new Error(`acceptConsentRequest failed (${res.status})`);
+    return (await res.json()) as CompletedRequest;
+};
+
+export const getLogoutRequest = async (
+    client: HydraAdminClient,
+    logoutChallenge: string,
+): Promise<OAuth2LogoutRequest> => {
+    const res = await hydra(client)(
+        `${client.adminUrl}/admin/oauth2/auth/requests/logout?logout_challenge=${encodeURIComponent(logoutChallenge)}`,
+    );
+    if (!res.ok) throw new Error(`getLogoutRequest failed (${res.status})`);
+    return (await res.json()) as OAuth2LogoutRequest;
+};
+
+/**
+ * Accepting ends the user's Hydra login session (and revokes the consent
+ * sessions tied to it). The returned `redirect_to` finishes the flow at
+ * Hydra, which then sends the browser to the client's
+ * `post_logout_redirect_uri` (or Hydra's default post-logout page).
+ */
+export const acceptLogoutRequest = async (
+    client: HydraAdminClient,
+    logoutChallenge: string,
+): Promise<CompletedRequest> => {
+    const res = await hydra(client)(
+        `${client.adminUrl}/admin/oauth2/auth/requests/logout/accept?logout_challenge=${encodeURIComponent(logoutChallenge)}`,
+        { method: "PUT" },
+    );
+    if (!res.ok) throw new Error(`acceptLogoutRequest failed (${res.status})`);
     return (await res.json()) as CompletedRequest;
 };
 
