@@ -113,14 +113,16 @@ jobs:
 
             # The namespace is created by infra/cloud (landing zone), so no
             # --create-namespace: a missing landing zone fails loudly here.
-            # --atomic rolls back on failure. The timeout covers a first install,
-            # where the server waits for the CNPG cluster to come up.
+            # --atomic rolls back on failure (the CNPG cluster is kept, see
+            # resource-policy in postgres.yaml, and re-adopted next install).
+            # The timeout covers a first install on the 1-vCPU nodes: image
+            # pulls, volume attach and CNPG boot before the server is ready.
             - name: helm upgrade
               run: |
                   helm upgrade --install linlin apps/linlin/chart \
                       --namespace "$NAMESPACE" \
                       --set image.tag=${{ github.sha }} \
-                      --atomic --wait --timeout 10m
+                      --atomic --wait --timeout 15m
 
             - name: Clean up
               if: always()
