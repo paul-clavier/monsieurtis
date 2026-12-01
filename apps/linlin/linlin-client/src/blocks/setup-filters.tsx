@@ -1,9 +1,10 @@
 import type { SetupScope, TagMatch } from "@/api/setups";
 import { useDebouncedValue } from "@/hooks/use-debounced-value";
 import { useI18n } from "@/i18n/i18n";
-import { groupTagsByCategory } from "@/utils/tags";
+import { flattenBranch, useTagTree } from "@/utils/tags";
 import type { SetupView } from "@monsieurtis/linlin-interfaces/domain/setup-view.entity";
-import type { Tag } from "@monsieurtis/linlin-interfaces/domain/tag.entity";
+import type { TagTree } from "@monsieurtis/linlin-interfaces/domain/tag-tree";
+import type { TagCatalog } from "@monsieurtis/linlin-interfaces/domain/tag.entity";
 import {
     InputGroup,
     InputGroupAddon,
@@ -16,6 +17,7 @@ import {
 import { getRouteApi } from "@tanstack/react-router";
 import { SearchIcon, XIcon } from "lucide-react";
 import { useEffect, useState } from "react";
+import type { CategorySection } from "./category-chip";
 import { CategoryChip } from "./category-chip";
 import { ScopeChip } from "./scope-chip";
 import type { FilterState } from "./setup-views";
@@ -23,14 +25,91 @@ import { SetupViews } from "./setup-views";
 
 const route = getRouteApi("/");
 
+interface FilterChip {
+    key: string;
+    label: string;
+    sections: CategorySection[];
+}
+
+/**
+ * One chip per top-level group, one per top-level tag with tags below it
+ * (itself, then its children by group), and one for the remaining tags.
+ */
+const filterChips = (tree: TagTree, otherLabel: string): FilterChip[] => {
+    const top = tree.branch();
+    const parents = top.ungrouped.filter(
+        (node) =>
+            node.children.groups.length > 0 ||
+            node.children.ungrouped.length > 0,
+    );
+    const loose = top.ungrouped.filter((node) => !parents.includes(node));
+    return [
+        ...top.groups.map(({ group, nodes }) => ({
+            key: `group:${group.id}`,
+            label: group.name,
+            sections: [
+                {
+                    key: group.id,
+                    items: flattenBranch({ groups: [], ungrouped: nodes }),
+                },
+            ],
+        })),
+        ...parents.map((node) => ({
+            key: `tag:${node.tag.name}`,
+            label: node.tag.name,
+            sections: [
+                { key: node.tag.name, items: [{ tag: node.tag, depth: 0 }] },
+                ...node.children.groups.map(({ group, nodes }) => ({
+                    key: group.id,
+                    heading: group.name,
+                    items: flattenBranch({ groups: [], ungrouped: nodes }),
+                })),
+                ...(node.children.ungrouped.length > 0
+                    ? [
+                          {
+                              key: "ungrouped",
+                              heading:
+                                  node.children.groups.length > 0
+                                      ? otherLabel
+                                      : undefined,
+                              items: flattenBranch({
+                                  groups: [],
+                                  ungrouped: node.children.ungrouped,
+                              }),
+                          },
+                      ]
+                    : []),
+            ],
+        })),
+        ...(loose.length > 0
+            ? [
+                  {
+                      key: "other",
+                      label: otherLabel,
+                      sections: [
+                          {
+                              key: "other",
+                              items: flattenBranch({
+                                  groups: [],
+                                  ungrouped: loose,
+                              }),
+                          },
+                      ],
+                  },
+              ]
+            : []),
+    ];
+};
+
 interface SetupFiltersProps {
-    tags: Tag[];
+    tags: TagCatalog;
     views: SetupView[];
 }
 
 export const SetupFilters = ({ tags, views }: SetupFiltersProps) => {
     const search = route.useSearch();
     const { t } = useI18n();
+    const tree = useTagTree(tags);
     const navigate = route.useNavigate();
     const [query, setQuery] = useState(search.q ?? "");
     const debouncedQuery = useDebouncedValue(query, 300);
@@ -95,11 +174,11 @@ export const SetupFilters = ({ tags, views }: SetupFiltersProps) => {
                 />
             </InputGroup>
             <div className="filters-chips">
-                {groupTagsByCategory(tags).map((group) => (
+                {filterChips(tree, t.common.other).map((chip) => (
                     <CategoryChip
-                        key={group.category}
-                        category={group.category}
-                        tags={group.tags}
+                        key={chip.key}
+                        label={chip.label}
+                        sections={chip.sections}
                         selected={selectedTags}
                         onToggle={toggleTag}
                     />

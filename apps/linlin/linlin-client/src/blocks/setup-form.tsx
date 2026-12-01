@@ -3,7 +3,7 @@ import { useI18n, useLocalizedResolver } from "@/i18n/i18n";
 import { slugify } from "@/utils/format";
 import { zodResolver } from "@hookform/resolvers/zod";
 import type { Setup } from "@monsieurtis/linlin-interfaces/domain/setup.entity";
-import type { Tag } from "@monsieurtis/linlin-interfaces/domain/tag.entity";
+import type { TagCatalog } from "@monsieurtis/linlin-interfaces/domain/tag.entity";
 import type {
     SetupCreateDTO,
     SetupCreateInput,
@@ -47,7 +47,7 @@ interface SetupFormProps {
     publicSetups: Setup[];
     privateSetups: Setup[];
     /** Every tag, to pick from. */
-    tags: Tag[];
+    tagCatalog: TagCatalog;
     ingredients: IngredientWithTags[];
     submitting: boolean;
     onSubmit: (values: SetupFormSubmit) => void;
@@ -87,7 +87,7 @@ export const SetupForm = ({
     setupId,
     publicSetups,
     privateSetups,
-    tags,
+    tagCatalog,
     ingredients,
     submitting,
     onSubmit,
@@ -248,7 +248,10 @@ export const SetupForm = ({
                 </Panel>
 
                 <Panel title={t.form.whatGoesIn}>
-                    <IngredientsField ingredients={ingredients} tags={tags} />
+                    <IngredientsField
+                        ingredients={ingredients}
+                        tagCatalog={tagCatalog}
+                    />
                 </Panel>
 
                 <Panel title={t.form.method}>
@@ -309,7 +312,7 @@ export const SetupForm = ({
                                     <TagMultiSelect
                                         value={field.value}
                                         onChange={field.onChange}
-                                        tags={tags}
+                                        catalog={tagCatalog}
                                     />
                                 </FormControl>
                                 <FormMessage />
@@ -350,7 +353,10 @@ export const SetupForm = ({
                         )}
                     />
                     {!editing && (
-                        <NewSubSetups tags={tags} ingredients={ingredients} />
+                        <NewSubSetups
+                            tagCatalog={tagCatalog}
+                            ingredients={ingredients}
+                        />
                     )}
                 </Panel>
 

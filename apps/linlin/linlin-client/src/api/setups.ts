@@ -11,6 +11,8 @@ import type {
 } from "@monsieurtis/linlin-interfaces/domain/setup.entity";
 import type {
     Tag,
+    TagCatalog,
+    TagGroup,
     TagScope,
     TagWithUsage,
 } from "@monsieurtis/linlin-interfaces/domain/tag.entity";
@@ -22,6 +24,7 @@ import type {
 } from "@monsieurtis/linlin-interfaces/dto/setup.dto";
 import type {
     TagCreateInput,
+    TagGroupUpdateInput,
     TagUpdateInput,
 } from "@monsieurtis/linlin-interfaces/dto/tag.dto";
 import { queryOptions } from "@tanstack/react-query";
@@ -115,18 +118,18 @@ export const setupQueryOptions = (id: string) =>
 export const tagsQueryOptions = (scope: TagScope = "used") =>
     queryOptions({
         queryKey: tagKeys.list(scope),
-        queryFn: () => request<Tag[]>(`/tags${toQueryString({ scope })}`),
+        queryFn: () => request<TagCatalog>(`/tags${toQueryString({ scope })}`),
         staleTime: 5 * 60_000,
     });
 
 export const createTag = (data: TagCreateInput) =>
     request<Tag>("/tags", { method: "POST", json: data });
 
-/** Every tag with usage counts (signed-in only). */
+/** Every tag with usage counts, and every group (signed-in only). */
 export const tagUsageQueryOptions = () =>
     queryOptions({
         queryKey: tagKeys.usage(),
-        queryFn: () => request<TagWithUsage[]>("/tags/usage"),
+        queryFn: () => request<TagCatalog<TagWithUsage>>("/tags/usage"),
     });
 
 export const updateTag = (name: string, data: TagUpdateInput) =>
@@ -138,6 +141,12 @@ export const updateTag = (name: string, data: TagUpdateInput) =>
 export const deleteTag = (name: string) =>
     request<{ name: string }>(`/tags/${encodeURIComponent(name)}`, {
         method: "DELETE",
+    });
+
+export const updateTagGroup = (id: string, data: TagGroupUpdateInput) =>
+    request<TagGroup>(`/tag-groups/${encodeURIComponent(id)}`, {
+        method: "PATCH",
+        json: data,
     });
 
 export const viewKeys = { all: ["setup-views"] as const };

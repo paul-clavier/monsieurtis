@@ -1,6 +1,5 @@
 import { useI18n } from "@/i18n/i18n";
-import { OTHER_CATEGORY } from "@/utils/tags";
-import type { Tag } from "@monsieurtis/linlin-interfaces/domain/tag.entity";
+import type { FlatTag } from "@/utils/tags";
 import {
     Command,
     CommandGroup,
@@ -14,26 +13,41 @@ import {
 } from "@monsieurtis/ui/components/popover";
 import { CheckIcon, ChevronDownIcon } from "lucide-react";
 
+export interface CategorySection {
+    key: string;
+    /** Shown above the section (a group name). */
+    heading?: string;
+    /** Tags with their depth relative to the chip, in display order. */
+    items: FlatTag[];
+}
+
 interface CategoryChipProps {
-    category: string;
-    tags: Tag[];
+    label: string;
+    sections: CategorySection[];
     selected: string[];
     onToggle: (name: string) => void;
 }
 
+/**
+ * A filter chip opening a menu of tags. Tags below others are indented:
+ * picking a parent matches everything below it.
+ */
 export const CategoryChip = ({
-    category,
-    tags,
+    label,
+    sections,
     selected,
     onToggle,
 }: CategoryChipProps) => {
     const { t } = useI18n();
-    const active = tags.filter((tag) => selected.includes(tag.name));
+    const names = sections.flatMap((section) =>
+        section.items.map((item) => item.tag.name),
+    );
+    const active = names.filter((name) => selected.includes(name));
     const summary =
         active.length === 0
             ? null
             : active.length === 1
-              ? active[0]?.name
+              ? active[0]
               : t.filters.selectedCount(active.length);
 
     return (
@@ -44,11 +58,7 @@ export const CategoryChip = ({
                     className="category-chip"
                     data-active={active.length > 0 || undefined}
                 >
-                    <span className="category-chip-label">
-                        {category === OTHER_CATEGORY
-                            ? t.common.other
-                            : category}
-                    </span>
+                    <span className="category-chip-label">{label}</span>
                     {summary && (
                         <span className="category-chip-value">{summary}</span>
                     )}
@@ -58,22 +68,30 @@ export const CategoryChip = ({
             <PopoverContent align="start" className="category-menu">
                 <Command shouldFilter={false} className="bg-transparent">
                     <CommandList>
-                        <CommandGroup>
-                            {tags.map((tag) => (
-                                <CommandItem
-                                    key={tag.name}
-                                    value={tag.name}
-                                    onSelect={() => onToggle(tag.name)}
-                                >
-                                    <span className="category-check">
-                                        {selected.includes(tag.name) && (
-                                            <CheckIcon />
-                                        )}
-                                    </span>
-                                    {tag.name}
-                                </CommandItem>
-                            ))}
-                        </CommandGroup>
+                        {sections.map((section) => (
+                            <CommandGroup
+                                key={section.key}
+                                heading={section.heading}
+                            >
+                                {section.items.map(({ tag, depth }) => (
+                                    <CommandItem
+                                        key={tag.name}
+                                        value={tag.name}
+                                        onSelect={() => onToggle(tag.name)}
+                                        style={{
+                                            paddingLeft: `${0.6 + depth * 0.9}rem`,
+                                        }}
+                                    >
+                                        <span className="category-check">
+                                            {selected.includes(tag.name) && (
+                                                <CheckIcon />
+                                            )}
+                                        </span>
+                                        {tag.name}
+                                    </CommandItem>
+                                ))}
+                            </CommandGroup>
+                        ))}
                     </CommandList>
                 </Command>
             </PopoverContent>

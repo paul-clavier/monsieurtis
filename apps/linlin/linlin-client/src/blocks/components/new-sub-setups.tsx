@@ -1,7 +1,7 @@
 import type { IngredientWithTags } from "@/api/ingredients";
 import { useI18n } from "@/i18n/i18n";
 import { slugify } from "@/utils/format";
-import type { Tag } from "@monsieurtis/linlin-interfaces/domain/tag.entity";
+import type { TagCatalog } from "@monsieurtis/linlin-interfaces/domain/tag.entity";
 import type { SetupCreateInput } from "@monsieurtis/linlin-interfaces/dto/setup.dto";
 import { Button } from "@monsieurtis/ui/components/button";
 import {
@@ -39,7 +39,7 @@ const EMPTY_SUB_SETUP: SetupCreateInput = {
 
 interface NewSubSetupsProps {
     path?: string;
-    tags: Tag[];
+    tagCatalog: TagCatalog;
     ingredients: IngredientWithTags[];
     depth?: number;
 }
@@ -48,7 +48,7 @@ const MAX_DEPTH = 3;
 
 export const NewSubSetups = ({
     path,
-    tags,
+    tagCatalog,
     ingredients,
     depth = 0,
 }: NewSubSetupsProps) => {
@@ -220,7 +220,7 @@ export const NewSubSetups = ({
                                                 : []
                                         }
                                         onChange={input.onChange}
-                                        tags={tags}
+                                        catalog={tagCatalog}
                                     />
                                 </FormControl>
                                 <FormMessage />
@@ -232,13 +232,13 @@ export const NewSubSetups = ({
                         <IngredientsField
                             path={`${name}.${index}`}
                             ingredients={ingredients}
-                            tags={tags}
+                            tagCatalog={tagCatalog}
                         />
                     </div>
                     {depth < MAX_DEPTH && (
                         <NewSubSetups
                             path={`${name}.${index}`}
-                            tags={tags}
+                            tagCatalog={tagCatalog}
                             ingredients={ingredients}
                             depth={depth + 1}
                         />

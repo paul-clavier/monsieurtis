@@ -1,5 +1,9 @@
 import { useI18n } from "@/i18n/i18n";
-import type { Tag } from "@monsieurtis/linlin-interfaces/domain/tag.entity";
+import { ancestorsLabel, flattenBranch, useTagTree } from "@/utils/tags";
+import type {
+    Tag,
+    TagCatalog,
+} from "@monsieurtis/linlin-interfaces/domain/tag.entity";
 import { Button } from "@monsieurtis/ui/components/button";
 import {
     Combobox,
@@ -13,56 +17,66 @@ import {
     ComboboxValue,
     useComboboxAnchor,
 } from "@monsieurtis/ui/components/combobox";
-import { PlusIcon } from "lucide-react";
-import { useState } from "react";
-import { CreateTagDialog } from "./create-tag-dialog";
+import { LinkIcon, PlusIcon } from "lucide-react";
+import { useMemo, useState } from "react";
+import { TagDialog } from "./tag-dialog";
 
 interface TagMultiSelectProps {
     id?: string;
+    /** The picked tags. Their parents are shown, never stored. */
     value: string[];
     onChange: (value: string[]) => void;
-    /** Every tag that can be picked. */
-    tags: Tag[];
+    /** Every tag that can be picked, with its groups. */
+    catalog: TagCatalog;
     placeholder?: string;
     /** Offer to create a tag that does not exist yet. */
     creatable?: boolean;
 }
 
-const categoriesOf = (tags: Tag[]) =>
-    [
-        ...new Set(
-            tags
-                .map((tag) => tag.categoryName)
-                .filter((name): name is string => name !== null),
-        ),
-    ].sort();
-
-/** Pick tags among existing ones; optionally create a missing one. */
+/**
+ * Pick tags among existing ones; optionally create a missing one. Picking a
+ * tag shows its parents as locked chips: they come with it.
+ */
 export const TagMultiSelect = ({
     id,
     value,
     onChange,
-    tags,
+    catalog,
     placeholder,
     creatable = true,
 }: TagMultiSelectProps) => {
     const anchor = useComboboxAnchor();
     const { t } = useI18n();
+    const tree = useTagTree(catalog);
     const [query, setQuery] = useState("");
     const [creating, setCreating] = useState<string | null>(null);
 
-    // A tag created a moment ago may not be in `tags` until the refetch lands.
-    const selected = value.map(
-        (name) =>
-            tags.find((tag) => tag.name === name) ?? {
-                name,
-                categoryName: null,
-            },
+    // Tree order, so children follow their parent in the list.
+    const items = useMemo(
+        () => flattenBranch(tree.branch()).map((entry) => entry.tag),
+        [tree],
     );
+    const searchLabel = (tag: Tag) =>
+        [ancestorsLabel(tree, tag.name), tag.name].filter(Boolean).join(" ");
+
+    // A tag created a moment ago may not be in the catalog until the refetch.
+    const known = (name: string): Tag =>
+        tree.get(name) ?? { name, parentName: null, groupId: null };
+    const implied = tree.impliedBy(value);
+    // Parents first, top-down, then the picked tags.
+    const shown = [
+        ...[...implied.keys()]
+            .filter((name) => !value.includes(name))
+            .sort(
+                (a, b) =>
+                    tree.ancestorsOf(a).length - tree.ancestorsOf(b).length,
+            ),
+        ...value,
+    ].map(known);
+
     const draft = query.trim().toLowerCase();
-    const canCreate =
-        creatable && draft !== "" && !tags.some((tag) => tag.name === draft);
-    const hasMatch = tags.some((tag) => tag.name.includes(draft));
+    const canCreate = creatable && draft !== "" && !tree.get(draft);
+    const hasMatch = items.some((tag) => searchLabel(tag).includes(draft));
 
     const openCreate = (name: string) => {
         setCreating(name);
@@ -74,32 +88,53 @@ export const TagMultiSelect = ({
             <Combobox
                 multiple
                 autoHighlight
-                items={tags}
-                value={selected}
+                items={items}
+                value={shown}
                 onValueChange={(next: Tag[], details) => {
                     // Base UI clears the whole selection on Escape: keep it.
                     if (details.reason === "escape-key") return;
-                    onChange(next.map((tag) => tag.name));
+                    // Parents brought along are shown, not picked.
+                    onChange(
+                        next
+                            .map((tag) => tag.name)
+                            .filter(
+                                (name) =>
+                                    value.includes(name) || !implied.has(name),
+                            ),
+                    );
                 }}
                 inputValue={query}
                 onInputValueChange={setQuery}
-                itemToStringLabel={(tag: Tag) => tag.name}
+                itemToStringLabel={searchLabel}
                 isItemEqualToValue={(a: Tag, b: Tag) => a.name === b.name}
             >
                 <ComboboxChips ref={anchor} className="w-full">
                     <ComboboxValue>
                         {(values: Tag[]) =>
-                            values.map((tag) => (
-                                <ComboboxChip key={tag.name}>
-                                    {tag.name}
-                                </ComboboxChip>
-                            ))
+                            values.map((tag) => {
+                                const by = implied.get(tag.name);
+                                return by ? (
+                                    <ComboboxChip
+                                        key={tag.name}
+                                        showRemove={false}
+                                        className="tag-chip-implied"
+                                        title={t.tagSelect.impliedBy(by)}
+                                    >
+                                        <LinkIcon className="size-3" />
+                                        {tag.name}
+                                    </ComboboxChip>
+                                ) : (
+                                    <ComboboxChip key={tag.name}>
+                                        {tag.name}
+                                    </ComboboxChip>
+                                );
+                            })
                         }
                     </ComboboxValue>
                     <ComboboxChipsInput
                         id={id}
                         placeholder={
-                            selected.length
+                            shown.length
                                 ? ""
                                 : (placeholder ?? t.tagSelect.placeholder)
                         }
@@ -119,16 +154,37 @@ export const TagMultiSelect = ({
                 <ComboboxContent anchor={anchor}>
                     <ComboboxEmpty>{t.tagSelect.empty}</ComboboxEmpty>
                     <ComboboxList>
-                        {(tag: Tag) => (
-                            <ComboboxItem key={tag.name} value={tag}>
-                                <span className="flex-1">{tag.name}</span>
-                                {tag.categoryName && (
-                                    <span className="text-xs text-muted-foreground">
-                                        {tag.categoryName}
+                        {(tag: Tag) => {
+                            const ancestors = ancestorsLabel(tree, tag.name);
+                            const group = tree.groupOf(tag);
+                            return (
+                                <ComboboxItem
+                                    key={tag.name}
+                                    value={tag}
+                                    // A parent brought along stays while its
+                                    // children are picked.
+                                    disabled={
+                                        implied.has(tag.name) &&
+                                        !value.includes(tag.name)
+                                    }
+                                >
+                                    <span className="flex-1 truncate">
+                                        {ancestors && (
+                                            <span className="text-muted-foreground">
+                                                {ancestors} ›{" "}
+                                            </span>
+                                        )}
+                                        {tag.name}
+                                        {group && (
+                                            <span className="text-muted-foreground">
+                                                {" "}
+                                                ({group.name})
+                                            </span>
+                                        )}
                                     </span>
-                                )}
-                            </ComboboxItem>
-                        )}
+                                </ComboboxItem>
+                            );
+                        }}
                     </ComboboxList>
                     {canCreate && (
                         <div className="border-t p-1">
@@ -159,12 +215,12 @@ export const TagMultiSelect = ({
                 </Button>
             )}
             {creatable && (
-                <CreateTagDialog
+                <TagDialog
                     open={creating !== null}
                     onOpenChange={(open) => !open && setCreating(null)}
+                    catalog={catalog}
                     initialName={creating ?? ""}
-                    categories={categoriesOf(tags)}
-                    onCreated={(tag) =>
+                    onSaved={(tag) =>
                         onChange(
                             value.includes(tag.name)
                                 ? value

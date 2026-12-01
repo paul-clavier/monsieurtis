@@ -119,7 +119,7 @@ export const EditSetupPage = () => {
                 initialValues={toFormValues(setup)}
                 publicSetups={publicSetups}
                 privateSetups={privateSetups}
-                tags={tags}
+                tagCatalog={tags}
                 ingredients={ingredients}
                 submitting={updateSetup.isPending}
                 onSubmit={(values) => onSubmit(values)}

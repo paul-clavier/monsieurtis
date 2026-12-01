@@ -70,7 +70,7 @@ export const NewSetupPage = () => {
             <SetupForm
                 publicSetups={publicSetups}
                 privateSetups={privateSetups}
-                tags={tags}
+                tagCatalog={tags}
                 ingredients={ingredients}
                 submitting={createSetup.isPending}
                 onSubmit={(values) => onSubmit(values)}

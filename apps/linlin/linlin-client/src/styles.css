@@ -488,6 +488,269 @@ a.tag-chip:hover {
     border-color: var(--input);
 }
 
+/* A top-level tag and the tags picked under it, as one pill. */
+.tag-chip-compound {
+    display: inline-flex;
+    align-items: stretch;
+    overflow: hidden;
+    font-size: 0.72rem;
+    line-height: 1.2;
+    color: var(--secondary-foreground);
+    background: var(--secondary);
+    border: 1px solid var(--border);
+    border-radius: 9999px;
+    white-space: nowrap;
+}
+
+.tag-chip-segment {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.2rem;
+    padding: 0.18rem 0.55rem;
+}
+
+.tag-chip-segment:not(.tag-chip-parent) + .tag-chip-segment {
+    border-left: 1px solid var(--border);
+}
+
+a.tag-chip-segment:hover {
+    background: var(--accent);
+}
+
+.tag-chip-parent {
+    font-weight: 600;
+    background: color-mix(in oklab, var(--primary) 12%, var(--secondary));
+}
+
+.tag-chip-skip {
+    opacity: 0.55;
+}
+
+/* A parent brought along by a picked tag, in the tag picker. */
+.tag-chip-implied {
+    font-weight: 600;
+    background: color-mix(in oklab, var(--primary) 12%, var(--muted));
+}
+
+/* The full nesting, on the detail page. */
+.tag-nest {
+    display: flex;
+    flex-direction: column;
+    gap: 0.4rem;
+}
+
+.tag-nest-line {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.35rem;
+}
+
+.tag-nest-children {
+    display: flex;
+    flex-basis: 100%;
+    flex-direction: column;
+    gap: 0.35rem;
+    margin-left: 0.9rem;
+    padding-left: 0.7rem;
+    border-left: 1px solid var(--border);
+}
+
+.tag-nest-arrow {
+    width: 0.75rem;
+    height: 0.75rem;
+    opacity: 0.45;
+}
+
+.tag-group-label {
+    font-size: 0.68rem;
+    color: var(--muted-foreground);
+}
+
+/* Tags page: parents are rows, leaves are chips, depth is an indent. */
+.tag-tree-branch {
+    display: flex;
+    flex-direction: column;
+    gap: 0.9rem;
+}
+
+.tag-tree-branch > section {
+    display: flex;
+    flex-direction: column;
+    gap: 0.45rem;
+}
+
+.tag-tree-group {
+    display: flex;
+    align-items: center;
+    gap: 0.3rem;
+    font-size: 0.68rem;
+    font-weight: 600;
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+    color: var(--muted-foreground);
+}
+
+.tag-tree-group .tag-tree-icon {
+    opacity: 0;
+}
+
+.tag-tree-group:hover .tag-tree-icon,
+.tag-tree-group .tag-tree-icon:focus-visible {
+    opacity: 1;
+}
+
+.tag-tree-group-form {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.35rem;
+}
+
+.tag-tree-leaves {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.35rem;
+}
+
+.tag-tree-leaves .tag-chip {
+    gap: 0.35rem;
+    cursor: pointer;
+}
+
+.tag-tree-leaves .tag-chip:hover {
+    background: var(--accent);
+    border-color: var(--input);
+}
+
+.tag-tree-chip-count {
+    font-size: 0.65rem;
+    color: var(--muted-foreground);
+}
+
+.tag-tree-node {
+    display: flex;
+    flex-direction: column;
+    gap: 0.45rem;
+}
+
+.tag-tree-row {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.5rem;
+    min-height: 2rem;
+}
+
+.tag-tree-name {
+    font-size: 0.95rem;
+    font-weight: 600;
+    cursor: pointer;
+}
+
+.tag-tree-name:hover,
+.tag-tree-result:hover {
+    text-decoration: underline;
+    text-underline-offset: 3px;
+}
+
+.tag-tree-result {
+    flex: 1;
+    min-width: 0;
+    font-size: 0.88rem;
+    text-align: left;
+    cursor: pointer;
+}
+
+.tag-tree-summary {
+    font-size: 0.72rem;
+    color: var(--muted-foreground);
+}
+
+.tag-tree-counts {
+    display: inline-flex;
+    gap: 0.6rem;
+    margin-left: auto;
+    font-size: 0.72rem;
+    color: var(--muted-foreground);
+}
+
+.tag-tree-counts > span {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.2rem;
+}
+
+.tag-tree-counts svg {
+    width: 0.85rem;
+    height: 0.85rem;
+}
+
+.tag-tree-actions {
+    display: inline-flex;
+    gap: 0.1rem;
+}
+
+.tag-tree-icon {
+    display: inline-grid;
+    place-items: center;
+    width: 1.6rem;
+    height: 1.6rem;
+    color: var(--muted-foreground);
+    border-radius: 0.4rem;
+    cursor: pointer;
+}
+
+.tag-tree-icon:hover {
+    color: var(--foreground);
+    background: var(--muted);
+}
+
+.tag-tree-icon svg {
+    width: 0.95rem;
+    height: 0.95rem;
+}
+
+.tag-tree-indent {
+    margin-left: 0.8rem;
+    padding-left: 1rem;
+    border-left: 1px solid var(--border);
+}
+
+.tag-tree-crumbs {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.25rem;
+    font-size: 0.8rem;
+    color: var(--muted-foreground);
+}
+
+.tag-tree-crumbs > span,
+.tag-tree-crumbs button {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.25rem;
+}
+
+.tag-tree-crumbs button {
+    cursor: pointer;
+}
+
+.tag-tree-crumbs button:hover {
+    color: var(--foreground);
+}
+
+.tag-tree-crumbs [aria-current] {
+    color: var(--foreground);
+    font-weight: 600;
+}
+
+.tag-tree-crumbs svg {
+    width: 0.85rem;
+    height: 0.85rem;
+}
+
 [data-slot="card"] {
     border-radius: 1.1rem;
 }

@@ -172,6 +172,11 @@ export class PrismaSetupRepository
         tagsAny: (names: string[]) => ({
             tags: { some: { name: { in: names } } },
         }),
+        tagsEach: (lists: string[][]) => ({
+            AND: lists.map((names) => ({
+                tags: { some: { name: { in: names } } },
+            })),
+        }),
         root: (isRoot: boolean) =>
             isRoot
                 ? { parentSetups: { none: {} } }
