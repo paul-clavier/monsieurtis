@@ -9,6 +9,7 @@ import { SetupPhotoApiModule } from "./presentation/api/setup-photo/setup-photo.
 import { SetupViewApiModule } from "./presentation/api/setup-view/setup-view.module";
 import { SetupApiModule } from "./presentation/api/setup/setup.module";
 import { TagApiModule } from "./presentation/api/tag/tag.module";
+import { TambouilleApiModule } from "./presentation/api/tambouille/tambouille.module";
 import { DomainExceptionFilter } from "./presentation/errors/domain-exception.filter";
 
 @Module({
@@ -23,6 +24,7 @@ import { DomainExceptionFilter } from "./presentation/errors/domain-exception.fi
         SetupPhotoApiModule,
         SetupViewApiModule,
         TagApiModule,
+        TambouilleApiModule,
     ],
     controllers: [AppController],
     providers: [

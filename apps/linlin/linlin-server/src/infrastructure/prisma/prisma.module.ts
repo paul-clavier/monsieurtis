@@ -5,6 +5,7 @@ import {
     SETUP_REPOSITORY,
     SETUP_VIEW_REPOSITORY,
     TAG_REPOSITORY,
+    TAMBOUILLE_REPOSITORY,
 } from "@/domain/injection-tokens";
 import { Module } from "@nestjs/common";
 import { PrismaService } from "./prisma.service";
@@ -13,6 +14,7 @@ import { PrismaSetupPhotoRepository } from "./repositories/setup-photo.repositor
 import { PrismaSetupViewRepository } from "./repositories/setup-view.repository";
 import { PrismaSetupRepository } from "./repositories/setup.repository";
 import { PrismaTagRepository } from "./repositories/tag.repository";
+import { PrismaTambouilleRepository } from "./repositories/tambouille.repository";
 
 const repositories = [
     PrismaIngredientRepository,
@@ -20,6 +22,7 @@ const repositories = [
     PrismaSetupPhotoRepository,
     PrismaSetupViewRepository,
     PrismaTagRepository,
+    PrismaTambouilleRepository,
 ];
 
 const tokenProviders = [
@@ -42,6 +45,10 @@ const tokenProviders = [
     {
         provide: TAG_REPOSITORY,
         useExisting: PrismaTagRepository,
+    },
+    {
+        provide: TAMBOUILLE_REPOSITORY,
+        useExisting: PrismaTambouilleRepository,
     },
 ];
 
