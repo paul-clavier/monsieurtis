@@ -2,10 +2,10 @@ import { useI18n } from "@/i18n/i18n";
 import { formatDuration } from "@/utils/format";
 import type { Setup } from "@monsieurtis/linlin-interfaces/domain/setup.entity";
 import { cn } from "@monsieurtis/ui/lib/utils";
-import { ClockIcon, LayersIcon, UsersIcon } from "lucide-react";
+import { ClockIcon, FlameIcon, LayersIcon, UsersIcon } from "lucide-react";
 
 interface SetupMetaProps {
-    setup: Pick<Setup, "time" | "capacity">;
+    setup: Pick<Setup, "cookingDuration" | "heatingDuration" | "capacity">;
     componentCount?: number;
     className?: string;
 }
@@ -18,13 +18,22 @@ export const SetupMeta = ({
     const { t } = useI18n();
     return (
         <dl className={cn("setup-meta", className)}>
-            <div>
-                <dt className="sr-only">{t.meta.time}</dt>
+            <div title={t.meta.cookingDuration}>
+                <dt className="sr-only">{t.meta.cookingDuration}</dt>
                 <dd>
                     <ClockIcon />
-                    {formatDuration(setup.time)}
+                    {formatDuration(setup.cookingDuration)}
                 </dd>
             </div>
+            {setup.heatingDuration > 0 && (
+                <div title={t.meta.heatingDuration}>
+                    <dt className="sr-only">{t.meta.heatingDuration}</dt>
+                    <dd>
+                        <FlameIcon />
+                        {formatDuration(setup.heatingDuration)}
+                    </dd>
+                </div>
+            )}
             {setup.capacity !== null && (
                 <div>
                     <dt className="sr-only">{t.meta.serves}</dt>

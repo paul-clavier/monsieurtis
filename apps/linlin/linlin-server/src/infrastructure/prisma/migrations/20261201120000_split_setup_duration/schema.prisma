@@ -1,0 +1,102 @@
+// This is your Prisma schema file,
+// learn more about it in the docs: https://pris.ly/d/prisma-schema
+
+// Get a free hosted Postgres database in seconds: `npx create-db`
+
+generator client {
+  provider = "prisma-client"
+  output   = "./generated"
+}
+
+datasource db {
+  provider = "postgresql"
+}
+
+model Ingredient {
+  id          String            @id @default(uuid()) @db.Uuid
+  name        String            @unique
+  label       String
+  /// French name, shown when the site is in French (falls back to `label`).
+  labelFr     String?
+  /// Unit pre-filled when the ingredient is added to a setup.
+  defaultUnit String?
+  setups      SetupIngredient[]
+  tags        Tag[]
+}
+
+model Setup {
+  id              String            @id @default(uuid()) @db.Uuid
+  name            String            @unique
+  label           String
+  description     String
+  /// Hands-on duration, in minutes.
+  cookingDuration Int
+  /// Duration on the heat (oven, stove…), in minutes.
+  heatingDuration Int               @default(0)
+  capacity        Int?
+  dressing        String?
+  /// Kratos identity ID of the author. Only the owner can edit or delete.
+  ownerId         String
+  /// Readable by everyone, including anonymous visitors. Invariant (enforced
+  /// by DB triggers, see migration add_setup_ownership): every sub-setup of a
+  /// public setup is public.
+  isPublic        Boolean           @default(false)
+  subSetups       Setup[]           @relation("SetupSubSetups")
+  parentSetups    Setup[]           @relation("SetupSubSetups")
+  ingredients     SetupIngredient[]
+  tags            Tag[]
+  photos          SetupPhoto[]
+
+  @@index([ownerId])
+  @@index([isPublic])
+}
+
+model SetupIngredient {
+  setupId      String     @db.Uuid
+  setup        Setup      @relation(fields: [setupId], references: [id])
+  ingredientId String     @db.Uuid
+  ingredient   Ingredient @relation(fields: [ingredientId], references: [id])
+  quantity     Float
+  unit         String
+
+  @@id([setupId, ingredientId])
+}
+
+model SetupPhoto {
+  id          String   @id @default(uuid()) @db.Uuid
+  setupId     String   @db.Uuid
+  setup       Setup    @relation(fields: [setupId], references: [id], onDelete: Cascade)
+  key         String   @unique
+  contentType String
+  createdAt   DateTime @default(now())
+
+  @@index([setupId])
+}
+
+model TagCategory {
+  name String @id
+  tags Tag[]
+}
+
+model Tag {
+  name         String       @id
+  categoryName String?
+  category     TagCategory? @relation(fields: [categoryName], references: [name], onUpdate: Cascade, onDelete: SetNull)
+  ingredients  Ingredient[]
+  setups       Setup[]
+
+  @@index([categoryName])
+}
+
+model SetupView {
+  id        String   @id @default(uuid()) @db.Uuid
+  ownerId   String
+  name      String
+  query     String?
+  tagNames  String[]
+  match     String   @default("any")
+  scope     String   @default("all")
+  createdAt DateTime @default(now())
+
+  @@index([ownerId])
+}

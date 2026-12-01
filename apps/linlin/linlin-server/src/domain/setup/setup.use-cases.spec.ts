@@ -39,7 +39,8 @@ class FakeSetupRepository {
             id: randomUUID(),
             name: setup.label.toLowerCase().replace(/\W+/g, "-"),
             description: "",
-            time: 10,
+            cookingDuration: 10,
+            heatingDuration: 0,
             capacity: null,
             dressing: null,
             isPublic: false,
@@ -139,7 +140,8 @@ class FakeSetupRepository {
                 "name",
                 "label",
                 "description",
-                "time",
+                "cookingDuration",
+                "heatingDuration",
                 "capacity",
                 "dressing",
                 "ownerId",
@@ -251,7 +253,8 @@ const dto = (
     name: `${label.toLowerCase().replace(/\W+/g, "-")}-${randomUUID().slice(0, 8)}`,
     label,
     description: "",
-    time: 10,
+    cookingDuration: 10,
+    heatingDuration: 0,
     capacity: null,
     dressing: null,
     tagNames: [],
@@ -553,6 +556,21 @@ describe("SetupUseCases", () => {
                     publishDescendants: false,
                 }),
             ).rejects.toBeInstanceOf(IngredientNotFoundError);
+        });
+
+        it("stores both durations, and updates each on its own", async () => {
+            const id = await useCases.create(alice, {
+                ...dto("Roast", { cookingDuration: 20, heatingDuration: 90 }),
+                publishDescendants: false,
+            });
+            await useCases.update(alice, id, {
+                heatingDuration: 75,
+                publishDescendants: false,
+            });
+            expect(repo.setups.get(id)).toMatchObject({
+                cookingDuration: 20,
+                heatingDuration: 75,
+            });
         });
 
         it("replaces linked sub-setups", async () => {

@@ -6,7 +6,7 @@ import { VisibilityBadge } from "@/blocks/components/visibility-badge";
 import { PhotoGallery } from "@/blocks/photo-gallery";
 import { VisibilityControl } from "@/blocks/visibility-control";
 import { ingredientLabel, unitLabel, useI18n } from "@/i18n/i18n";
-import { formatDuration } from "@/utils/format";
+import { formatDuration, totalDuration } from "@/utils/format";
 import type { Setup } from "@monsieurtis/linlin-interfaces/domain/setup.entity";
 import { useAuth } from "@monsieurtis/ory-react";
 import { Button } from "@monsieurtis/ui/components/button";
@@ -30,7 +30,7 @@ const SetupLinks = ({ title, setups }: { title: string; setups: Setup[] }) =>
                             <span>{setup.label}</span>
                             <span className="leader" />
                             <span className="text-muted-foreground">
-                                {formatDuration(setup.time)}
+                                {formatDuration(totalDuration(setup))}
                             </span>
                         </Link>
                     </li>

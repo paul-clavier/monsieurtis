@@ -46,7 +46,8 @@ const RELATION_KEYS = [
 const SORT_FIELDS = [
     "name",
     "label",
-    "time",
+    "cookingDuration",
+    "heatingDuration",
     "capacity",
 ] as const satisfies ReadonlyArray<keyof Setup>;
 
