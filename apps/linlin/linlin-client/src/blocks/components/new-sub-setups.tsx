@@ -120,7 +120,7 @@ export const NewSubSetups = ({
                             </FormItem>
                         )}
                     />
-                    <div className="grid gap-4 sm:grid-cols-3">
+                    <div className="duration-grid grid grid-cols-3 gap-3 sm:gap-4">
                         {(["cookingDuration", "heatingDuration"] as const).map(
                             (key) => (
                                 <FormField

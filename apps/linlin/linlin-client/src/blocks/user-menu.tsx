@@ -19,9 +19,15 @@ export const UserMenu = () => {
 
     if (!user) {
         return (
-            <Button size="sm" variant="outline" onClick={() => void login()}>
+            <Button
+                size="sm"
+                variant="outline"
+                className="nav-action"
+                onClick={() => void login()}
+                aria-label={t.user.signIn}
+            >
                 <LogInIcon />
-                {t.user.signIn}
+                <span className="nav-label">{t.user.signIn}</span>
             </Button>
         );
     }
@@ -30,9 +36,15 @@ export const UserMenu = () => {
     return (
         <DropdownMenu>
             <DropdownMenuTrigger asChild>
-                <Button size="sm" variant="ghost" aria-label={t.user.account}>
+                <Button
+                    size="sm"
+                    variant="ghost"
+                    className="nav-action"
+                    aria-label={t.user.account}
+                    title={label}
+                >
                     <UserRoundIcon />
-                    <span className="max-w-32 truncate">{label}</span>
+                    <span className="nav-label max-w-32 truncate">{label}</span>
                 </Button>
             </DropdownMenuTrigger>
             <DropdownMenuContent align="end">
