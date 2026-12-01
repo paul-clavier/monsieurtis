@@ -27,6 +27,7 @@ import type {
     TagGroupUpdateInput,
     TagUpdateInput,
 } from "@monsieurtis/linlin-interfaces/dto/tag.dto";
+import type { QueryClient } from "@tanstack/react-query";
 import { queryOptions } from "@tanstack/react-query";
 import { ApiError, apiFetch, request, toQueryString } from "./http";
 
@@ -113,6 +114,16 @@ export const setupQueryOptions = (id: string) =>
                 `/setups/${id}${toQueryString({ include: DETAIL_INCLUDE })}`,
             ),
     });
+
+/** What the setup catalog picker (Commis) reads before it renders. */
+export const ensureCatalogPickerData = (queryClient: QueryClient) =>
+    Promise.all([
+        queryClient.ensureQueryData(setupListQueryOptions({})),
+        queryClient.ensureQueryData(tagsQueryOptions()),
+        // Cards nest the tags of a setup within the whole vocabulary.
+        queryClient.ensureQueryData(tagsQueryOptions("all")),
+        queryClient.ensureQueryData(viewsQueryOptions()),
+    ]);
 
 /** `used` (default): tags worth filtering by. `all`: every tag, to tag with. */
 export const tagsQueryOptions = (scope: TagScope = "used") =>

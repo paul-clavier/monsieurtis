@@ -1,7 +1,6 @@
 import { useI18n, useLocalizedResolver } from "@/i18n/i18n";
 import { today } from "@/utils/format";
 import { zodResolver } from "@hookform/resolvers/zod";
-import type { Setup } from "@monsieurtis/linlin-interfaces/domain/setup.entity";
 import type {
     TambouilleCreateDTO,
     TambouilleCreateInput,
@@ -20,12 +19,10 @@ import { Input } from "@monsieurtis/ui/components/input";
 import { Loader2Icon } from "lucide-react";
 import type { ReactNode } from "react";
 import { useForm } from "react-hook-form";
-import { SubSetupPicker } from "./components/sub-setup-picker";
+import { SetupCatalogPicker } from "./setup-catalog-picker";
 
 interface TambouilleFormProps {
     initialValues?: TambouilleCreateInput;
-    publicSetups: Setup[];
-    privateSetups: Setup[];
     submitLabel: string;
     submitIcon: ReactNode;
     submitting: boolean;
@@ -36,8 +33,6 @@ interface TambouilleFormProps {
 /** Name, day and setups of a cook-up. */
 export const TambouilleForm = ({
     initialValues,
-    publicSetups,
-    privateSetups,
     submitLabel,
     submitIcon,
     submitting,
@@ -62,7 +57,8 @@ export const TambouilleForm = ({
                 onSubmit={form.handleSubmit(onSubmit)}
                 noValidate
             >
-                <div className="grid gap-5 sm:grid-cols-[1fr_12rem]">
+                {/* items-start: an error under one field must not push the other down. */}
+                <div className="grid items-start gap-5 sm:grid-cols-[1fr_12rem]">
                     <FormField
                         control={form.control}
                         name="name"
@@ -100,9 +96,7 @@ export const TambouilleForm = ({
                         <FormItem>
                             <FormLabel>{t.commis.setups}</FormLabel>
                             <FormControl>
-                                <SubSetupPicker
-                                    publicSetups={publicSetups}
-                                    privateSetups={privateSetups}
+                                <SetupCatalogPicker
                                     value={field.value}
                                     onChange={field.onChange}
                                 />

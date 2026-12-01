@@ -1,4 +1,4 @@
-import { setupOptionsQueryOptions } from "@/api/setups";
+import { ensureCatalogPickerData } from "@/api/setups";
 import { tambouilleQueryOptions } from "@/api/tambouilles";
 import { EditTambouillePage } from "@/pages/edit-tambouille-page";
 import { createFileRoute } from "@tanstack/react-router";
@@ -13,8 +13,7 @@ export const Route = createFileRoute("/commis/$tambouilleId_/edit")({
             queryClient.ensureQueryData(
                 tambouilleQueryOptions(params.tambouilleId),
             ),
-            queryClient.ensureQueryData(setupOptionsQueryOptions("public")),
-            queryClient.ensureQueryData(setupOptionsQueryOptions("private")),
+            ensureCatalogPickerData(queryClient),
         ]),
     component: EditTambouillePage,
 });
