@@ -410,39 +410,31 @@ h1.heading {
     opacity: 0.75;
 }
 
-.tag-groups {
+.tag-chips {
     display: flex;
     flex-wrap: wrap;
-    gap: 0.5rem 1.5rem;
+    gap: 0.35rem;
 }
 
-.tag-group {
-    display: flex;
-    flex-direction: column;
-    gap: 0.15rem;
-    min-width: 0;
+.tag-chip {
+    display: inline-flex;
+    align-items: center;
+    padding: 0.18rem 0.6rem;
+    font-size: 0.72rem;
+    line-height: 1.2;
+    color: var(--secondary-foreground);
+    background: var(--secondary);
+    border: 1px solid var(--border);
+    border-radius: 9999px;
+    white-space: nowrap;
+    transition:
+        background 120ms ease,
+        border-color 120ms ease;
 }
 
-.tag-group-label {
-    font-size: 0.68rem;
-    font-weight: 600;
-    letter-spacing: 0.04em;
-    text-transform: uppercase;
-    font-family: var(--font-ui);
-    color: #a29d8d;
-}
-
-.tag-group-list {
-    display: flex;
-    flex-wrap: wrap;
-    gap: 0 0.6rem;
-    font-size: 0.75rem;
-    color: #3d3b35;
-}
-
-.tag-group-list a:hover {
-    text-decoration: underline;
-    text-underline-offset: 3px;
+a.tag-chip:hover {
+    background: var(--accent);
+    border-color: var(--input);
 }
 
 [data-slot="card"] {
