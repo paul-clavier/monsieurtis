@@ -1199,3 +1199,242 @@ input.title-input {
         transition: none;
     }
 }
+
+/* ---- Commis: cook-ups ---------------------------------------------------- */
+
+.tambouille-list {
+    display: flex;
+    flex-direction: column;
+}
+
+.tambouille-list li + li {
+    border-top: 1px solid var(--hairline);
+}
+
+.tambouille-row {
+    display: flex;
+    align-items: baseline;
+    gap: 1rem;
+    padding: 0.85rem 0.25rem;
+    border-radius: 0.5rem;
+    transition: background-color 150ms ease;
+}
+
+.tambouille-row:hover {
+    background: rgb(241 237 227 / 55%);
+}
+
+.tambouille-row[data-past] {
+    opacity: 0.6;
+}
+
+.tambouille-row-date {
+    flex: none;
+    width: 8.5rem;
+    font-size: 0.78rem;
+    font-weight: 500;
+    letter-spacing: 0.04em;
+    text-transform: uppercase;
+    color: var(--muted-foreground);
+}
+
+.tambouille-row-body {
+    display: flex;
+    flex-direction: column;
+    gap: 0.2rem;
+    min-width: 0;
+}
+
+.tambouille-row-name {
+    font-weight: 500;
+}
+
+.tambouille-row-setups {
+    overflow: hidden;
+    font-size: 0.82rem;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    color: var(--muted-foreground);
+}
+
+@media (max-width: 639px) {
+    .tambouille-row {
+        flex-direction: column;
+        gap: 0.25rem;
+    }
+
+    .tambouille-row-date {
+        width: auto;
+    }
+}
+
+.tambouille-grid {
+    display: grid;
+    gap: 2.5rem;
+    margin-top: 2.5rem;
+}
+
+@media (min-width: 768px) {
+    .tambouille-grid {
+        grid-template-columns: 17rem 1fr;
+    }
+}
+
+.checklist {
+    display: flex;
+    flex-direction: column;
+    gap: 0.6rem;
+    font-size: 0.88rem;
+}
+
+.checklist label {
+    display: flex;
+    align-items: baseline;
+    gap: 0.6rem;
+    cursor: pointer;
+}
+
+.checklist [data-slot="checkbox"] {
+    transform: translateY(0.15rem);
+}
+
+.checklist .leader {
+    flex: 1;
+    border-bottom: 1px dotted var(--input);
+    transform: translateY(-0.2rem);
+}
+
+.checklist label[data-checked] > span {
+    color: var(--muted-foreground);
+    text-decoration: line-through;
+}
+
+.cooking-steps {
+    display: flex;
+    flex-direction: column;
+    gap: 0.75rem;
+}
+
+.cooking-step {
+    scroll-margin-top: 5rem;
+    background: rgb(241 237 227 / 45%);
+    border: 1px solid var(--hairline);
+    border-radius: 1rem;
+    transition: opacity 150ms ease;
+}
+
+.cooking-step:target {
+    border-color: var(--ring);
+}
+
+.cooking-step[data-done] {
+    opacity: 0.55;
+}
+
+.cooking-step summary {
+    display: flex;
+    align-items: center;
+    gap: 0.75rem;
+    padding: 0.85rem 1rem;
+    list-style: none;
+    cursor: pointer;
+}
+
+.cooking-step summary::-webkit-details-marker {
+    display: none;
+}
+
+.cooking-step-number {
+    display: grid;
+    flex: none;
+    place-items: center;
+    width: 1.6rem;
+    height: 1.6rem;
+    font-size: 0.78rem;
+    font-weight: 600;
+    background: var(--card);
+    border: 1px solid var(--border);
+    border-radius: 999px;
+}
+
+.cooking-step-title {
+    display: flex;
+    flex: 1;
+    flex-wrap: wrap;
+    align-items: baseline;
+    gap: 0.5rem;
+    min-width: 0;
+}
+
+.cooking-step[data-done] .cooking-step-title .font-medium {
+    text-decoration: line-through;
+}
+
+.cooking-step-batches {
+    font-size: 0.78rem;
+    font-weight: 600;
+    color: var(--destructive);
+}
+
+.cooking-step-kind {
+    font-size: 0.7rem;
+    font-weight: 500;
+    letter-spacing: 0.04em;
+    text-transform: uppercase;
+    color: var(--muted-foreground);
+}
+
+.cooking-step-chevron {
+    flex: none;
+    width: 1rem;
+    color: var(--muted-foreground);
+    transition: transform 150ms ease;
+}
+
+.cooking-step details[open] .cooking-step-chevron {
+    transform: rotate(180deg);
+}
+
+.cooking-step-body {
+    display: flex;
+    flex-direction: column;
+    gap: 1rem;
+    padding: 0.25rem 1rem 1.25rem;
+    border-top: 1px solid var(--hairline);
+    padding-top: 1rem;
+}
+
+.cooking-step-links {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.35rem 0.75rem;
+    font-size: 0.82rem;
+}
+
+.cooking-step-links > span {
+    font-weight: 500;
+    color: var(--muted-foreground);
+}
+
+.cooking-step-links a {
+    text-decoration: underline;
+    text-decoration-color: var(--input);
+    text-underline-offset: 3px;
+}
+
+.cooking-step-links a:hover {
+    text-decoration-color: currentColor;
+}
+
+@media print {
+    .site-header,
+    .site-footer,
+    body::before {
+        display: none;
+    }
+
+    .surface {
+        border: none;
+        box-shadow: none;
+    }
+}

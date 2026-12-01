@@ -23,3 +23,24 @@ export const slugify = (value: string): string =>
 
 export const plural = (count: number, singular: string, pluralForm?: string) =>
     `${count} ${count === 1 ? singular : (pluralForm ?? `${singular}s`)}`;
+
+/** Today in the viewer's time zone, as `YYYY-MM-DD`. */
+export const today = (): string => {
+    const now = new Date();
+    const pad = (n: number) => String(n).padStart(2, "0");
+    return `${now.getFullYear()}-${pad(now.getMonth() + 1)}-${pad(now.getDate())}`;
+};
+
+/** A `YYYY-MM-DD` day, written out in the site's language. */
+export const formatDay = (
+    day: string,
+    lang: string,
+    style: "long" | "short" = "long",
+): string =>
+    new Intl.DateTimeFormat(lang, {
+        timeZone: "UTC",
+        weekday: style,
+        day: "numeric",
+        month: style,
+        ...(style === "long" && { year: "numeric" }),
+    }).format(new Date(`${day}T00:00:00Z`));
