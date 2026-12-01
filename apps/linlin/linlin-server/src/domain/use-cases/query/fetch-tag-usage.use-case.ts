@@ -1,16 +1,19 @@
 import { assertSignedIn, type Viewer } from "@/domain/auth/viewer";
 import { TAG_REPOSITORY } from "@/domain/injection-tokens";
 import type { TagRepository } from "@/domain/tag/tag.repository";
-import { TagWithUsage } from "@monsieurtis/linlin-interfaces/domain/tag.entity";
+import {
+    TagCatalog,
+    TagWithUsage,
+} from "@monsieurtis/linlin-interfaces/domain/tag.entity";
 import { Inject, Injectable } from "@nestjs/common";
 import { UseCase } from "../use-case";
 
 export interface FetchTagUsagePort {
     viewer: Viewer;
 }
-export type FetchTagUsageResult = TagWithUsage[];
+export type FetchTagUsageResult = TagCatalog<TagWithUsage>;
 
-/** Every tag with its usage, for the tag management page. */
+/** Every tag and group with usage counts, for the tag management page. */
 @Injectable()
 export class FetchTagUsageUseCase implements UseCase<
     FetchTagUsagePort,
@@ -23,6 +26,10 @@ export class FetchTagUsageUseCase implements UseCase<
 
     async execute({ viewer }: FetchTagUsagePort): Promise<FetchTagUsageResult> {
         assertSignedIn(viewer);
-        return this.tagRepository.getAllWithUsage({ visibleTo: viewer.userId });
+        const [tags, groups] = await Promise.all([
+            this.tagRepository.getAllWithUsage({ visibleTo: viewer.userId }),
+            this.tagRepository.getGroups(),
+        ]);
+        return { tags, groups };
     }
 }

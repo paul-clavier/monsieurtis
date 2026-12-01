@@ -1,7 +1,7 @@
 import type { IngredientWithTags } from "@/api/ingredients";
 import { ingredientLabel, unitLabel, useI18n } from "@/i18n/i18n";
 import type { Ingredient } from "@monsieurtis/linlin-interfaces/domain/ingredient.entity";
-import type { Tag } from "@monsieurtis/linlin-interfaces/domain/tag.entity";
+import type { TagCatalog } from "@monsieurtis/linlin-interfaces/domain/tag.entity";
 import { INGREDIENT_UNITS } from "@monsieurtis/linlin-interfaces/dto/ingredient.dto";
 import type {
     SetupCreateInput,
@@ -140,14 +140,14 @@ interface IngredientsFieldProps {
     /** Form path of the setup this list belongs to; root setup if omitted. */
     path?: string;
     ingredients: IngredientWithTags[];
-    tags: Tag[];
+    tagCatalog: TagCatalog;
 }
 
 /** Ingredients of a setup, each with a quantity and a unit. */
 export const IngredientsField = ({
     path,
     ingredients,
-    tags,
+    tagCatalog,
 }: IngredientsFieldProps) => {
     const form = useFormContext<SetupCreateInput>();
     const { t, lang } = useI18n();
@@ -440,7 +440,7 @@ export const IngredientsField = ({
                 open={creatingFor !== null}
                 onOpenChange={(open) => !open && setCreatingFor(null)}
                 initialLabel={creatingFor?.label ?? ""}
-                tags={tags}
+                tagCatalog={tagCatalog}
                 onCreated={(ingredient) => {
                     setCreated((list) => [...list, ingredient]);
                     const index = creatingFor?.index ?? fields.length;

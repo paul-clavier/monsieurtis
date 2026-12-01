@@ -5,8 +5,10 @@ import {
     INGREDIENT_REPOSITORY,
     PHOTO_STORAGE,
     SETUP_REPOSITORY,
+    TAG_REPOSITORY,
 } from "@/domain/injection-tokens";
 import type { PhotoStorage } from "@/domain/setup-photo/photo-storage.client";
+import type { TagRepository } from "@/domain/tag/tag.repository";
 import type { Page, PageQuery, Query } from "@monsieurtis/core";
 import {
     Setup,
@@ -15,6 +17,7 @@ import {
     SetupRelations,
     SetupUpdate,
 } from "@monsieurtis/linlin-interfaces/domain/setup.entity";
+import { TagTree } from "@monsieurtis/linlin-interfaces/domain/tag-tree";
 import type {
     SetupCreateDTO,
     SetupUpdateDTO,
@@ -32,7 +35,7 @@ import {
 import type { SetupRepository } from "./setup.repository";
 
 type SetupSort = Extract<keyof Setup, string>;
-type ClientFilters = Partial<Omit<SetupFilters, "visibleTo">>;
+type ClientFilters = Partial<Omit<SetupFilters, "visibleTo" | "tagsEach">>;
 
 export type CreateSetupPort = SetupCreateDTO & { publishDescendants: boolean };
 export type UpdateSetupPort = SetupUpdateDTO;
@@ -58,6 +61,8 @@ export class SetupUseCases {
         private readonly photoStorage: PhotoStorage,
         @Inject(INGREDIENT_REPOSITORY)
         private readonly ingredientRepository: IngredientRepository,
+        @Inject(TAG_REPOSITORY)
+        private readonly tagRepository: TagRepository,
     ) {}
 
     // ---- reads -----------------------------------------------------------
@@ -76,7 +81,9 @@ export class SetupUseCases {
         viewer: Viewer,
         query: Query<ClientFilters, SetupSort, K> = {},
     ): Promise<Array<Setup & Pick<SetupRelations, K>>> {
-        const setups = await this.repository.getAll(this.scoped(viewer, query));
+        const setups = await this.repository.getAll(
+            await this.scoped(viewer, query),
+        );
         return setups.map((setup) => this.hideUnreadableLinks(viewer, setup));
     }
 
@@ -84,7 +91,9 @@ export class SetupUseCases {
         viewer: Viewer,
         query: PageQuery<ClientFilters, SetupSort, K>,
     ): Promise<Page<Setup & Pick<SetupRelations, K>>> {
-        const page = await this.repository.getPage(this.scoped(viewer, query));
+        const page = await this.repository.getPage(
+            await this.scoped(viewer, query),
+        );
         return {
             ...page,
             items: page.items.map((setup) =>
@@ -205,19 +214,41 @@ export class SetupUseCases {
 
     /**
      * Restricts a list query to what the viewer may read. Filters are OR-ed
-     * branches of AND-ed keys, so the scope is added to every branch.
+     * branches of AND-ed keys, so the scope is added to every branch. Tag
+     * filters also match the tags below the requested ones.
      */
-    private scoped<Q extends Query<ClientFilters, SetupSort, unknown>>(
+    private async scoped<Q extends Query<ClientFilters, SetupSort, unknown>>(
         viewer: Viewer,
         query: Q,
-    ): Q & { filters: Partial<SetupFilters>[] } {
+    ): Promise<Q & { filters: Partial<SetupFilters>[] }> {
         const visibleTo = viewerId(viewer);
         const branches: ClientFilters[] = query.filters?.length
             ? query.filters
             : [{}];
+        const filtersOnTags = branches.some(
+            (branch) => branch.tagsAll?.length || branch.tagsAny?.length,
+        );
+        const tree = filtersOnTags
+            ? new TagTree({
+                  tags: await this.tagRepository.getAll(),
+                  groups: [],
+              })
+            : null;
         return {
             ...query,
-            filters: branches.map((branch) => ({ ...branch, visibleTo })),
+            filters: branches.map(({ tagsAll, tagsAny, ...branch }) => {
+                const each = [
+                    ...(tagsAll ?? []).map((name) => [name]),
+                    ...(tagsAny?.length ? [tagsAny] : []),
+                ].map((names) =>
+                    names.flatMap((name) => tree?.subtreeOf(name) ?? [name]),
+                );
+                return {
+                    ...branch,
+                    ...(each.length > 0 && { tagsEach: each }),
+                    visibleTo,
+                };
+            }),
         };
     }
 

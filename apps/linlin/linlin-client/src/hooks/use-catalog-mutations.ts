@@ -5,11 +5,13 @@ import {
     setupKeys,
     tagKeys,
     updateTag,
+    updateTagGroup,
     viewKeys,
 } from "@/api/setups";
 import type { IngredientCreateInput } from "@monsieurtis/linlin-interfaces/dto/ingredient.dto";
 import type {
     TagCreateInput,
+    TagGroupUpdateInput,
     TagUpdateInput,
 } from "@monsieurtis/linlin-interfaces/dto/tag.dto";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
@@ -60,5 +62,15 @@ export const useDeleteTag = () => {
     return useMutation({
         mutationFn: (name: string) => deleteTag(name),
         onSuccess: invalidate,
+    });
+};
+
+export const useUpdateTagGroup = () => {
+    const queryClient = useQueryClient();
+    return useMutation({
+        mutationFn: ({ id, data }: { id: string; data: TagGroupUpdateInput }) =>
+            updateTagGroup(id, data),
+        onSuccess: () =>
+            queryClient.invalidateQueries({ queryKey: tagKeys.all }),
     });
 };

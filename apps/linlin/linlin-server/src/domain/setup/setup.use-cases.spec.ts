@@ -3,6 +3,7 @@ import type { Viewer } from "@/domain/auth/viewer";
 import { IngredientNotFoundError } from "@/domain/ingredient/ingredient.error";
 import type { IngredientRepository } from "@/domain/ingredient/ingredient.repository";
 import type { PhotoStorage } from "@/domain/setup-photo/photo-storage.client";
+import type { TagRepository } from "@/domain/tag/tag.repository";
 import { AuthenticationRequiredError, ForbiddenError } from "@/utils/errors";
 import type {
     Setup,
@@ -10,6 +11,7 @@ import type {
     SetupFilters,
     SetupUpdate,
 } from "@monsieurtis/linlin-interfaces/domain/setup.entity";
+import type { Tag } from "@monsieurtis/linlin-interfaces/domain/tag.entity";
 import type { SetupCreateDTO } from "@monsieurtis/linlin-interfaces/dto/setup.dto";
 import { randomUUID } from "node:crypto";
 import { beforeEach, describe, expect, it } from "vitest";
@@ -240,6 +242,18 @@ class FakeIngredientRepository {
     }
 }
 
+const TAGS: Tag[] = [
+    { name: "logpose", parentName: null, groupId: null },
+    { name: "plat", parentName: "logpose", groupId: null },
+    { name: "viande", parentName: "plat", groupId: null },
+    { name: "hiver", parentName: "logpose", groupId: null },
+    { name: "noel", parentName: null, groupId: null },
+];
+
+const noTags = {
+    getAll: async () => TAGS,
+} as unknown as TagRepository;
+
 const noPhotos: PhotoStorage = {
     put: async () => undefined,
     get: async () => null,
@@ -280,7 +294,34 @@ describe("SetupUseCases", () => {
             repo as unknown as SetupRepository,
             noPhotos,
             ingredients as unknown as IngredientRepository,
+            noTags,
         );
+    });
+
+    describe("tag filters", () => {
+        it("match the tags below the requested ones", async () => {
+            const seen: Partial<SetupFilters>[][] = [];
+            const getAll = repo.getAll;
+            repo.getAll = async (query) => {
+                seen.push(query?.filters ?? []);
+                return getAll(query);
+            };
+            await useCases.getAll(null, {
+                filters: [
+                    { tagsAll: ["logpose", "noel"] },
+                    { tagsAny: ["plat", "hiver"] },
+                ],
+            });
+            const [all, any] = seen[0]!;
+            expect(all).toEqual({
+                tagsEach: [["logpose", "hiver", "plat", "viande"], ["noel"]],
+                visibleTo: null,
+            });
+            expect(any).toEqual({
+                tagsEach: [["plat", "viande", "hiver"]],
+                visibleTo: null,
+            });
+        });
     });
 
     describe("reads", () => {

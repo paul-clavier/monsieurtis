@@ -52,8 +52,15 @@ export interface SetupFilters {
     ids: string[];
     name: string;
     search: string;
+    /** Has each of these tags, or a tag below it. */
     tagsAll: string[];
+    /** Has one of these tags, or a tag below one of them. */
     tagsAny: string[];
+    /**
+     * Has, for each list, at least one of its tags. What `tagsAll` and
+     * `tagsAny` become once expanded to the tags below. Set by the server.
+     */
+    tagsEach: string[][];
     root: boolean;
     visibility: SetupVisibility;
     /**
