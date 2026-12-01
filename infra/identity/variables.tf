@@ -117,9 +117,17 @@ variable "registered_apps" {
   }))
   default = {
     linlin = {
-      type                      = "public"
-      redirect_uris             = ["https://linlin.monsieurtis.com/auth/callback"]
-      post_logout_redirect_uris = ["https://linlin.monsieurtis.com/"]
+      type = "public"
+      # localhost:3000: the Vite dev server (`tis linlin up`) signs in against
+      # production too.
+      redirect_uris = [
+        "https://linlin.monsieurtis.com/auth/callback",
+        "http://localhost:3000/auth/callback",
+      ]
+      post_logout_redirect_uris = [
+        "https://linlin.monsieurtis.com/",
+        "http://localhost:3000/",
+      ]
     }
   }
   validation {
