@@ -1,7 +1,7 @@
 import { setupQueryOptions } from "@/api/setups";
 import { SetupMeta } from "@/blocks/components/setup-meta";
 import { SetupPreview } from "@/blocks/components/setup-preview";
-import { TagGroups } from "@/blocks/components/tag-groups";
+import { TagChips } from "@/blocks/components/tag-chips";
 import { VisibilityBadge } from "@/blocks/components/visibility-badge";
 import { PhotoGallery } from "@/blocks/photo-gallery";
 import { VisibilityControl } from "@/blocks/visibility-control";
@@ -87,7 +87,7 @@ export const SetupDetailPage = () => {
                         className="justify-center"
                     />
                     {setup.tags.length > 0 && (
-                        <TagGroups
+                        <TagChips
                             tags={setup.tags}
                             linked
                             className="justify-center"
