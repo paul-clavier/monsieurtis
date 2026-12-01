@@ -311,7 +311,7 @@ const fr: Messages = {
     layout: {
         newSetup: "Nouvelle recette",
         tags: "Étiquettes",
-        footer: "Cuisiner, c’est généreux",
+        footer: "La cuisine est généreuse",
     },
     user: {
         signIn: "Se connecter",
