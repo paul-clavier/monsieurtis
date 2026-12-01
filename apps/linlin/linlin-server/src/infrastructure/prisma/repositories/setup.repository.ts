@@ -26,7 +26,7 @@ type SetupIngredientRow = Prisma.SetupIngredientGetPayload<{
 }>;
 type TagRow = Prisma.TagModel;
 
-const mapSetup = (row: SetupRow): Setup => ({
+export const mapSetup = (row: SetupRow): Setup => ({
     id: row.id,
     name: row.name,
     label: row.label,
@@ -158,6 +158,7 @@ export class PrismaSetupRepository
     };
 
     protected readonly filters = {
+        ids: (ids: string[]) => ({ id: { in: ids } }),
         name: (name: string) => ({ name }),
         search: (query: string) => ({
             OR: [

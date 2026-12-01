@@ -46,6 +46,7 @@ model Setup {
   ingredients     SetupIngredient[]
   tags            Tag[]
   photos          SetupPhoto[]
+  tambouilles     TambouilleSetup[]
 
   @@index([ownerId])
   @@index([isPublic])
@@ -101,4 +102,29 @@ model SetupView {
   createdAt DateTime @default(now())
 
   @@index([ownerId])
+}
+
+/// A cook-up: setups picked for one day of cooking. Personal to its owner.
+model Tambouille {
+  id        String            @id @default(uuid()) @db.Uuid
+  /// Kratos identity ID of the author.
+  ownerId   String
+  name      String
+  date      DateTime          @db.Date
+  setups    TambouilleSetup[]
+  createdAt DateTime          @default(now())
+
+  @@index([ownerId, date])
+}
+
+model TambouilleSetup {
+  tambouilleId String     @db.Uuid
+  tambouille   Tambouille @relation(fields: [tambouilleId], references: [id], onDelete: Cascade)
+  setupId      String     @db.Uuid
+  setup        Setup      @relation(fields: [setupId], references: [id], onDelete: Cascade)
+  /// Order in the cook-up's selection, from 0.
+  position     Int
+
+  @@id([tambouilleId, setupId])
+  @@index([setupId])
 }

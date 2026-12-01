@@ -49,6 +49,7 @@ export interface SetupRelations {
 }
 
 export interface SetupFilters {
+    ids: string[];
     name: string;
     search: string;
     tagsAll: string[];

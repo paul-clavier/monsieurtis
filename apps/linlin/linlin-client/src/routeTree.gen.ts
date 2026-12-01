@@ -11,10 +11,13 @@
 import { Route as rootRouteImport } from './routes/__root'
 import { Route as TagsRouteImport } from './routes/tags'
 import { Route as IndexRouteImport } from './routes/index'
+import { Route as CommisIndexRouteImport } from './routes/commis/index'
 import { Route as SetupsNewRouteImport } from './routes/setups/new'
 import { Route as SetupsSetupIdRouteImport } from './routes/setups/$setupId'
+import { Route as CommisTambouilleIdRouteImport } from './routes/commis/$tambouilleId'
 import { Route as AuthCallbackRouteImport } from './routes/auth/callback'
 import { Route as SetupsSetupIdEditRouteImport } from './routes/setups/$setupId_.edit'
+import { Route as CommisTambouilleIdEditRouteImport } from './routes/commis/$tambouilleId_.edit'
 
 const TagsRoute = TagsRouteImport.update({
   id: '/tags',
@@ -24,6 +27,11 @@ const TagsRoute = TagsRouteImport.update({
 const IndexRoute = IndexRouteImport.update({
   id: '/',
   path: '/',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const CommisIndexRoute = CommisIndexRouteImport.update({
+  id: '/commis/',
+  path: '/commis/',
   getParentRoute: () => rootRouteImport,
 } as any)
 const SetupsNewRoute = SetupsNewRouteImport.update({
@@ -36,6 +44,11 @@ const SetupsSetupIdRoute = SetupsSetupIdRouteImport.update({
   path: '/setups/$setupId',
   getParentRoute: () => rootRouteImport,
 } as any)
+const CommisTambouilleIdRoute = CommisTambouilleIdRouteImport.update({
+  id: '/commis/$tambouilleId',
+  path: '/commis/$tambouilleId',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const AuthCallbackRoute = AuthCallbackRouteImport.update({
   id: '/auth/callback',
   path: '/auth/callback',
@@ -46,21 +59,32 @@ const SetupsSetupIdEditRoute = SetupsSetupIdEditRouteImport.update({
   path: '/setups/$setupId/edit',
   getParentRoute: () => rootRouteImport,
 } as any)
+const CommisTambouilleIdEditRoute = CommisTambouilleIdEditRouteImport.update({
+  id: '/commis/$tambouilleId_/edit',
+  path: '/commis/$tambouilleId/edit',
+  getParentRoute: () => rootRouteImport,
+} as any)
 
 export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
   '/tags': typeof TagsRoute
   '/auth/callback': typeof AuthCallbackRoute
+  '/commis/$tambouilleId': typeof CommisTambouilleIdRoute
   '/setups/$setupId': typeof SetupsSetupIdRoute
   '/setups/new': typeof SetupsNewRoute
+  '/commis/': typeof CommisIndexRoute
+  '/commis/$tambouilleId/edit': typeof CommisTambouilleIdEditRoute
   '/setups/$setupId/edit': typeof SetupsSetupIdEditRoute
 }
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
   '/tags': typeof TagsRoute
   '/auth/callback': typeof AuthCallbackRoute
+  '/commis/$tambouilleId': typeof CommisTambouilleIdRoute
   '/setups/$setupId': typeof SetupsSetupIdRoute
   '/setups/new': typeof SetupsNewRoute
+  '/commis': typeof CommisIndexRoute
+  '/commis/$tambouilleId/edit': typeof CommisTambouilleIdEditRoute
   '/setups/$setupId/edit': typeof SetupsSetupIdEditRoute
 }
 export interface FileRoutesById {
@@ -68,8 +92,11 @@ export interface FileRoutesById {
   '/': typeof IndexRoute
   '/tags': typeof TagsRoute
   '/auth/callback': typeof AuthCallbackRoute
+  '/commis/$tambouilleId': typeof CommisTambouilleIdRoute
   '/setups/$setupId': typeof SetupsSetupIdRoute
   '/setups/new': typeof SetupsNewRoute
+  '/commis/': typeof CommisIndexRoute
+  '/commis/$tambouilleId_/edit': typeof CommisTambouilleIdEditRoute
   '/setups/$setupId_/edit': typeof SetupsSetupIdEditRoute
 }
 export interface FileRouteTypes {
@@ -78,24 +105,33 @@ export interface FileRouteTypes {
     | '/'
     | '/tags'
     | '/auth/callback'
+    | '/commis/$tambouilleId'
     | '/setups/$setupId'
     | '/setups/new'
+    | '/commis/'
+    | '/commis/$tambouilleId/edit'
     | '/setups/$setupId/edit'
   fileRoutesByTo: FileRoutesByTo
   to:
     | '/'
     | '/tags'
     | '/auth/callback'
+    | '/commis/$tambouilleId'
     | '/setups/$setupId'
     | '/setups/new'
+    | '/commis'
+    | '/commis/$tambouilleId/edit'
     | '/setups/$setupId/edit'
   id:
     | '__root__'
     | '/'
     | '/tags'
     | '/auth/callback'
+    | '/commis/$tambouilleId'
     | '/setups/$setupId'
     | '/setups/new'
+    | '/commis/'
+    | '/commis/$tambouilleId_/edit'
     | '/setups/$setupId_/edit'
   fileRoutesById: FileRoutesById
 }
@@ -103,8 +139,11 @@ export interface RootRouteChildren {
   IndexRoute: typeof IndexRoute
   TagsRoute: typeof TagsRoute
   AuthCallbackRoute: typeof AuthCallbackRoute
+  CommisTambouilleIdRoute: typeof CommisTambouilleIdRoute
   SetupsSetupIdRoute: typeof SetupsSetupIdRoute
   SetupsNewRoute: typeof SetupsNewRoute
+  CommisIndexRoute: typeof CommisIndexRoute
+  CommisTambouilleIdEditRoute: typeof CommisTambouilleIdEditRoute
   SetupsSetupIdEditRoute: typeof SetupsSetupIdEditRoute
 }
 
@@ -124,6 +163,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof IndexRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/commis/': {
+      id: '/commis/'
+      path: '/commis'
+      fullPath: '/commis/'
+      preLoaderRoute: typeof CommisIndexRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/setups/new': {
       id: '/setups/new'
       path: '/setups/new'
@@ -136,6 +182,13 @@ declare module '@tanstack/react-router' {
       path: '/setups/$setupId'
       fullPath: '/setups/$setupId'
       preLoaderRoute: typeof SetupsSetupIdRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/commis/$tambouilleId': {
+      id: '/commis/$tambouilleId'
+      path: '/commis/$tambouilleId'
+      fullPath: '/commis/$tambouilleId'
+      preLoaderRoute: typeof CommisTambouilleIdRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/auth/callback': {
@@ -152,6 +205,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof SetupsSetupIdEditRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/commis/$tambouilleId_/edit': {
+      id: '/commis/$tambouilleId_/edit'
+      path: '/commis/$tambouilleId/edit'
+      fullPath: '/commis/$tambouilleId/edit'
+      preLoaderRoute: typeof CommisTambouilleIdEditRouteImport
+      parentRoute: typeof rootRouteImport
+    }
   }
 }
 
@@ -159,8 +219,11 @@ const rootRouteChildren: RootRouteChildren = {
   IndexRoute: IndexRoute,
   TagsRoute: TagsRoute,
   AuthCallbackRoute: AuthCallbackRoute,
+  CommisTambouilleIdRoute: CommisTambouilleIdRoute,
   SetupsSetupIdRoute: SetupsSetupIdRoute,
   SetupsNewRoute: SetupsNewRoute,
+  CommisIndexRoute: CommisIndexRoute,
+  CommisTambouilleIdEditRoute: CommisTambouilleIdEditRoute,
   SetupsSetupIdEditRoute: SetupsSetupIdEditRoute,
 }
 export const routeTree = rootRouteImport
