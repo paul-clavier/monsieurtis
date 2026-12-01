@@ -23,3 +23,12 @@ export const TagFilters = z.object({
 
 export type TagCreateDTO = z.infer<typeof TagCreate>;
 export type TagCreateInput = z.input<typeof TagCreate>;
+
+/** Body of `PATCH /tags/:name`: rename and/or change category. */
+export const TagUpdate = z.object({
+    name: TagName.optional(),
+    categoryName: TagCategoryName.nullable().optional(),
+});
+
+export type TagUpdateDTO = z.infer<typeof TagUpdate>;
+export type TagUpdateInput = z.input<typeof TagUpdate>;

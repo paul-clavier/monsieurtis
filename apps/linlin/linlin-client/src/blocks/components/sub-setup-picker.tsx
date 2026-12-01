@@ -66,17 +66,23 @@ export const SubSetupPicker = ({
                 onValueChange={(next) => setTab(next as SetupVisibility)}
             >
                 <TabsList>
-                    <TabsTrigger value="public">
+                    <TabsTrigger
+                        value="public"
+                        aria-label={`${t.subSetupPicker.public} (${publicSetups.length})`}
+                        title={t.subSetupPicker.public}
+                    >
                         <GlobeIcon />
-                        {t.subSetupPicker.public}
-                        <span className="text-muted-foreground">
+                        <span className="tabular-nums">
                             {publicSetups.length}
                         </span>
                     </TabsTrigger>
-                    <TabsTrigger value="private">
+                    <TabsTrigger
+                        value="private"
+                        aria-label={`${t.subSetupPicker.private} (${privateSetups.length})`}
+                        title={t.subSetupPicker.private}
+                    >
                         <LockIcon />
-                        {t.subSetupPicker.private}
-                        <span className="text-muted-foreground">
+                        <span className="tabular-nums">
                             {privateSetups.length}
                         </span>
                     </TabsTrigger>

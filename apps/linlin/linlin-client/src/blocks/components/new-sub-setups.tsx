@@ -17,6 +17,7 @@ import { PlusIcon, Trash2Icon } from "lucide-react";
 import type { Path } from "react-hook-form";
 import { useFieldArray, useFormContext } from "react-hook-form";
 import { IngredientsField } from "./ingredients-field";
+import { MinutesInput } from "./number-inputs";
 import { TagMultiSelect } from "./tag-multi-select";
 
 type FormPath = Path<SetupCreateInput>;
@@ -119,71 +120,38 @@ export const NewSubSetups = ({
                             </FormItem>
                         )}
                     />
-                    <div className="grid gap-4 sm:grid-cols-2">
-                        <FormField
-                            control={form.control}
-                            name={at(index, "cookingDuration")}
-                            render={({ field: input }) => (
-                                <FormItem>
-                                    <FormLabel>
-                                        {t.form.cookingDuration}
-                                    </FormLabel>
-                                    <FormControl>
-                                        <Input
-                                            type="number"
-                                            min={0}
-                                            step={5}
-                                            name={input.name}
-                                            ref={input.ref}
-                                            onBlur={input.onBlur}
-                                            value={
-                                                Number.isNaN(input.value)
-                                                    ? ""
-                                                    : Number(input.value)
-                                            }
-                                            onChange={(event) =>
-                                                input.onChange(
-                                                    event.target.valueAsNumber,
-                                                )
-                                            }
-                                        />
-                                    </FormControl>
-                                    <FormMessage />
-                                </FormItem>
-                            )}
-                        />
-                        <FormField
-                            control={form.control}
-                            name={at(index, "heatingDuration")}
-                            render={({ field: input }) => (
-                                <FormItem>
-                                    <FormLabel>
-                                        {t.form.heatingDuration}
-                                    </FormLabel>
-                                    <FormControl>
-                                        <Input
-                                            type="number"
-                                            min={0}
-                                            step={5}
-                                            name={input.name}
-                                            ref={input.ref}
-                                            onBlur={input.onBlur}
-                                            value={
-                                                Number.isNaN(input.value)
-                                                    ? ""
-                                                    : Number(input.value)
-                                            }
-                                            onChange={(event) =>
-                                                input.onChange(
-                                                    event.target.valueAsNumber,
-                                                )
-                                            }
-                                        />
-                                    </FormControl>
-                                    <FormMessage />
-                                </FormItem>
-                            )}
-                        />
+                    <div className="grid gap-4 sm:grid-cols-3">
+                        {(["cookingDuration", "heatingDuration"] as const).map(
+                            (key) => (
+                                <FormField
+                                    key={key}
+                                    control={form.control}
+                                    name={at(index, key)}
+                                    render={({ field: input, fieldState }) => (
+                                        <FormItem>
+                                            <FormLabel>
+                                                {key === "cookingDuration"
+                                                    ? t.form.cookingShort
+                                                    : t.form.heatingShort}
+                                            </FormLabel>
+                                            <FormControl>
+                                                <MinutesInput
+                                                    name={input.name}
+                                                    ref={input.ref}
+                                                    onBlur={input.onBlur}
+                                                    value={input.value}
+                                                    onChange={input.onChange}
+                                                    aria-invalid={
+                                                        !!fieldState.error
+                                                    }
+                                                />
+                                            </FormControl>
+                                            <FormMessage />
+                                        </FormItem>
+                                    )}
+                                />
+                            ),
+                        )}
                         <FormField
                             control={form.control}
                             name={at(index, "capacity")}

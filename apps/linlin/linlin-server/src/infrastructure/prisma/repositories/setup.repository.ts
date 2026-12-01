@@ -75,6 +75,15 @@ const translateErrors = async <T>(write: () => Promise<T>): Promise<T> => {
     }
 };
 
+/** A setup's ingredients, in list order: `position` is the index. */
+const toIngredientRows = (ingredients: SetupCreate["ingredients"]) =>
+    ingredients.map(({ ingredientId, quantity, unit }, position) => ({
+        ingredient: { connect: { id: ingredientId } },
+        quantity,
+        unit,
+        position,
+    }));
+
 const insensitive = (value: string) => ({
     contains: value,
     mode: "insensitive" as const,
@@ -105,7 +114,12 @@ export class PrismaSetupRepository
 
     protected readonly relations = {
         ingredients: {
-            include: { ingredients: { include: { ingredient: true } } },
+            include: {
+                ingredients: {
+                    include: { ingredient: true },
+                    orderBy: { position: "asc" as const },
+                },
+            },
             map: (rows: SetupIngredientRow[]) =>
                 rows.map(
                     identity<SetupIngredientWithIngredient, SetupIngredientRow>,
@@ -270,13 +284,7 @@ export class PrismaSetupRepository
             ...(ingredients && {
                 ingredients: {
                     deleteMany: {},
-                    create: ingredients.map(
-                        ({ ingredientId, quantity, unit }) => ({
-                            ingredient: { connect: { id: ingredientId } },
-                            quantity,
-                            unit,
-                        }),
-                    ),
+                    create: toIngredientRows(ingredients),
                 },
             }),
             ...(subSetupIds && {
@@ -303,11 +311,7 @@ export class PrismaSetupRepository
                 })),
             },
             ingredients: {
-                create: ingredients.map(({ ingredientId, quantity, unit }) => ({
-                    ingredient: { connect: { id: ingredientId } },
-                    quantity,
-                    unit,
-                })),
+                create: toIngredientRows(ingredients),
             },
             subSetups: {
                 connect: [...new Set(subSetupIds)].map((id) => ({ id })),

@@ -1,7 +1,17 @@
 import { createIngredient, ingredientKeys } from "@/api/ingredients";
-import { createTag, tagKeys } from "@/api/setups";
+import {
+    createTag,
+    deleteTag,
+    setupKeys,
+    tagKeys,
+    updateTag,
+    viewKeys,
+} from "@/api/setups";
 import type { IngredientCreateInput } from "@monsieurtis/linlin-interfaces/dto/ingredient.dto";
-import type { TagCreateInput } from "@monsieurtis/linlin-interfaces/dto/tag.dto";
+import type {
+    TagCreateInput,
+    TagUpdateInput,
+} from "@monsieurtis/linlin-interfaces/dto/tag.dto";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 
 export const useCreateTag = () => {
@@ -22,5 +32,33 @@ export const useCreateIngredient = () => {
                 queryClient.invalidateQueries({ queryKey: ingredientKeys.all }),
                 queryClient.invalidateQueries({ queryKey: tagKeys.all }),
             ]),
+    });
+};
+
+/** A renamed or deleted tag shows up in setups, ingredients and saved views. */
+const useInvalidateTagUsers = () => {
+    const queryClient = useQueryClient();
+    return () =>
+        Promise.all(
+            [tagKeys.all, setupKeys.all, viewKeys.all, ingredientKeys.all].map(
+                (queryKey) => queryClient.invalidateQueries({ queryKey }),
+            ),
+        );
+};
+
+export const useUpdateTag = () => {
+    const invalidate = useInvalidateTagUsers();
+    return useMutation({
+        mutationFn: ({ name, data }: { name: string; data: TagUpdateInput }) =>
+            updateTag(name, data),
+        onSuccess: invalidate,
+    });
+};
+
+export const useDeleteTag = () => {
+    const invalidate = useInvalidateTagUsers();
+    return useMutation({
+        mutationFn: (name: string) => deleteTag(name),
+        onSuccess: invalidate,
     });
 };

@@ -104,9 +104,9 @@ body::before {
 }
 
 .brand {
-    font-size: 2.6rem;
+    display: inline-flex;
+    align-items: center;
     line-height: 1;
-    letter-spacing: 0.02em;
 }
 
 .site-nav {
@@ -193,6 +193,8 @@ h1.heading {
 }
 
 .sheet {
+    /* Anchors corner controls such as the form's visibility switch. */
+    position: relative;
     padding: clamp(1.5rem, 4vw, 3rem);
 }
 
@@ -536,7 +538,36 @@ input.title-input {
 .setup-form {
     display: flex;
     flex-direction: column;
-    gap: 2.5rem;
+    gap: 1.25rem;
+}
+
+/* The public/private switch sits in the sheet's top-right corner. */
+.visibility-toggle.setup-form-visibility {
+    position: absolute;
+    top: clamp(1rem, 3vw, 1.75rem);
+    right: clamp(1rem, 3vw, 1.75rem);
+}
+
+/* One block of the setup form: a soft panel with a plain title. */
+.form-panel {
+    display: flex;
+    flex-direction: column;
+    gap: 1.25rem;
+    padding: clamp(1rem, 3vw, 1.5rem);
+    background: rgb(241 237 227 / 45%);
+    border: 1px solid var(--hairline);
+    border-radius: 1rem;
+}
+
+.form-panel-title {
+    font-size: 1.05rem;
+    font-weight: 500;
+    letter-spacing: -0.005em;
+    color: var(--foreground);
+}
+
+.form-panel .new-sub-setup {
+    background: var(--card);
 }
 
 .form-section {
@@ -832,9 +863,14 @@ input.title-input {
     border-radius: 1rem;
 }
 
+/* Alternate with the parent card so nesting stays readable. */
 .new-sub-setups[data-depth="1"] .new-sub-setup,
+.new-sub-setups[data-depth="3"] .new-sub-setup {
+    background: rgb(241 237 227 / 55%);
+}
+
 .new-sub-setups[data-depth="2"] .new-sub-setup {
-    background: rgb(255 253 249 / 70%);
+    background: var(--card);
 }
 
 .new-sub-setup-head {
@@ -909,4 +945,149 @@ input.title-input {
 .setup-preview-meta svg {
     width: 0.8rem;
     height: 0.8rem;
+}
+
+/* Public/private switch: lock (private) or globe (public) on the knob. */
+.visibility-toggle {
+    position: relative;
+    display: inline-flex;
+    flex-shrink: 0;
+    width: 3rem;
+    height: 1.6rem;
+    padding: 0.15rem;
+    background: var(--muted);
+    border: 1px solid var(--border);
+    border-radius: 9999px;
+    cursor: pointer;
+    transition:
+        background 150ms ease,
+        border-color 150ms ease;
+}
+
+.visibility-toggle[data-public] {
+    background: #5c7a4a;
+    border-color: #4f6a3f;
+}
+
+.visibility-toggle:focus-visible {
+    outline: none;
+    box-shadow: 0 0 0 3px rgb(143 138 120 / 45%);
+}
+
+.visibility-toggle:disabled {
+    cursor: progress;
+    opacity: 0.7;
+}
+
+.visibility-toggle-knob {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 1.25rem;
+    height: 1.25rem;
+    color: var(--muted-foreground);
+    background: var(--card);
+    border-radius: 9999px;
+    box-shadow: 0 1px 2px rgb(28 27 24 / 20%);
+    transition:
+        transform 150ms ease,
+        color 150ms ease;
+}
+
+.visibility-toggle[data-public] .visibility-toggle-knob {
+    color: #4f6a3f;
+    transform: translateX(1.4rem);
+}
+
+.visibility-toggle-knob svg {
+    width: 0.8rem;
+    height: 0.8rem;
+}
+
+/* Ingredient rows: grip, ingredient, quantity, unit, remove. */
+.ingredient-row {
+    display: grid;
+    grid-template-columns: auto 1fr 5.5rem 6rem auto;
+    align-items: start;
+    gap: 0.5rem;
+    border-radius: 0.6rem;
+    transition: background 120ms ease;
+}
+
+.ingredient-row[data-dragging] {
+    background: var(--accent);
+    opacity: 0.85;
+}
+
+.ingredient-grip {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 1.5rem;
+    height: 2.25rem;
+    color: var(--muted-foreground);
+    border-radius: 0.4rem;
+    cursor: grab;
+    touch-action: none;
+}
+
+.ingredient-grip:hover {
+    color: var(--foreground);
+    background: var(--muted);
+}
+
+.ingredient-grip:focus-visible {
+    outline: none;
+    box-shadow: 0 0 0 3px rgb(143 138 120 / 45%);
+}
+
+.ingredient-row[data-dragging] .ingredient-grip {
+    cursor: grabbing;
+}
+
+.ingredient-grip svg {
+    width: 1rem;
+    height: 1rem;
+}
+
+.logo {
+    gap: 0.55rem;
+    color: var(--ink);
+    border-radius: 0.5rem;
+}
+
+.logo:focus-visible {
+    outline: none;
+    box-shadow: 0 0 0 3px rgb(143 138 120 / 45%);
+}
+
+.logo-mark {
+    width: auto;
+    height: 2.5rem;
+    transform-origin: 50% 55%;
+    transition: transform 400ms cubic-bezier(0.34, 1.56, 0.64, 1);
+    user-select: none;
+}
+
+.logo:hover .logo-mark {
+    transform: rotate(-12deg);
+}
+
+.logo-wordmark {
+    font-family: "Fraunces", "Noto Serif", Georgia, serif;
+    font-size: 1.85rem;
+    font-style: italic;
+    font-weight: 500;
+    font-variation-settings:
+        "opsz" 144,
+        "SOFT" 100;
+    letter-spacing: -0.01em;
+    line-height: 1;
+    padding-bottom: 0.1em;
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .logo-mark {
+        transition: none;
+    }
 }
