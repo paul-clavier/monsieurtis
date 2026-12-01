@@ -25,7 +25,8 @@ const EMPTY_SUB_SETUP: SetupCreateInput = {
     name: "",
     label: "",
     description: "",
-    time: 15,
+    cookingDuration: 15,
+    heatingDuration: 0,
     capacity: null,
     dressing: null,
     // isPublic omitted: a new sub-setup inherits its parent's visibility.
@@ -121,10 +122,44 @@ export const NewSubSetups = ({
                     <div className="grid gap-4 sm:grid-cols-2">
                         <FormField
                             control={form.control}
-                            name={at(index, "time")}
+                            name={at(index, "cookingDuration")}
                             render={({ field: input }) => (
                                 <FormItem>
-                                    <FormLabel>{t.form.time}</FormLabel>
+                                    <FormLabel>
+                                        {t.form.cookingDuration}
+                                    </FormLabel>
+                                    <FormControl>
+                                        <Input
+                                            type="number"
+                                            min={0}
+                                            step={5}
+                                            name={input.name}
+                                            ref={input.ref}
+                                            onBlur={input.onBlur}
+                                            value={
+                                                Number.isNaN(input.value)
+                                                    ? ""
+                                                    : Number(input.value)
+                                            }
+                                            onChange={(event) =>
+                                                input.onChange(
+                                                    event.target.valueAsNumber,
+                                                )
+                                            }
+                                        />
+                                    </FormControl>
+                                    <FormMessage />
+                                </FormItem>
+                            )}
+                        />
+                        <FormField
+                            control={form.control}
+                            name={at(index, "heatingDuration")}
+                            render={({ field: input }) => (
+                                <FormItem>
+                                    <FormLabel>
+                                        {t.form.heatingDuration}
+                                    </FormLabel>
                                     <FormControl>
                                         <Input
                                             type="number"

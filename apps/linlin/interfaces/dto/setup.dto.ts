@@ -35,7 +35,8 @@ export interface SetupCreateDTO {
     name: string;
     label: string;
     description: string;
-    time: number;
+    cookingDuration: number;
+    heatingDuration: number;
     capacity: number | null;
     dressing: string | null;
     /** Omitted on a nested new sub-setup: inherits its parent's visibility. */
@@ -65,7 +66,14 @@ export const SetupCreate = z.object({
         ),
     label: z.string().trim().min(1, "Give your setup a title"),
     description: z.string().trim(),
-    time: z.number().int().min(0, "Time cannot be negative"),
+    cookingDuration: z
+        .number("Enter a duration")
+        .int()
+        .min(0, "A duration cannot be negative"),
+    heatingDuration: z
+        .number("Enter a duration")
+        .int()
+        .min(0, "A duration cannot be negative"),
     capacity: z.number().int().min(1, "Serves at least one").nullable(),
     dressing: z.string().trim().nullable(),
     isPublic: z.boolean().optional(),

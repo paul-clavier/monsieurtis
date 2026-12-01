@@ -51,7 +51,8 @@ export const en = {
         can: "can",
     } satisfies Record<IngredientUnitDTO, string>,
     meta: {
-        time: "Time",
+        cookingDuration: "Cooking duration",
+        heatingDuration: "Heating duration",
         serves: "Serves",
         servesCount: (count: number) => `serves ${count}`,
         components: "Components",
@@ -150,7 +151,8 @@ export const en = {
         method: "Method",
         methodPlaceholder:
             "Sweat the onions, add the tomatoes, let it bubble gently…",
-        time: "Time (minutes)",
+        cookingDuration: "Cooking duration (min)",
+        heatingDuration: "Heating duration (min)",
         serves: "Serves",
         dressing: "Dressing",
         dressingPlaceholder: "A few basil leaves, a thread of olive oil…",
@@ -323,7 +325,8 @@ const fr: Messages = {
         can: "boîte",
     },
     meta: {
-        time: "Durée",
+        cookingDuration: "Durée de préparation",
+        heatingDuration: "Durée de cuisson",
         serves: "Portions",
         servesCount: (count: number) =>
             `${count} ${count === 1 ? "personne" : "personnes"}`,
@@ -425,7 +428,8 @@ const fr: Messages = {
         method: "Préparation",
         methodPlaceholder:
             "Faire suer les oignons, ajouter les tomates, laisser mijoter…",
-        time: "Durée (minutes)",
+        cookingDuration: "Durée de préparation (min)",
+        heatingDuration: "Durée de cuisson (min)",
         serves: "Portions",
         dressing: "Dressage",
         dressingPlaceholder:
@@ -553,7 +557,8 @@ const fr: Messages = {
         "Lowercase letters, digits and dashes":
             "Minuscules, chiffres et tirets uniquement",
         "Give your setup a title": "Donnez un titre à votre recette",
-        "Time cannot be negative": "La durée ne peut pas être négative",
+        "Enter a duration": "Indiquez une durée",
+        "A duration cannot be negative": "Une durée ne peut pas être négative",
         "Serves at least one": "Au moins une portion",
         "Tags cannot contain commas":
             "Une étiquette ne peut pas contenir de virgule",
