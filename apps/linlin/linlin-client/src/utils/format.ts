@@ -7,6 +7,12 @@ export const formatDuration = (minutes: number): string => {
         : `${hours} h ${String(rest).padStart(2, "0")}`;
 };
 
+/** Cooking plus heating, in minutes: for compact lists. */
+export const totalDuration = (setup: {
+    cookingDuration: number;
+    heatingDuration: number;
+}): number => setup.cookingDuration + setup.heatingDuration;
+
 export const slugify = (value: string): string =>
     value
         .normalize("NFD")

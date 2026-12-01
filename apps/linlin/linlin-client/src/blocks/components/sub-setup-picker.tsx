@@ -1,5 +1,5 @@
 import { useI18n } from "@/i18n/i18n";
-import { formatDuration } from "@/utils/format";
+import { formatDuration, totalDuration } from "@/utils/format";
 import type {
     Setup,
     SetupVisibility,
@@ -130,7 +130,7 @@ export const SubSetupPicker = ({
                             <ComboboxItem key={setup.id} value={setup}>
                                 <span className="flex-1">{setup.label}</span>
                                 <span className="text-xs text-muted-foreground">
-                                    {formatDuration(setup.time)}
+                                    {formatDuration(totalDuration(setup))}
                                 </span>
                             </ComboboxItem>
                         )}

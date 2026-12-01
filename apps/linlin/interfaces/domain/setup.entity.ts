@@ -7,7 +7,10 @@ export interface Setup extends Entity {
     name: string;
     label: string;
     description: string;
-    time: number;
+    /** Hands-on duration, in minutes. */
+    cookingDuration: number;
+    /** Duration on the heat (oven, stove…), in minutes. */
+    heatingDuration: number;
     capacity: number | null;
     dressing: string | null;
     /** Kratos identity ID of the author. */

@@ -57,7 +57,8 @@ const DEFAULT_VALUES: SetupCreateInput = {
     name: "",
     label: "",
     description: "",
-    time: 30,
+    cookingDuration: 30,
+    heatingDuration: 0,
     capacity: null,
     dressing: null,
     isPublic: false,
@@ -188,10 +189,44 @@ export const SetupForm = ({
                     <div className="grid gap-6 sm:grid-cols-2">
                         <FormField
                             control={form.control}
-                            name="time"
+                            name="cookingDuration"
                             render={({ field }) => (
                                 <FormItem>
-                                    <FormLabel>{t.form.time}</FormLabel>
+                                    <FormLabel>
+                                        {t.form.cookingDuration}
+                                    </FormLabel>
+                                    <FormControl>
+                                        <Input
+                                            type="number"
+                                            min={0}
+                                            step={5}
+                                            name={field.name}
+                                            ref={field.ref}
+                                            onBlur={field.onBlur}
+                                            value={
+                                                Number.isNaN(field.value)
+                                                    ? ""
+                                                    : field.value
+                                            }
+                                            onChange={(event) =>
+                                                field.onChange(
+                                                    event.target.valueAsNumber,
+                                                )
+                                            }
+                                        />
+                                    </FormControl>
+                                    <FormMessage />
+                                </FormItem>
+                            )}
+                        />
+                        <FormField
+                            control={form.control}
+                            name="heatingDuration"
+                            render={({ field }) => (
+                                <FormItem>
+                                    <FormLabel>
+                                        {t.form.heatingDuration}
+                                    </FormLabel>
                                     <FormControl>
                                         <Input
                                             type="number"
