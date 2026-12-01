@@ -3,13 +3,12 @@ import { isPrivateDescendantsError } from "@/api/setups";
 import { useUpdateSetup } from "@/hooks/use-setup-mutations";
 import { apiErrorMessage, useI18n } from "@/i18n/i18n";
 import type { Setup } from "@monsieurtis/linlin-interfaces/domain/setup.entity";
-import { Button } from "@monsieurtis/ui/components/button";
-import { GlobeIcon, Loader2Icon, LockIcon } from "lucide-react";
 import { useState } from "react";
 import { toast } from "sonner";
+import { VisibilityToggle } from "./components/visibility-toggle";
 import { PublishDescendantsDialog } from "./publish-descendants-dialog";
 
-/** Owner-only toggle between public and private. */
+/** Owner-only switch between public and private, saved on change. */
 export const VisibilityControl = ({
     setup,
 }: {
@@ -42,23 +41,11 @@ export const VisibilityControl = ({
 
     return (
         <>
-            <Button
-                size="sm"
-                variant="outline"
-                disabled={update.isPending}
-                onClick={() => save(!setup.isPublic)}
-            >
-                {update.isPending ? (
-                    <Loader2Icon className="animate-spin" />
-                ) : setup.isPublic ? (
-                    <LockIcon />
-                ) : (
-                    <GlobeIcon />
-                )}
-                {setup.isPublic
-                    ? t.visibility.makePrivate
-                    : t.visibility.makePublic}
-            </Button>
+            <VisibilityToggle
+                isPublic={setup.isPublic}
+                pending={update.isPending}
+                onChange={(isPublic) => save(isPublic)}
+            />
             <PublishDescendantsDialog
                 error={blocked}
                 pending={update.isPending}

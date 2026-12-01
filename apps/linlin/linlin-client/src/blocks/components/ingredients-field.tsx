@@ -27,9 +27,9 @@ import {
     NativeSelect,
     NativeSelectOption,
 } from "@monsieurtis/ui/components/native-select";
-import { PlusIcon, Trash2Icon } from "lucide-react";
+import { GripVerticalIcon, PlusIcon, Trash2Icon } from "lucide-react";
 import type { KeyboardEvent } from "react";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import type { Path } from "react-hook-form";
 import { useFieldArray, useFormContext, useWatch } from "react-hook-form";
 import { CreateIngredientDialog } from "./create-ingredient-dialog";
@@ -148,7 +148,7 @@ export const IngredientsField = ({
     const form = useFormContext<SetupCreateInput>();
     const { t, lang } = useI18n();
     const name = (path ? `${path}.ingredients` : "ingredients") as never;
-    const { fields, append, remove } = useFieldArray({
+    const { fields, append, remove, move } = useFieldArray({
         control: form.control,
         name,
     });
@@ -174,6 +174,18 @@ export const IngredientsField = ({
         index: number;
         label: string;
     } | null>(null);
+
+    // Reordering: drag a row by its grip, or focus the grip and use ↑/↓.
+    const [dragIndex, setDragIndex] = useState<number | null>(null);
+    const [grabbed, setGrabbed] = useState<number | null>(null);
+    const grips = useRef(new Map<string, HTMLButtonElement>());
+    const moveRow = (from: number, to: number) => {
+        if (to < 0 || to >= fields.length || from === to) return;
+        const id = fields[from]?.id;
+        move(from, to);
+        // Keep keyboard focus on the moved row's grip.
+        if (id) requestAnimationFrame(() => grips.current.get(id)?.focus());
+    };
 
     /** Fills the row's ingredient, switching to its usual unit if it has one. */
     const pick = (index: number, ingredient: Ingredient | null) => {
@@ -202,8 +214,61 @@ export const IngredientsField = ({
                         return (
                             <li
                                 key={field.id}
-                                className="grid grid-cols-[1fr_5.5rem_6rem_auto] items-start gap-2"
+                                className="ingredient-row"
+                                data-dragging={dragIndex === index || undefined}
+                                // Only the grip starts a drag, so text in the
+                                // inputs stays selectable.
+                                draggable={grabbed === index}
+                                onDragStart={(event) => {
+                                    event.dataTransfer.effectAllowed = "move";
+                                    event.dataTransfer.setData(
+                                        "text/plain",
+                                        "",
+                                    );
+                                    setDragIndex(index);
+                                }}
+                                onDragOver={(event) => {
+                                    if (dragIndex === null) return;
+                                    event.preventDefault();
+                                    if (dragIndex !== index) {
+                                        move(dragIndex, index);
+                                        setDragIndex(index);
+                                    }
+                                }}
+                                onDragEnd={() => {
+                                    setDragIndex(null);
+                                    setGrabbed(null);
+                                }}
                             >
+                                <button
+                                    type="button"
+                                    className="ingredient-grip"
+                                    aria-label={t.ingredients.reorder}
+                                    title={t.ingredients.reorder}
+                                    ref={(element) => {
+                                        if (element) {
+                                            grips.current.set(
+                                                field.id,
+                                                element,
+                                            );
+                                        } else {
+                                            grips.current.delete(field.id);
+                                        }
+                                    }}
+                                    onPointerDown={() => setGrabbed(index)}
+                                    onPointerUp={() => setGrabbed(null)}
+                                    onKeyDown={(event) => {
+                                        if (event.key === "ArrowUp") {
+                                            event.preventDefault();
+                                            moveRow(index, index - 1);
+                                        } else if (event.key === "ArrowDown") {
+                                            event.preventDefault();
+                                            moveRow(index, index + 1);
+                                        }
+                                    }}
+                                >
+                                    <GripVerticalIcon />
+                                </button>
                                 <FormField
                                     control={form.control}
                                     name={at(index, "ingredientId")}

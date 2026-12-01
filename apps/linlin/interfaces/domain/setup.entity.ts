@@ -30,6 +30,8 @@ export interface SetupIngredient {
     ingredientId: string;
     quantity: number;
     unit: string;
+    /** Order in the setup's ingredient list, from 0. */
+    position: number;
 }
 
 export type SetupIngredientWithIngredient = SetupIngredient & {
@@ -62,7 +64,8 @@ export interface SetupFilters {
 
 export type SetupCreate = Mutable<Setup> & {
     tagNames: string[];
-    ingredients: Omit<SetupIngredient, "setupId">[];
+    /** In display order: `position` is the index in this list. */
+    ingredients: Omit<SetupIngredient, "setupId" | "position">[];
     subSetupIds: string[];
     newSubSetups: SetupCreate[];
 };
