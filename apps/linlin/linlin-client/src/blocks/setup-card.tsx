@@ -1,4 +1,5 @@
 import type { SetupWithTagsAndPhotosAndSubSetupsAndParentSetups } from "@/api/setups";
+import { useI18n } from "@/i18n/i18n";
 import {
     Card,
     CardContent,
@@ -9,7 +10,7 @@ import {
 import { Link } from "@tanstack/react-router";
 import { PhotoFrame } from "./components/photo-frame";
 import { SetupMeta } from "./components/setup-meta";
-import { TagGroups } from "./components/tag-groups";
+import { TagChips } from "./components/tag-chips";
 import { PrivateTag } from "./components/visibility-badge";
 
 interface SetupCardProps {
@@ -19,6 +20,7 @@ interface SetupCardProps {
 export const SetupCard = ({ setup }: SetupCardProps) => {
     const cover = setup.photos[0];
     const isRoot = setup.parentSetups.length === 0;
+    const { t } = useI18n();
 
     return (
         <Link
@@ -34,11 +36,8 @@ export const SetupCard = ({ setup }: SetupCardProps) => {
                 >
                     {!setup.isPublic && <PrivateTag />}
                     {isRoot && (
-                        <span
-                            className="root-tag"
-                            title="Not part of another setup"
-                        >
-                            Root
+                        <span className="root-tag" title={t.card.rootTitle}>
+                            {t.card.root}
                         </span>
                     )}
                 </PhotoFrame>
@@ -58,7 +57,7 @@ export const SetupCard = ({ setup }: SetupCardProps) => {
                 </CardContent>
                 {setup.tags.length > 0 && (
                     <CardContent>
-                        <TagGroups tags={setup.tags} />
+                        <TagChips tags={setup.tags} />
                     </CardContent>
                 )}
             </Card>

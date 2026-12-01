@@ -1,5 +1,11 @@
 import { assertSignedIn, viewerId, type Viewer } from "@/domain/auth/viewer";
-import { PHOTO_STORAGE, SETUP_REPOSITORY } from "@/domain/injection-tokens";
+import { IngredientNotFoundError } from "@/domain/ingredient/ingredient.error";
+import type { IngredientRepository } from "@/domain/ingredient/ingredient.repository";
+import {
+    INGREDIENT_REPOSITORY,
+    PHOTO_STORAGE,
+    SETUP_REPOSITORY,
+} from "@/domain/injection-tokens";
 import type { PhotoStorage } from "@/domain/setup-photo/photo-storage.client";
 import type { Page, PageQuery, Query } from "@monsieurtis/core";
 import {
@@ -7,6 +13,7 @@ import {
     SetupCreate,
     SetupFilters,
     SetupRelations,
+    SetupUpdate,
 } from "@monsieurtis/linlin-interfaces/domain/setup.entity";
 import type {
     SetupCreateDTO,
@@ -17,6 +24,7 @@ import { assertCanEdit, canView, isOwner } from "./setup.access";
 import {
     InvalidSubSetupVisibilityError,
     SetupAlreadyExistsError,
+    SetupCycleError,
     SetupHasPrivateDescendantsError,
     SetupNotFoundError,
     SetupUsedByPublicSetupsError,
@@ -48,6 +56,8 @@ export class SetupUseCases {
         private readonly repository: SetupRepository,
         @Inject(PHOTO_STORAGE)
         private readonly photoStorage: PhotoStorage,
+        @Inject(INGREDIENT_REPOSITORY)
+        private readonly ingredientRepository: IngredientRepository,
     ) {}
 
     // ---- reads -----------------------------------------------------------
@@ -91,6 +101,11 @@ export class SetupUseCases {
         const nodes = flattenSetups([tree]);
 
         await this.assertNamesAvailable(nodes.map((node) => node.name));
+        await this.assertIngredientsExist(
+            nodes.flatMap((node) =>
+                node.ingredients.map((item) => item.ingredientId),
+            ),
+        );
 
         // Existing setups linked anywhere in the tree must be readable.
         const linked = await this.getReadable(
@@ -116,7 +131,7 @@ export class SetupUseCases {
     async update(
         viewer: Viewer,
         id: string,
-        { publishDescendants, ...data }: UpdateSetupPort,
+        { publishDescendants, ...dto }: UpdateSetupPort,
     ): Promise<string> {
         assertSignedIn(viewer);
         const existing = await this.repository.getOne(id, {
@@ -124,16 +139,42 @@ export class SetupUseCases {
         });
         if (!existing) throw new SetupNotFoundError({ id });
         assertCanEdit(viewer, existing);
+        const data = this.toSetupUpdate(dto);
 
         if (data.name !== undefined) {
             await this.assertNamesAvailable([data.name], id);
         }
+        if (data.ingredients !== undefined) {
+            await this.assertIngredientsExist(
+                data.ingredients.map((item) => item.ingredientId),
+            );
+        }
 
+        let subSetups = existing.subSetups;
+        if (data.subSetupIds !== undefined) {
+            // Links the viewer cannot see (someone else's setup made private
+            // after it was linked) are not in their form: keep them.
+            const hidden = existing.subSetups.filter(
+                (setup) => !canView(viewer, setup),
+            );
+            const visibleIds = [...new Set(data.subSetupIds)].filter(
+                (childId) => !hidden.some((setup) => setup.id === childId),
+            );
+            subSetups = [
+                ...hidden,
+                ...(await this.getReadable(viewer, visibleIds)),
+            ];
+            await this.assertNoCycle(id, visibleIds);
+            data.subSetupIds = subSetups.map((setup) => setup.id);
+        }
+
+        const willBePublic = data.isPublic ?? existing.isPublic;
         let alsoPublish: string[] = [];
-        if (data.isPublic === true && !existing.isPublic) {
+        if (willBePublic) {
+            // Covers both "becomes public" and "public, links new setups".
             alsoPublish = await this.privateClosure(
                 viewer,
-                existing.subSetups,
+                subSetups,
                 publishDescendants,
             );
         }
@@ -210,17 +251,59 @@ export class SetupUseCases {
             name: dto.name,
             label: dto.label,
             description: dto.description,
-            time: dto.time,
+            cookingDuration: dto.cookingDuration,
+            heatingDuration: dto.heatingDuration,
             capacity: dto.capacity,
             dressing: dto.dressing,
             ownerId,
             isPublic,
             tagNames: dto.tagNames,
+            ingredients: dto.ingredients.map((item) => ({
+                ingredientId: item.ingredientId,
+                quantity: item.quantity,
+                unit: item.unit,
+            })),
             subSetupIds: dto.subSetupIds,
             newSubSetups: dto.newSubSetups.map((child) =>
                 this.toSetupCreate(child, ownerId, isPublic),
             ),
         };
+    }
+
+    /**
+     * DTO → domain update, field by field so nothing else in the request
+     * reaches persistence. `undefined` keeps the current value.
+     */
+    private toSetupUpdate(
+        dto: Omit<SetupUpdateDTO, "publishDescendants">,
+    ): SetupUpdate {
+        return {
+            name: dto.name,
+            label: dto.label,
+            description: dto.description,
+            cookingDuration: dto.cookingDuration,
+            heatingDuration: dto.heatingDuration,
+            capacity: dto.capacity,
+            dressing: dto.dressing,
+            isPublic: dto.isPublic,
+            tagNames: dto.tagNames,
+            ingredients: dto.ingredients?.map((item) => ({
+                ingredientId: item.ingredientId,
+                quantity: item.quantity,
+                unit: item.unit,
+            })),
+            subSetupIds: dto.subSetupIds,
+        };
+    }
+
+    /** Linking `childIds` under `id` must not make `id` its own descendant. */
+    private async assertNoCycle(id: string, childIds: string[]): Promise<void> {
+        if (childIds.length === 0) return;
+        if (childIds.includes(id)) throw new SetupCycleError();
+        const below = await this.repository.findDescendants(childIds);
+        if (below.some((setup) => setup.id === id)) {
+            throw new SetupCycleError();
+        }
     }
 
     /** Fetches setups by id; unknown or unreadable ids are not-found. */
@@ -269,6 +352,20 @@ export class SetupUseCases {
             throw new SetupHasPrivateDescendantsError(own, foreignCount);
         }
         return closure.map((setup) => setup.id);
+    }
+
+    private async assertIngredientsExist(ids: string[]): Promise<void> {
+        const uniqueIds = [...new Set(ids)];
+        if (uniqueIds.length === 0) return;
+        const found = new Set(
+            (
+                await this.ingredientRepository.getAll({
+                    filters: [{ ids: uniqueIds }],
+                })
+            ).map((ingredient) => ingredient.id),
+        );
+        const missing = uniqueIds.find((id) => !found.has(id));
+        if (missing) throw new IngredientNotFoundError({ id: missing });
     }
 
     /**

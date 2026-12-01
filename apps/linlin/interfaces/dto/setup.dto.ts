@@ -1,32 +1,57 @@
 import { z } from "zod";
+import { IngredientUnit, type IngredientUnitDTO } from "./ingredient.dto";
+import { TagName } from "./tag.dto";
+
+export { TagName };
 
 const csvToArray = (value: unknown): unknown =>
     typeof value === "string"
         ? value.split(",").filter((part) => part.length > 0)
         : value;
 
-export const TagName = z
-    .string()
-    .trim()
-    .min(1)
-    .max(40)
-    .regex(/^[^,]+$/, "Tags cannot contain commas");
+/** An ingredient of a setup, with how much of it goes in. */
+export interface SetupIngredientDTO {
+    ingredientId: string;
+    quantity: number;
+    unit: IngredientUnitDTO;
+}
+
+export const SetupIngredientCreate = z.object({
+    ingredientId: z.uuid("Pick an ingredient"),
+    quantity: z.number("Enter a quantity").positive("Must be more than zero"),
+    unit: IngredientUnit,
+});
+
+const SetupIngredients = z
+    .array(SetupIngredientCreate)
+    .refine(
+        (items) =>
+            new Set(items.map((item) => item.ingredientId)).size ===
+            items.length,
+        "Each ingredient can only be listed once",
+    );
 
 export interface SetupCreateDTO {
     name: string;
     label: string;
     description: string;
-    time: number;
+    cookingDuration: number;
+    heatingDuration: number;
     capacity: number | null;
     dressing: string | null;
     /** Omitted on a nested new sub-setup: inherits its parent's visibility. */
     isPublic?: boolean;
     tagNames: string[];
+    ingredients: SetupIngredientDTO[];
     subSetupIds: string[];
     newSubSetups: SetupCreateDTO[];
 }
 
-export interface SetupCreateInput extends Omit<SetupCreateDTO, "newSubSetups"> {
+export interface SetupCreateInput extends Omit<
+    SetupCreateDTO,
+    "newSubSetups" | "ingredients"
+> {
+    ingredients?: SetupIngredientDTO[];
     newSubSetups?: SetupCreateInput[];
 }
 
@@ -41,11 +66,19 @@ export const SetupCreate = z.object({
         ),
     label: z.string().trim().min(1, "Give your setup a title"),
     description: z.string().trim(),
-    time: z.number().int().min(0, "Time cannot be negative"),
+    cookingDuration: z
+        .number("Enter a duration")
+        .int()
+        .min(0, "A duration cannot be negative"),
+    heatingDuration: z
+        .number("Enter a duration")
+        .int()
+        .min(0, "A duration cannot be negative"),
     capacity: z.number().int().min(1, "Serves at least one").nullable(),
     dressing: z.string().trim().nullable(),
     isPublic: z.boolean().optional(),
     tagNames: z.array(TagName),
+    ingredients: SetupIngredients.default([]),
     subSetupIds: z.array(z.uuid()),
     get newSubSetups(): z.ZodDefault<
         z.ZodArray<z.ZodType<SetupCreateDTO, SetupCreateInput>>
@@ -66,13 +99,21 @@ export const SetupCreateBody = SetupCreate.extend({
     publishDescendants: PublishDescendants,
 });
 
+/**
+ * Body of `PATCH /setups/:id`. Every field is optional: omitted = unchanged.
+ * `tagNames`, `ingredients` and `subSetupIds` replace the whole list. New
+ * sub-setups can only be created along with their parent (`POST`).
+ */
 export const SetupUpdate = SetupCreate.omit({
-    tagNames: true,
-    subSetupIds: true,
+    ingredients: true,
     newSubSetups: true,
 })
     .partial()
-    .extend({ publishDescendants: PublishDescendants });
+    .extend({
+        // No `.default([])` here: an omitted list must stay unchanged.
+        ingredients: SetupIngredients.optional(),
+        publishDescendants: PublishDescendants,
+    });
 
 export const SetupFilters = z.object({
     search: z.string().trim().min(1).optional(),

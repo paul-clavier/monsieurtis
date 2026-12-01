@@ -1,4 +1,4 @@
-import { formatDuration } from "@/utils/format";
+import { formatDuration, totalDuration } from "@/utils/format";
 import type { SetupWithPhotos } from "@monsieurtis/linlin-interfaces/domain/setup.entity";
 import { Link } from "@tanstack/react-router";
 import { ClockIcon } from "lucide-react";
@@ -23,7 +23,7 @@ export const SetupPreview = ({ setup }: { setup: SetupWithPhotos }) => {
                 <span className="setup-preview-title">{setup.label}</span>
                 <span className="setup-preview-meta">
                     <ClockIcon />
-                    {formatDuration(setup.time)}
+                    {formatDuration(totalDuration(setup))}
                 </span>
             </span>
         </Link>

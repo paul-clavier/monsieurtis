@@ -5,7 +5,7 @@ import {
 } from "@/api/setups";
 import { SetupCard } from "@/blocks/setup-card";
 import { SetupFilters } from "@/blocks/setup-filters";
-import { plural } from "@/utils/format";
+import { useI18n } from "@/i18n/i18n";
 import { useAuth } from "@monsieurtis/ory-react";
 import { Button } from "@monsieurtis/ui/components/button";
 import {
@@ -28,11 +28,12 @@ export const SetupsPage = () => {
     const { data: tags } = useSuspenseQuery(tagsQueryOptions());
     const { data: views } = useSuspenseQuery(viewsQueryOptions());
     const { isAuthenticated } = useAuth();
+    const { t } = useI18n();
 
     return (
         <div className="flex flex-col gap-6">
             <SetupFilters tags={tags} views={views} />
-            <p className="eyebrow">{plural(setups.length, "setup")}</p>
+            <p className="eyebrow">{t.setups.count(setups.length)}</p>
             {setups.length === 0 ? (
                 <Empty className="surface">
                     <EmptyHeader>
@@ -40,18 +41,20 @@ export const SetupsPage = () => {
                             <NotebookPenIcon />
                         </EmptyMedia>
                         <EmptyTitle className="heading">
-                            Nothing matches
+                            {t.setups.nothingMatches}
                         </EmptyTitle>
                         <EmptyDescription>
                             {isAuthenticated
-                                ? "Loosen the filters, or add a new setup."
-                                : "Loosen the filters, or sign in to see your private setups."}
+                                ? t.setups.emptySignedIn
+                                : t.setups.emptySignedOut}
                         </EmptyDescription>
                     </EmptyHeader>
                     {isAuthenticated && (
                         <EmptyContent>
                             <Button asChild>
-                                <Link to="/setups/new">New setup</Link>
+                                <Link to="/setups/new">
+                                    {t.layout.newSetup}
+                                </Link>
                             </Button>
                         </EmptyContent>
                     )}

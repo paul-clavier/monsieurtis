@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { TagName } from "./setup.dto";
+import { TagName } from "./tag.dto";
 
 export const SetupViewCreate = z.object({
     name: z.string().trim().min(1, "Name your view").max(60),

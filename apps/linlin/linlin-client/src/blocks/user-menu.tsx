@@ -1,3 +1,4 @@
+import { useI18n } from "@/i18n/i18n";
 import { useAuth } from "@monsieurtis/ory-react";
 import { Button } from "@monsieurtis/ui/components/button";
 import {
@@ -14,23 +15,36 @@ import { LogInIcon, LogOutIcon, UserRoundIcon } from "lucide-react";
 export const UserMenu = () => {
     const { user, login, logout, logoutEverywhere } = useAuth();
     const navigate = useNavigate();
+    const { t } = useI18n();
 
     if (!user) {
         return (
-            <Button size="sm" variant="outline" onClick={() => void login()}>
+            <Button
+                size="sm"
+                variant="outline"
+                className="nav-action"
+                onClick={() => void login()}
+                aria-label={t.user.signIn}
+            >
                 <LogInIcon />
-                Sign in
+                <span className="nav-label">{t.user.signIn}</span>
             </Button>
         );
     }
 
-    const label = user.name ?? user.email ?? "Account";
+    const label = user.name ?? user.email ?? t.user.account;
     return (
         <DropdownMenu>
             <DropdownMenuTrigger asChild>
-                <Button size="sm" variant="ghost" aria-label="Account">
+                <Button
+                    size="sm"
+                    variant="ghost"
+                    className="nav-action"
+                    aria-label={t.user.account}
+                    title={label}
+                >
                     <UserRoundIcon />
-                    <span className="max-w-32 truncate">{label}</span>
+                    <span className="nav-label max-w-32 truncate">{label}</span>
                 </Button>
             </DropdownMenuTrigger>
             <DropdownMenuContent align="end">
@@ -48,11 +62,11 @@ export const UserMenu = () => {
                     }
                 >
                     <LogOutIcon />
-                    Sign out of Linlin
+                    {t.user.signOut}
                 </DropdownMenuItem>
                 <DropdownMenuItem onSelect={() => void logoutEverywhere()}>
                     <LogOutIcon />
-                    Sign out everywhere
+                    {t.user.signOutEverywhere}
                 </DropdownMenuItem>
             </DropdownMenuContent>
         </DropdownMenu>

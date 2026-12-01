@@ -9,11 +9,18 @@
 // Additionally, you should also exclude this file from your linter and/or formatter to prevent it from being checked or modified.
 
 import { Route as rootRouteImport } from './routes/__root'
+import { Route as TagsRouteImport } from './routes/tags'
 import { Route as IndexRouteImport } from './routes/index'
 import { Route as SetupsNewRouteImport } from './routes/setups/new'
 import { Route as SetupsSetupIdRouteImport } from './routes/setups/$setupId'
 import { Route as AuthCallbackRouteImport } from './routes/auth/callback'
+import { Route as SetupsSetupIdEditRouteImport } from './routes/setups/$setupId_.edit'
 
+const TagsRoute = TagsRouteImport.update({
+  id: '/tags',
+  path: '/tags',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const IndexRoute = IndexRouteImport.update({
   id: '/',
   path: '/',
@@ -34,43 +41,82 @@ const AuthCallbackRoute = AuthCallbackRouteImport.update({
   path: '/auth/callback',
   getParentRoute: () => rootRouteImport,
 } as any)
+const SetupsSetupIdEditRoute = SetupsSetupIdEditRouteImport.update({
+  id: '/setups/$setupId_/edit',
+  path: '/setups/$setupId/edit',
+  getParentRoute: () => rootRouteImport,
+} as any)
 
 export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
+  '/tags': typeof TagsRoute
   '/auth/callback': typeof AuthCallbackRoute
   '/setups/$setupId': typeof SetupsSetupIdRoute
   '/setups/new': typeof SetupsNewRoute
+  '/setups/$setupId/edit': typeof SetupsSetupIdEditRoute
 }
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
+  '/tags': typeof TagsRoute
   '/auth/callback': typeof AuthCallbackRoute
   '/setups/$setupId': typeof SetupsSetupIdRoute
   '/setups/new': typeof SetupsNewRoute
+  '/setups/$setupId/edit': typeof SetupsSetupIdEditRoute
 }
 export interface FileRoutesById {
   __root__: typeof rootRouteImport
   '/': typeof IndexRoute
+  '/tags': typeof TagsRoute
   '/auth/callback': typeof AuthCallbackRoute
   '/setups/$setupId': typeof SetupsSetupIdRoute
   '/setups/new': typeof SetupsNewRoute
+  '/setups/$setupId_/edit': typeof SetupsSetupIdEditRoute
 }
 export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
-  fullPaths: '/' | '/auth/callback' | '/setups/$setupId' | '/setups/new'
+  fullPaths:
+    | '/'
+    | '/tags'
+    | '/auth/callback'
+    | '/setups/$setupId'
+    | '/setups/new'
+    | '/setups/$setupId/edit'
   fileRoutesByTo: FileRoutesByTo
-  to: '/' | '/auth/callback' | '/setups/$setupId' | '/setups/new'
-  id: '__root__' | '/' | '/auth/callback' | '/setups/$setupId' | '/setups/new'
+  to:
+    | '/'
+    | '/tags'
+    | '/auth/callback'
+    | '/setups/$setupId'
+    | '/setups/new'
+    | '/setups/$setupId/edit'
+  id:
+    | '__root__'
+    | '/'
+    | '/tags'
+    | '/auth/callback'
+    | '/setups/$setupId'
+    | '/setups/new'
+    | '/setups/$setupId_/edit'
   fileRoutesById: FileRoutesById
 }
 export interface RootRouteChildren {
   IndexRoute: typeof IndexRoute
+  TagsRoute: typeof TagsRoute
   AuthCallbackRoute: typeof AuthCallbackRoute
   SetupsSetupIdRoute: typeof SetupsSetupIdRoute
   SetupsNewRoute: typeof SetupsNewRoute
+  SetupsSetupIdEditRoute: typeof SetupsSetupIdEditRoute
 }
 
 declare module '@tanstack/react-router' {
   interface FileRoutesByPath {
+    '/tags': {
+      id: '/tags'
+      path: '/tags'
+      fullPath: '/tags'
+      preLoaderRoute: typeof TagsRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/': {
       id: '/'
       path: '/'
@@ -99,14 +145,23 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AuthCallbackRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/setups/$setupId_/edit': {
+      id: '/setups/$setupId_/edit'
+      path: '/setups/$setupId/edit'
+      fullPath: '/setups/$setupId/edit'
+      preLoaderRoute: typeof SetupsSetupIdEditRouteImport
+      parentRoute: typeof rootRouteImport
+    }
   }
 }
 
 const rootRouteChildren: RootRouteChildren = {
   IndexRoute: IndexRoute,
+  TagsRoute: TagsRoute,
   AuthCallbackRoute: AuthCallbackRoute,
   SetupsSetupIdRoute: SetupsSetupIdRoute,
   SetupsNewRoute: SetupsNewRoute,
+  SetupsSetupIdEditRoute: SetupsSetupIdEditRoute,
 }
 export const routeTree = rootRouteImport
   ._addFileChildren(rootRouteChildren)

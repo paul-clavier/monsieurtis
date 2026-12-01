@@ -31,7 +31,8 @@ const mapSetup = (row: SetupRow): Setup => ({
     name: row.name,
     label: row.label,
     description: row.description,
-    time: row.time,
+    cookingDuration: row.cookingDuration,
+    heatingDuration: row.heatingDuration,
     capacity: row.capacity,
     dressing: row.dressing,
     ownerId: row.ownerId,
@@ -74,6 +75,15 @@ const translateErrors = async <T>(write: () => Promise<T>): Promise<T> => {
     }
 };
 
+/** A setup's ingredients, in list order: `position` is the index. */
+const toIngredientRows = (ingredients: SetupCreate["ingredients"]) =>
+    ingredients.map(({ ingredientId, quantity, unit }, position) => ({
+        ingredient: { connect: { id: ingredientId } },
+        quantity,
+        unit,
+        position,
+    }));
+
 const insensitive = (value: string) => ({
     contains: value,
     mode: "insensitive" as const,
@@ -104,7 +114,12 @@ export class PrismaSetupRepository
 
     protected readonly relations = {
         ingredients: {
-            include: { ingredients: { include: { ingredient: true } } },
+            include: {
+                ingredients: {
+                    include: { ingredient: true },
+                    orderBy: { position: "asc" as const },
+                },
+            },
             map: (rows: SetupIngredientRow[]) =>
                 rows.map(
                     identity<SetupIngredientWithIngredient, SetupIngredientRow>,
@@ -208,7 +223,7 @@ export class PrismaSetupRepository
             this.prisma.$transaction(async (tx) => {
                 const row = await tx.setup.update({
                     where: { id },
-                    data,
+                    data: await this.toUpdateInput(tx, data),
                     select: { id: true },
                 });
                 await this.publish(tx, options.alsoPublish);
@@ -250,8 +265,39 @@ export class PrismaSetupRepository
         });
     }
 
+    /** Lists replace the current ones; `undefined` leaves a field as is. */
+    private async toUpdateInput(
+        tx: Prisma.TransactionClient,
+        { tagNames, ingredients, subSetupIds, ...scalars }: SetupUpdate,
+    ): Promise<Prisma.SetupUpdateInput> {
+        if (tagNames?.length) {
+            await tx.tag.createMany({
+                data: [...new Set(tagNames)].map((name) => ({ name })),
+                skipDuplicates: true,
+            });
+        }
+        return {
+            ...scalars,
+            ...(tagNames && {
+                tags: { set: [...new Set(tagNames)].map((name) => ({ name })) },
+            }),
+            ...(ingredients && {
+                ingredients: {
+                    deleteMany: {},
+                    create: toIngredientRows(ingredients),
+                },
+            }),
+            ...(subSetupIds && {
+                subSetups: {
+                    set: [...new Set(subSetupIds)].map((id) => ({ id })),
+                },
+            }),
+        };
+    }
+
     private toCreateInput({
         tagNames,
+        ingredients,
         subSetupIds,
         newSubSetups,
         ...scalars
@@ -263,6 +309,9 @@ export class PrismaSetupRepository
                     where: { name },
                     create: { name },
                 })),
+            },
+            ingredients: {
+                create: toIngredientRows(ingredients),
             },
             subSetups: {
                 connect: [...new Set(subSetupIds)].map((id) => ({ id })),

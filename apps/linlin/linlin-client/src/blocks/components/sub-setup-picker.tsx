@@ -1,4 +1,5 @@
-import { formatDuration } from "@/utils/format";
+import { useI18n } from "@/i18n/i18n";
+import { formatDuration, totalDuration } from "@/utils/format";
 import type {
     Setup,
     SetupVisibility,
@@ -29,12 +30,14 @@ interface SubSetupPickerProps {
     onChange: (value: string[]) => void;
 }
 
-const VisibilityIcon = ({ setup }: { setup: Setup }) =>
-    setup.isPublic ? (
-        <GlobeIcon className="size-3 opacity-60" aria-label="Public" />
+const VisibilityIcon = ({ setup }: { setup: Setup }) => {
+    const { t } = useI18n();
+    return setup.isPublic ? (
+        <GlobeIcon className="size-3 opacity-60" aria-label={t.common.public} />
     ) : (
-        <LockIcon className="size-3 opacity-60" aria-label="Private" />
+        <LockIcon className="size-3 opacity-60" aria-label={t.common.private} />
     );
+};
 
 /**
  * Pick existing setups to build from. Public and private setups are browsed
@@ -48,6 +51,7 @@ export const SubSetupPicker = ({
     onChange,
 }: SubSetupPickerProps) => {
     const anchor = useComboboxAnchor();
+    const { t } = useI18n();
     const [tab, setTab] = useState<SetupVisibility>("public");
     const all = [...publicSetups, ...privateSetups];
     const selected = all.filter((setup) => value.includes(setup.id));
@@ -62,17 +66,23 @@ export const SubSetupPicker = ({
                 onValueChange={(next) => setTab(next as SetupVisibility)}
             >
                 <TabsList>
-                    <TabsTrigger value="public">
+                    <TabsTrigger
+                        value="public"
+                        aria-label={`${t.subSetupPicker.public} (${publicSetups.length})`}
+                        title={t.subSetupPicker.public}
+                    >
                         <GlobeIcon />
-                        Public
-                        <span className="text-muted-foreground">
+                        <span className="tabular-nums">
                             {publicSetups.length}
                         </span>
                     </TabsTrigger>
-                    <TabsTrigger value="private">
+                    <TabsTrigger
+                        value="private"
+                        aria-label={`${t.subSetupPicker.private} (${privateSetups.length})`}
+                        title={t.subSetupPicker.private}
+                    >
                         <LockIcon />
-                        My private setups
-                        <span className="text-muted-foreground">
+                        <span className="tabular-nums">
                             {privateSetups.length}
                         </span>
                     </TabsTrigger>
@@ -110,23 +120,23 @@ export const SubSetupPicker = ({
                             selected.length
                                 ? ""
                                 : tab === "public"
-                                  ? "Pick public sauces, doughs, garnishes…"
-                                  : "Pick from your private setups…"
+                                  ? t.subSetupPicker.publicPlaceholder
+                                  : t.subSetupPicker.privatePlaceholder
                         }
                     />
                 </ComboboxChips>
                 <ComboboxContent anchor={anchor}>
                     <ComboboxEmpty>
                         {tab === "public"
-                            ? "No public setup with that name."
-                            : "No private setup of yours with that name."}
+                            ? t.subSetupPicker.publicEmpty
+                            : t.subSetupPicker.privateEmpty}
                     </ComboboxEmpty>
                     <ComboboxList>
                         {(setup: Setup) => (
                             <ComboboxItem key={setup.id} value={setup}>
                                 <span className="flex-1">{setup.label}</span>
                                 <span className="text-xs text-muted-foreground">
-                                    {formatDuration(setup.time)}
+                                    {formatDuration(totalDuration(setup))}
                                 </span>
                             </ComboboxItem>
                         )}

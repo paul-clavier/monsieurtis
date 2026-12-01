@@ -1,12 +1,16 @@
 import { viewerId, type Viewer } from "@/domain/auth/viewer";
 import { TAG_REPOSITORY } from "@/domain/injection-tokens";
 import type { TagRepository } from "@/domain/tag/tag.repository";
-import { Tag } from "@monsieurtis/linlin-interfaces/domain/tag.entity";
+import {
+    Tag,
+    TagScope,
+} from "@monsieurtis/linlin-interfaces/domain/tag.entity";
 import { Inject, Injectable } from "@nestjs/common";
 import { UseCase } from "../use-case";
 
 export interface FetchTagsPort {
     viewer: Viewer;
+    scope: TagScope;
 }
 export type FetchTagsResult = Tag[];
 
@@ -20,8 +24,13 @@ export class FetchTagsUseCase implements UseCase<
         private readonly tagRepository: TagRepository,
     ) {}
 
-    /** Tags used by at least one setup the viewer can read. */
-    execute(port: FetchTagsPort): Promise<FetchTagsResult> {
-        return this.tagRepository.getAll({ visibleTo: viewerId(port.viewer) });
+    /**
+     * `used`: tags of at least one setup the viewer can read (what filtering
+     * can match). `all`: the whole vocabulary, to pick from when tagging.
+     */
+    execute({ viewer, scope }: FetchTagsPort): Promise<FetchTagsResult> {
+        return scope === "all"
+            ? this.tagRepository.getAll()
+            : this.tagRepository.getUsed({ visibleTo: viewerId(viewer) });
     }
 }

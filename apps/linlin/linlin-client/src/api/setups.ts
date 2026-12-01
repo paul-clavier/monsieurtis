@@ -9,13 +9,21 @@ import type {
     SetupRelations,
     SetupVisibility,
 } from "@monsieurtis/linlin-interfaces/domain/setup.entity";
-import type { Tag } from "@monsieurtis/linlin-interfaces/domain/tag.entity";
+import type {
+    Tag,
+    TagScope,
+    TagWithUsage,
+} from "@monsieurtis/linlin-interfaces/domain/tag.entity";
 import type { SetupViewCreateDTO } from "@monsieurtis/linlin-interfaces/dto/setup-view.dto";
 import type {
     SetupCreateBodyInput,
     SetupHasPrivateDescendantsDetails,
     SetupUpdateInput,
 } from "@monsieurtis/linlin-interfaces/dto/setup.dto";
+import type {
+    TagCreateInput,
+    TagUpdateInput,
+} from "@monsieurtis/linlin-interfaces/dto/tag.dto";
 import { queryOptions } from "@tanstack/react-query";
 import { ApiError, apiFetch, request, toQueryString } from "./http";
 
@@ -57,7 +65,11 @@ export const setupKeys = {
     detail: (id: string) => [...setupKeys.all, "detail", id] as const,
 };
 
-export const tagKeys = { all: ["tags"] as const };
+export const tagKeys = {
+    all: ["tags"] as const,
+    list: (scope: TagScope) => [...tagKeys.all, scope] as const,
+    usage: () => [...tagKeys.all, "usage"] as const,
+};
 
 export const setupListQueryOptions = (params: SetupListParams) => {
     const { q, tags, match, scope } = normalize(params);
@@ -99,11 +111,33 @@ export const setupQueryOptions = (id: string) =>
             ),
     });
 
-export const tagsQueryOptions = () =>
+/** `used` (default): tags worth filtering by. `all`: every tag, to tag with. */
+export const tagsQueryOptions = (scope: TagScope = "used") =>
     queryOptions({
-        queryKey: tagKeys.all,
-        queryFn: () => request<Tag[]>("/tags"),
+        queryKey: tagKeys.list(scope),
+        queryFn: () => request<Tag[]>(`/tags${toQueryString({ scope })}`),
         staleTime: 5 * 60_000,
+    });
+
+export const createTag = (data: TagCreateInput) =>
+    request<Tag>("/tags", { method: "POST", json: data });
+
+/** Every tag with usage counts (signed-in only). */
+export const tagUsageQueryOptions = () =>
+    queryOptions({
+        queryKey: tagKeys.usage(),
+        queryFn: () => request<TagWithUsage[]>("/tags/usage"),
+    });
+
+export const updateTag = (name: string, data: TagUpdateInput) =>
+    request<Tag>(`/tags/${encodeURIComponent(name)}`, {
+        method: "PATCH",
+        json: data,
+    });
+
+export const deleteTag = (name: string) =>
+    request<{ name: string }>(`/tags/${encodeURIComponent(name)}`, {
+        method: "DELETE",
     });
 
 export const viewKeys = { all: ["setup-views"] as const };

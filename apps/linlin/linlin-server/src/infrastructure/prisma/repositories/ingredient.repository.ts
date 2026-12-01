@@ -1,8 +1,10 @@
+import type { IngredientRepository } from "@/domain/ingredient/ingredient.repository";
 import { Prisma } from "@/infrastructure/prisma/generated/client";
 import { PrismaService } from "@/infrastructure/prisma/prisma.service";
 import { identity } from "@monsieurtis/core";
 import {
     Ingredient,
+    IngredientCreate,
     IngredientFilters,
     IngredientRelations,
 } from "@monsieurtis/linlin-interfaces/domain/ingredient.entity";
@@ -15,13 +17,26 @@ export type IngredientRow = Prisma.IngredientGetPayload<{}>;
 // eslint-disable-next-line @typescript-eslint/no-empty-object-type
 type TagRow = Prisma.TagGetPayload<{}>;
 
+const mapIngredient = (row: IngredientRow): Ingredient => ({
+    id: row.id,
+    name: row.name,
+    label: row.label,
+    labelFr: row.labelFr,
+    defaultUnit: row.defaultUnit,
+});
+
 @Injectable()
-export class PrismaIngredientRepository extends PrismaCommonRepository<
-    Ingredient,
-    IngredientRow,
-    IngredientRelations,
-    IngredientFilters
-> {
+export class PrismaIngredientRepository
+    extends PrismaCommonRepository<
+        Ingredient,
+        IngredientRow,
+        IngredientRelations,
+        IngredientFilters,
+        Prisma.IngredientWhereInput,
+        IngredientCreate
+    >
+    implements IngredientRepository
+{
     constructor(private readonly prisma: PrismaService) {
         super();
     }
@@ -30,7 +45,7 @@ export class PrismaIngredientRepository extends PrismaCommonRepository<
         return this.prisma.ingredient;
     }
 
-    protected mapBase = identity<Ingredient, IngredientRow>;
+    protected mapBase = mapIngredient;
 
     protected readonly relations = {
         tags: {
@@ -41,7 +56,45 @@ export class PrismaIngredientRepository extends PrismaCommonRepository<
 
     protected readonly filters = {
         search: (q: string) => ({
-            name: { contains: q, mode: "insensitive" as const },
+            OR: [
+                { name: { contains: q, mode: "insensitive" as const } },
+                { label: { contains: q, mode: "insensitive" as const } },
+                { labelFr: { contains: q, mode: "insensitive" as const } },
+            ],
         }),
+        name: (name: string) => ({ name }),
+        ids: (ids: string[]) => ({ id: { in: ids } }),
     };
+
+    override async create({
+        tagNames,
+        ...scalars
+    }: IngredientCreate): Promise<string> {
+        const row = await this.prisma.ingredient.create({
+            data: { ...scalars, tags: this.connectTags(tagNames) },
+            select: { id: true },
+        });
+        return row.id;
+    }
+
+    override async createMany(data: IngredientCreate[]): Promise<string[]> {
+        const rows = await this.prisma.$transaction(
+            data.map(({ tagNames, ...scalars }) =>
+                this.prisma.ingredient.create({
+                    data: { ...scalars, tags: this.connectTags(tagNames) },
+                    select: { id: true },
+                }),
+            ),
+        );
+        return rows.map((row) => row.id);
+    }
+
+    private connectTags(tagNames: string[]) {
+        return {
+            connectOrCreate: [...new Set(tagNames)].map((name) => ({
+                where: { name },
+                create: { name },
+            })),
+        };
+    }
 }

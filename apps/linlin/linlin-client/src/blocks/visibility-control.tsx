@@ -1,20 +1,21 @@
 import type { PrivateDescendantsError } from "@/api/setups";
 import { isPrivateDescendantsError } from "@/api/setups";
 import { useUpdateSetup } from "@/hooks/use-setup-mutations";
+import { apiErrorMessage, useI18n } from "@/i18n/i18n";
 import type { Setup } from "@monsieurtis/linlin-interfaces/domain/setup.entity";
-import { Button } from "@monsieurtis/ui/components/button";
-import { GlobeIcon, Loader2Icon, LockIcon } from "lucide-react";
 import { useState } from "react";
 import { toast } from "sonner";
+import { VisibilityToggle } from "./components/visibility-toggle";
 import { PublishDescendantsDialog } from "./publish-descendants-dialog";
 
-/** Owner-only toggle between public and private. */
+/** Owner-only switch between public and private, saved on change. */
 export const VisibilityControl = ({
     setup,
 }: {
     setup: Pick<Setup, "id" | "label" | "isPublic">;
 }) => {
     const update = useUpdateSetup(setup.id);
+    const { t } = useI18n();
     const [blocked, setBlocked] = useState<PrivateDescendantsError | null>(
         null,
     );
@@ -27,34 +28,24 @@ export const VisibilityControl = ({
                     setBlocked(null);
                     toast.success(
                         isPublic
-                            ? `${setup.label} is now public`
-                            : `${setup.label} is now private`,
+                            ? t.visibility.nowPublic(setup.label)
+                            : t.visibility.nowPrivate(setup.label),
                     );
                 },
                 onError: (error) => {
                     if (isPrivateDescendantsError(error)) setBlocked(error);
-                    else toast.error(error.message);
+                    else toast.error(apiErrorMessage(error, t));
                 },
             },
         );
 
     return (
         <>
-            <Button
-                size="sm"
-                variant="outline"
-                disabled={update.isPending}
-                onClick={() => save(!setup.isPublic)}
-            >
-                {update.isPending ? (
-                    <Loader2Icon className="animate-spin" />
-                ) : setup.isPublic ? (
-                    <LockIcon />
-                ) : (
-                    <GlobeIcon />
-                )}
-                {setup.isPublic ? "Make private" : "Make public"}
-            </Button>
+            <VisibilityToggle
+                isPublic={setup.isPublic}
+                pending={update.isPending}
+                onChange={(isPublic) => save(isPublic)}
+            />
             <PublishDescendantsDialog
                 error={blocked}
                 pending={update.isPending}

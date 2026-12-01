@@ -7,7 +7,10 @@ export interface Setup extends Entity {
     name: string;
     label: string;
     description: string;
-    time: number;
+    /** Hands-on duration, in minutes. */
+    cookingDuration: number;
+    /** Duration on the heat (oven, stove…), in minutes. */
+    heatingDuration: number;
     capacity: number | null;
     dressing: string | null;
     /** Kratos identity ID of the author. */
@@ -27,6 +30,8 @@ export interface SetupIngredient {
     ingredientId: string;
     quantity: number;
     unit: string;
+    /** Order in the setup's ingredient list, from 0. */
+    position: number;
 }
 
 export type SetupIngredientWithIngredient = SetupIngredient & {
@@ -59,9 +64,15 @@ export interface SetupFilters {
 
 export type SetupCreate = Mutable<Setup> & {
     tagNames: string[];
+    /** In display order: `position` is the index in this list. */
+    ingredients: Omit<SetupIngredient, "setupId" | "position">[];
     subSetupIds: string[];
     newSubSetups: SetupCreate[];
 };
 
-/** Ownership is fixed at creation. */
-export type SetupUpdate = Partial<Omit<Mutable<Setup>, "ownerId">>;
+/**
+ * Ownership is fixed at creation. Lists (`tagNames`, `ingredients`,
+ * `subSetupIds`) replace the current ones when set.
+ */
+export type SetupUpdate = Partial<Omit<Mutable<Setup>, "ownerId">> &
+    Partial<Pick<SetupCreate, "tagNames" | "ingredients" | "subSetupIds">>;

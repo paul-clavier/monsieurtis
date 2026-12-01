@@ -89,3 +89,13 @@ export class SetupVisibilityConflictError extends ConflictError {
         );
     }
 }
+
+/** A setup cannot be made of itself, directly or through its sub-setups. */
+export class SetupCycleError extends DomainError {
+    constructor() {
+        super(
+            "SetupCycle",
+            "A setup cannot be made of itself, even through its sub-setups",
+        );
+    }
+}
