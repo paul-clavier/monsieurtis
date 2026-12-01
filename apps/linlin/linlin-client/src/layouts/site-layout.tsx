@@ -23,9 +23,15 @@ export const SiteLayout = () => {
                         {isAuthenticated && (
                             <>
                                 <Button size="sm" asChild>
-                                    <Link to="/setups/new">
+                                    <Link
+                                        to="/setups/new"
+                                        aria-label={t.layout.newSetup}
+                                        className="nav-action"
+                                    >
                                         <PlusIcon />
-                                        {t.layout.newSetup}
+                                        <span className="nav-label">
+                                            {t.layout.newSetup}
+                                        </span>
                                     </Link>
                                 </Button>
                                 <Button

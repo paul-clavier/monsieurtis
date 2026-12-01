@@ -28,7 +28,7 @@ import {
     NativeSelectOption,
 } from "@monsieurtis/ui/components/native-select";
 import { GripVerticalIcon, PlusIcon, Trash2Icon } from "lucide-react";
-import type { KeyboardEvent } from "react";
+import type { KeyboardEvent, Ref } from "react";
 import { useEffect, useRef, useState } from "react";
 import type { Path } from "react-hook-form";
 import { useFieldArray, useFormContext, useWatch } from "react-hook-form";
@@ -53,6 +53,8 @@ interface IngredientPickerProps {
     onChange: (ingredient: Ingredient | null) => void;
     onCreate: (label: string) => void;
     invalid?: boolean;
+    /** Lets the form focus the picker (new row, failed validation). */
+    inputRef?: Ref<HTMLInputElement>;
 }
 
 const IngredientPicker = ({
@@ -61,6 +63,7 @@ const IngredientPicker = ({
     onChange,
     onCreate,
     invalid,
+    inputRef,
 }: IngredientPickerProps) => {
     const { t, lang } = useI18n();
     const nameOf = (ingredient: Ingredient) =>
@@ -99,6 +102,7 @@ const IngredientPicker = ({
             isItemEqualToValue={(a: Ingredient, b: Ingredient) => a.id === b.id}
         >
             <ComboboxInput
+                ref={inputRef}
                 className="w-full"
                 placeholder={t.ingredients.placeholder}
                 aria-invalid={invalid}
@@ -175,9 +179,10 @@ export const IngredientsField = ({
         label: string;
     } | null>(null);
 
-    // Reordering: drag a row by its grip, or focus the grip and use ↑/↓.
+    // Reordering: drag a row by its grip (mouse or finger), or focus the
+    // grip and use ↑/↓. Pointer events rather than HTML5 drag and drop,
+    // which touch screens never fire.
     const [dragIndex, setDragIndex] = useState<number | null>(null);
-    const [grabbed, setGrabbed] = useState<number | null>(null);
     const grips = useRef(new Map<string, HTMLButtonElement>());
     const moveRow = (from: number, to: number) => {
         if (to < 0 || to >= fields.length || from === to) return;
@@ -215,30 +220,8 @@ export const IngredientsField = ({
                             <li
                                 key={field.id}
                                 className="ingredient-row"
+                                data-row-index={index}
                                 data-dragging={dragIndex === index || undefined}
-                                // Only the grip starts a drag, so text in the
-                                // inputs stays selectable.
-                                draggable={grabbed === index}
-                                onDragStart={(event) => {
-                                    event.dataTransfer.effectAllowed = "move";
-                                    event.dataTransfer.setData(
-                                        "text/plain",
-                                        "",
-                                    );
-                                    setDragIndex(index);
-                                }}
-                                onDragOver={(event) => {
-                                    if (dragIndex === null) return;
-                                    event.preventDefault();
-                                    if (dragIndex !== index) {
-                                        move(dragIndex, index);
-                                        setDragIndex(index);
-                                    }
-                                }}
-                                onDragEnd={() => {
-                                    setDragIndex(null);
-                                    setGrabbed(null);
-                                }}
                             >
                                 <button
                                     type="button"
@@ -255,8 +238,38 @@ export const IngredientsField = ({
                                             grips.current.delete(field.id);
                                         }
                                     }}
-                                    onPointerDown={() => setGrabbed(index)}
-                                    onPointerUp={() => setGrabbed(null)}
+                                    onPointerDown={(event) => {
+                                        if (event.button !== 0) return;
+                                        event.preventDefault();
+                                        event.currentTarget.setPointerCapture(
+                                            event.pointerId,
+                                        );
+                                        setDragIndex(index);
+                                    }}
+                                    onPointerMove={(event) => {
+                                        if (dragIndex === null) return;
+                                        const over = document
+                                            .elementFromPoint(
+                                                event.clientX,
+                                                event.clientY,
+                                            )
+                                            ?.closest<HTMLElement>(
+                                                "[data-row-index]",
+                                            );
+                                        const target = Number(
+                                            over?.dataset.rowIndex,
+                                        );
+                                        if (
+                                            over &&
+                                            !Number.isNaN(target) &&
+                                            target !== dragIndex
+                                        ) {
+                                            move(dragIndex, target);
+                                            setDragIndex(target);
+                                        }
+                                    }}
+                                    onPointerUp={() => setDragIndex(null)}
+                                    onPointerCancel={() => setDragIndex(null)}
                                     onKeyDown={(event) => {
                                         if (event.key === "ArrowUp") {
                                             event.preventDefault();
@@ -272,9 +285,10 @@ export const IngredientsField = ({
                                 <FormField
                                     control={form.control}
                                     name={at(index, "ingredientId")}
-                                    render={({ fieldState }) => (
-                                        <FormItem>
+                                    render={({ field: input, fieldState }) => (
+                                        <FormItem className="ingredient-pick">
                                             <IngredientPicker
+                                                inputRef={input.ref}
                                                 ingredients={available}
                                                 value={
                                                     byId.get(ingredientId) ??
@@ -299,7 +313,7 @@ export const IngredientsField = ({
                                     control={form.control}
                                     name={at(index, "quantity")}
                                     render={({ field: input }) => (
-                                        <FormItem>
+                                        <FormItem className="ingredient-qty">
                                             <FormControl>
                                                 <Input
                                                     type="number"
@@ -341,7 +355,7 @@ export const IngredientsField = ({
                                     control={form.control}
                                     name={at(index, "unit")}
                                     render={({ field: input }) => (
-                                        <FormItem>
+                                        <FormItem className="ingredient-unit">
                                             <FormControl>
                                                 <NativeSelect
                                                     aria-label={
@@ -380,6 +394,7 @@ export const IngredientsField = ({
                                     type="button"
                                     variant="ghost"
                                     size="icon"
+                                    className="ingredient-remove"
                                     aria-label={t.ingredients.remove}
                                     onClick={() => remove(index)}
                                 >
