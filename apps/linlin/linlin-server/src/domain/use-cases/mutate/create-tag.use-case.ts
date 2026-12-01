@@ -1,6 +1,9 @@
 import { assertSignedIn, type Viewer } from "@/domain/auth/viewer";
 import { TAG_REPOSITORY } from "@/domain/injection-tokens";
-import { TagAlreadyExistsError } from "@/domain/tag/tag.error";
+import {
+    TagAlreadyExistsError,
+    TagNotFoundError,
+} from "@/domain/tag/tag.error";
 import type { TagRepository } from "@/domain/tag/tag.repository";
 import {
     Tag,
@@ -31,9 +34,16 @@ export class CreateTagUseCase implements UseCase<
         if (await this.tagRepository.findByName(tag.name)) {
             throw new TagAlreadyExistsError(tag.name);
         }
+        if (
+            tag.parentName !== null &&
+            !(await this.tagRepository.findByName(tag.parentName))
+        ) {
+            throw new TagNotFoundError(tag.parentName);
+        }
         return this.tagRepository.create({
             name: tag.name,
-            categoryName: tag.categoryName,
+            parentName: tag.parentName,
+            groupName: tag.groupName,
         });
     }
 }

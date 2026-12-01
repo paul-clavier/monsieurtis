@@ -92,8 +92,9 @@ export const SetupDetailPage = () => {
                     {setup.tags.length > 0 && (
                         <TagChips
                             tags={setup.tags}
+                            variant="nested"
                             linked
-                            className="justify-center"
+                            className="mx-auto w-fit"
                         />
                     )}
                 </header>

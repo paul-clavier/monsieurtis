@@ -1,5 +1,6 @@
 import { CreateTagUseCase } from "@/domain/use-cases/mutate/create-tag.use-case";
 import { DeleteTagUseCase } from "@/domain/use-cases/mutate/delete-tag.use-case";
+import { UpdateTagGroupUseCase } from "@/domain/use-cases/mutate/update-tag-group.use-case";
 import { UpdateTagUseCase } from "@/domain/use-cases/mutate/update-tag.use-case";
 import { FetchTagUsageUseCase } from "@/domain/use-cases/query/fetch-tag-usage.use-case";
 import { FetchTagsUseCase } from "@/domain/use-cases/query/fetch-tags.use-case";
@@ -12,6 +13,7 @@ const USE_CASES = [
     CreateTagUseCase,
     UpdateTagUseCase,
     DeleteTagUseCase,
+    UpdateTagGroupUseCase,
 ];
 
 @Module({

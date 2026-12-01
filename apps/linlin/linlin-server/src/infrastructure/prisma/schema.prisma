@@ -76,19 +76,39 @@ model SetupPhoto {
   @@index([setupId])
 }
 
-model TagCategory {
-  name String @id
-  tags Tag[]
+/// Lays out the children of a tag (or the top-level tags when `parentName`
+/// is null) in named sections, e.g. "Saison" under "logpose". A layout
+/// label only: groups are never put on setups. Created on the fly when a tag
+/// names a new group, deleted once empty.
+model TagGroup {
+  id         String @id @default(uuid()) @db.Uuid
+  name       String
+  parentName String?
+  parent     Tag?   @relation("TagGroupParent", fields: [parentName], references: [name], onUpdate: Cascade, onDelete: Cascade)
+  /// Order among the groups of the same parent, from 0.
+  position   Int    @default(0)
+  tags       Tag[]  @relation("TagGroupTags")
+
+  @@unique([parentName, name])
 }
 
+/// Tags nest without depth limit. A setup or ingredient stores the tags that
+/// were picked; their ancestors are implied (see `tag-tree.ts`). Invariants
+/// (DB trigger, see migration nest_tags): no cycle, and a tag's group belongs
+/// to the tag's parent.
 model Tag {
-  name         String       @id
-  categoryName String?
-  category     TagCategory? @relation(fields: [categoryName], references: [name], onUpdate: Cascade, onDelete: SetNull)
-  ingredients  Ingredient[]
-  setups       Setup[]
+  name        String       @id
+  parentName  String?
+  parent      Tag?         @relation("TagChildren", fields: [parentName], references: [name], onUpdate: Cascade, onDelete: Restrict)
+  children    Tag[]        @relation("TagChildren")
+  groupId     String?      @db.Uuid
+  group       TagGroup?    @relation("TagGroupTags", fields: [groupId], references: [id], onDelete: SetNull)
+  groups      TagGroup[]   @relation("TagGroupParent")
+  ingredients Ingredient[]
+  setups      Setup[]
 
-  @@index([categoryName])
+  @@index([parentName])
+  @@index([groupId])
 }
 
 model SetupView {
