@@ -1,4 +1,3 @@
-import { setupOptionsQueryOptions } from "@/api/setups";
 import { tambouilleQueryOptions } from "@/api/tambouilles";
 import { TambouilleForm } from "@/blocks/tambouille-form";
 import { useUpdateTambouille } from "@/hooks/use-tambouille-mutations";
@@ -18,12 +17,6 @@ export const EditTambouillePage = () => {
     const { data: tambouille } = useSuspenseQuery(
         tambouilleQueryOptions(tambouilleId),
     );
-    const { data: publicSetups } = useSuspenseQuery(
-        setupOptionsQueryOptions("public"),
-    );
-    const { data: privateSetups } = useSuspenseQuery(
-        setupOptionsQueryOptions("private"),
-    );
     const update = useUpdateTambouille(tambouilleId);
 
     const back = () =>
@@ -33,7 +26,7 @@ export const EditTambouillePage = () => {
         });
 
     return (
-        <div className="mx-auto flex max-w-3xl flex-col gap-6">
+        <div className="mx-auto flex max-w-5xl flex-col gap-6">
             <Button variant="link" className="self-start px-0" asChild>
                 <Link to="/commis/$tambouilleId" params={{ tambouilleId }}>
                     <ArrowLeftIcon />
@@ -51,8 +44,6 @@ export const EditTambouillePage = () => {
                         date: tambouille.date,
                         setupIds: tambouille.setups.map((setup) => setup.id),
                     }}
-                    publicSetups={publicSetups}
-                    privateSetups={privateSetups}
                     submitLabel={t.tambouille.save}
                     submitIcon={<CheckIcon />}
                     submitting={update.isPending}

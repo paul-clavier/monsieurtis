@@ -1,4 +1,3 @@
-import { setupOptionsQueryOptions } from "@/api/setups";
 import { tambouillesQueryOptions } from "@/api/tambouilles";
 import { TambouilleForm } from "@/blocks/tambouille-form";
 import { TambouilleList } from "@/blocks/tambouille-list";
@@ -14,16 +13,10 @@ export const CommisPage = () => {
     const { t } = useI18n();
     const navigate = useNavigate();
     const { data: tambouilles } = useSuspenseQuery(tambouillesQueryOptions());
-    const { data: publicSetups } = useSuspenseQuery(
-        setupOptionsQueryOptions("public"),
-    );
-    const { data: privateSetups } = useSuspenseQuery(
-        setupOptionsQueryOptions("private"),
-    );
     const create = useCreateTambouille();
 
     return (
-        <div className="mx-auto flex max-w-3xl flex-col gap-6">
+        <div className="mx-auto flex max-w-5xl flex-col gap-6">
             <article className="surface sheet flex flex-col gap-6">
                 <header className="flex flex-col gap-2">
                     <p className="eyebrow">{t.commis.eyebrow}</p>
@@ -35,8 +28,6 @@ export const CommisPage = () => {
                 <section className="form-panel">
                     <h2 className="form-panel-title">{t.commis.newTitle}</h2>
                     <TambouilleForm
-                        publicSetups={publicSetups}
-                        privateSetups={privateSetups}
                         submitLabel={t.commis.submit}
                         submitIcon={<CookingPotIcon />}
                         submitting={create.isPending}
