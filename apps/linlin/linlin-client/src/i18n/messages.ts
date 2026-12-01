@@ -292,6 +292,8 @@ export const en = {
         namePlaceholder: "Sunday lunch",
         date: "Date",
         setups: "Setups",
+        noneSelected: "No setup picked yet: tap the ones to cook below.",
+        unselect: (label: string) => `Remove ${label}`,
         submit: "Chop chop!",
         created: (name: string) => `${name}: on the stove`,
         listTitle: "Your cook-ups",
@@ -647,6 +649,9 @@ const fr: Messages = {
         namePlaceholder: "Déjeuner du dimanche",
         date: "Date",
         setups: "Recettes",
+        noneSelected:
+            "Aucune recette choisie : touchez celles à cuisiner ci-dessous.",
+        unselect: (label: string) => `Retirer ${label}`,
         submit: "Tambouille !",
         created: (name: string) => `${name} : c’est sur le feu`,
         listTitle: "Vos tambouilles",

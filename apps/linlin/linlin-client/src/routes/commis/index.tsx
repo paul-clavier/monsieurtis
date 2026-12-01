@@ -1,4 +1,4 @@
-import { setupOptionsQueryOptions } from "@/api/setups";
+import { ensureCatalogPickerData } from "@/api/setups";
 import { tambouillesQueryOptions } from "@/api/tambouilles";
 import { CommisPage } from "@/pages/commis-page";
 import { createFileRoute } from "@tanstack/react-router";
@@ -11,8 +11,7 @@ export const Route = createFileRoute("/commis/")({
     loader: ({ context: { queryClient } }) =>
         Promise.all([
             queryClient.ensureQueryData(tambouillesQueryOptions()),
-            queryClient.ensureQueryData(setupOptionsQueryOptions("public")),
-            queryClient.ensureQueryData(setupOptionsQueryOptions("private")),
+            ensureCatalogPickerData(queryClient),
         ]),
     component: CommisPage,
 });
