@@ -5,9 +5,10 @@ const plural = (count: number, one: string, many: string) =>
 
 export const en = {
     language: {
-        /** Shown on the switch: the language it switches to. */
-        switchLabel: "FR",
-        switchTitle: "Passer en français",
+        label: "Language",
+        /** Each language is named in itself. */
+        english: "English",
+        french: "Français",
     },
     common: {
         cancel: "Cancel",
@@ -20,7 +21,8 @@ export const en = {
     },
     layout: {
         newSetup: "New setup",
-        footer: "Linlin · a collection of setups",
+        tags: "Tags",
+        footer: "Cooking is generous",
     },
     user: {
         signIn: "Sign in",
@@ -70,6 +72,7 @@ export const en = {
         label: "Filters",
         search: "Search setups",
         scopeLabel: "Setup scope",
+        scopeChip: "Type",
         scopeAll: "All",
         scopeRoot: "Roots",
         scopeNested: "Components",
@@ -99,8 +102,6 @@ export const en = {
         privateTagTitle: "Only you can see this setup",
         publicTitle: "Anyone can read it, even signed out",
         privateTitle: "Only you can see it",
-        makePrivate: "Make private",
-        makePublic: "Make public",
         nowPublic: (label: string) => `${label} is now public`,
         nowPrivate: (label: string) => `${label} is now private`,
     },
@@ -147,23 +148,16 @@ export const en = {
         title: "Title",
         titlePlaceholder: "Grandma's tomato sauce",
         slug: "Slug",
-        slugHelp: "Unique name in the book, filled from the title.",
         method: "Method",
         methodPlaceholder:
             "Sweat the onions, add the tomatoes, let it bubble gently…",
-        cookingDuration: "Cooking duration (min)",
-        heatingDuration: "Heating duration (min)",
+        cookingShort: "Cooking",
+        heatingShort: "Heating",
+        minutes: "min",
         serves: "Serves",
         dressing: "Dressing",
         dressingPlaceholder: "A few basil leaves, a thread of olive oil…",
-        dressingHelp: "How it is plated and finished.",
         whatGoesIn: "What goes in",
-        whoCanSee: "Who can see it",
-        publicHelp:
-            "Anyone can read it, even without signing in. Everything it is made with must be public too, including the sub-setups created below.",
-        publicHelpEdit:
-            "Anyone can read it, even without signing in. Everything it is made with must be public too.",
-        privateHelp: "Only you can see it.",
         linkedPrivate: (labels: string, count: number) =>
             `${labels} ${count === 1 ? "is" : "are"} private: you will be asked to make ${
                 count === 1 ? "it" : "them"
@@ -171,8 +165,6 @@ export const en = {
         inTheIndex: "In the index",
         tags: "Tags",
         madeWith: "Made with",
-        madeWithHelp: "Existing setups this one is built from.",
-        orCreate: "Or create new ones here",
         photos: "Photos",
         create: "Write it in the book",
         save: "Save changes",
@@ -200,6 +192,7 @@ export const en = {
         quantityShort: "Qty",
         unit: "Unit",
         remove: "Remove ingredient",
+        reorder: "Drag to reorder (or use the arrow keys)",
         add: "Add an ingredient",
         new: "New ingredient",
     },
@@ -238,6 +231,27 @@ export const en = {
         submit: "Create tag",
         created: (name: string) => `Tag “${name}” created`,
     },
+    tagsPage: {
+        title: "Tags",
+        search: "Find a tag",
+        new: "New tag",
+        empty: "No tag matches.",
+        noCategory: "No category",
+        setupCount: (count: number) => plural(count, "setup", "setups"),
+        ingredientCount: (count: number) =>
+            plural(count, "ingredient", "ingredients"),
+        edit: (name: string) => `Edit ${name}`,
+        name: "Name",
+        category: "Category",
+        save: "Save",
+        saved: (name: string) => `Tag “${name}” saved`,
+        delete: (name: string) => `Delete ${name}`,
+        deleteTitle: (name: string) => `Delete “${name}”?`,
+        deleteDescription:
+            "It will be removed from every setup, ingredient and saved view. This cannot be undone.",
+        deleteConfirm: "Delete",
+        deleted: (name: string) => `Tag “${name}” deleted`,
+    },
     newPage: {
         eyebrow: "New",
         title: "Add a setup",
@@ -261,6 +275,7 @@ export const en = {
         SetupAlreadyExists: "A setup with this slug already exists",
         IngredientAlreadyExists: "An ingredient with this slug already exists",
         TagAlreadyExists: "This tag already exists",
+        TagNotFound: "This tag no longer exists",
         SetupNotFound: "This setup does not exist, or you cannot see it",
         IngredientNotFound: "An ingredient no longer exists",
         SetupCycle:
@@ -280,8 +295,9 @@ export type Messages = typeof en;
 
 const fr: Messages = {
     language: {
-        switchLabel: "EN",
-        switchTitle: "Switch to English",
+        label: "Langue",
+        english: "English",
+        french: "Français",
     },
     common: {
         cancel: "Annuler",
@@ -294,7 +310,8 @@ const fr: Messages = {
     },
     layout: {
         newSetup: "Nouvelle recette",
-        footer: "Linlin · un recueil de recettes",
+        tags: "Étiquettes",
+        footer: "Cuisiner, c’est généreux",
     },
     user: {
         signIn: "Se connecter",
@@ -345,6 +362,7 @@ const fr: Messages = {
         label: "Filtres",
         search: "Rechercher une recette",
         scopeLabel: "Type de recette",
+        scopeChip: "Type",
         scopeAll: "Toutes",
         scopeRoot: "Plats",
         scopeNested: "Composants",
@@ -375,8 +393,6 @@ const fr: Messages = {
         privateTagTitle: "Vous seul voyez cette recette",
         publicTitle: "Tout le monde peut la lire, même sans compte",
         privateTitle: "Vous seul la voyez",
-        makePrivate: "Rendre privée",
-        makePublic: "Rendre publique",
         nowPublic: (label: string) => `${label} est maintenant publique`,
         nowPrivate: (label: string) => `${label} est maintenant privée`,
     },
@@ -398,7 +414,7 @@ const fr: Messages = {
     detail: {
         rootSetup: "Plat",
         edit: "Modifier",
-        method: "Préparation",
+        method: "Étapes",
         noMethod: "Pas encore de préparation écrite.",
         dressing: "Dressage",
         ingredients: "Ingrédients",
@@ -424,24 +440,17 @@ const fr: Messages = {
         title: "Titre",
         titlePlaceholder: "La sauce tomate de mamie",
         slug: "Identifiant",
-        slugHelp: "Nom unique dans le recueil, rempli à partir du titre.",
-        method: "Préparation",
+        method: "Étapes",
         methodPlaceholder:
             "Faire suer les oignons, ajouter les tomates, laisser mijoter…",
-        cookingDuration: "Durée de préparation (min)",
-        heatingDuration: "Durée de cuisson (min)",
+        cookingShort: "Préparation",
+        heatingShort: "Cuisson",
+        minutes: "min",
         serves: "Portions",
         dressing: "Dressage",
         dressingPlaceholder:
             "Quelques feuilles de basilic, un filet d’huile d’olive…",
-        dressingHelp: "Comment c’est servi et fini.",
         whatGoesIn: "Ingrédients",
-        whoCanSee: "Qui peut la voir",
-        publicHelp:
-            "Tout le monde peut la lire, même sans compte. Tout ce qui la compose doit aussi être public, y compris les sous-recettes créées plus bas.",
-        publicHelpEdit:
-            "Tout le monde peut la lire, même sans compte. Tout ce qui la compose doit aussi être public.",
-        privateHelp: "Vous seul la voyez.",
         linkedPrivate: (labels: string, count: number) =>
             `${labels} ${count === 1 ? "est privée" : "sont privées"} : on vous proposera de ${
                 count === 1 ? "la" : "les"
@@ -449,8 +458,6 @@ const fr: Messages = {
         inTheIndex: "Dans le sommaire",
         tags: "Étiquettes",
         madeWith: "Composée de",
-        madeWithHelp: "Recettes existantes qui entrent dans celle-ci.",
-        orCreate: "Ou créez-en de nouvelles ici",
         photos: "Photos",
         create: "L’écrire dans le recueil",
         save: "Enregistrer",
@@ -478,6 +485,7 @@ const fr: Messages = {
         quantityShort: "Qté",
         unit: "Unité",
         remove: "Retirer l’ingrédient",
+        reorder: "Glisser pour réordonner (ou flèches du clavier)",
         add: "Ajouter un ingrédient",
         new: "Nouvel ingrédient",
     },
@@ -517,6 +525,27 @@ const fr: Messages = {
         submit: "Créer l’étiquette",
         created: (name: string) => `Étiquette « ${name} » créée`,
     },
+    tagsPage: {
+        title: "Étiquettes",
+        search: "Chercher une étiquette",
+        new: "Nouvelle étiquette",
+        empty: "Aucune étiquette ne correspond.",
+        noCategory: "Sans catégorie",
+        setupCount: (count: number) => plural(count, "recette", "recettes"),
+        ingredientCount: (count: number) =>
+            plural(count, "ingrédient", "ingrédients"),
+        edit: (name: string) => `Modifier ${name}`,
+        name: "Nom",
+        category: "Catégorie",
+        save: "Enregistrer",
+        saved: (name: string) => `Étiquette « ${name} » enregistrée`,
+        delete: (name: string) => `Supprimer ${name}`,
+        deleteTitle: (name: string) => `Supprimer « ${name} » ?`,
+        deleteDescription:
+            "Elle sera retirée de toutes les recettes, ingrédients et vues enregistrées. C’est définitif.",
+        deleteConfirm: "Supprimer",
+        deleted: (name: string) => `Étiquette « ${name} » supprimée`,
+    },
     newPage: {
         eyebrow: "Nouvelle",
         title: "Ajouter une recette",
@@ -540,6 +569,7 @@ const fr: Messages = {
         IngredientAlreadyExists:
             "Un ingrédient avec cet identifiant existe déjà",
         TagAlreadyExists: "Cette étiquette existe déjà",
+        TagNotFound: "Cette étiquette n’existe plus",
         SetupNotFound:
             "Cette recette n’existe pas, ou vous ne pouvez pas la voir",
         IngredientNotFound: "Un ingrédient n’existe plus",

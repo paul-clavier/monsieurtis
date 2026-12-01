@@ -9,12 +9,18 @@
 // Additionally, you should also exclude this file from your linter and/or formatter to prevent it from being checked or modified.
 
 import { Route as rootRouteImport } from './routes/__root'
+import { Route as TagsRouteImport } from './routes/tags'
 import { Route as IndexRouteImport } from './routes/index'
 import { Route as SetupsNewRouteImport } from './routes/setups/new'
 import { Route as SetupsSetupIdRouteImport } from './routes/setups/$setupId'
 import { Route as AuthCallbackRouteImport } from './routes/auth/callback'
 import { Route as SetupsSetupIdEditRouteImport } from './routes/setups/$setupId_.edit'
 
+const TagsRoute = TagsRouteImport.update({
+  id: '/tags',
+  path: '/tags',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const IndexRoute = IndexRouteImport.update({
   id: '/',
   path: '/',
@@ -43,6 +49,7 @@ const SetupsSetupIdEditRoute = SetupsSetupIdEditRouteImport.update({
 
 export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
+  '/tags': typeof TagsRoute
   '/auth/callback': typeof AuthCallbackRoute
   '/setups/$setupId': typeof SetupsSetupIdRoute
   '/setups/new': typeof SetupsNewRoute
@@ -50,6 +57,7 @@ export interface FileRoutesByFullPath {
 }
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
+  '/tags': typeof TagsRoute
   '/auth/callback': typeof AuthCallbackRoute
   '/setups/$setupId': typeof SetupsSetupIdRoute
   '/setups/new': typeof SetupsNewRoute
@@ -58,6 +66,7 @@ export interface FileRoutesByTo {
 export interface FileRoutesById {
   __root__: typeof rootRouteImport
   '/': typeof IndexRoute
+  '/tags': typeof TagsRoute
   '/auth/callback': typeof AuthCallbackRoute
   '/setups/$setupId': typeof SetupsSetupIdRoute
   '/setups/new': typeof SetupsNewRoute
@@ -67,6 +76,7 @@ export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
   fullPaths:
     | '/'
+    | '/tags'
     | '/auth/callback'
     | '/setups/$setupId'
     | '/setups/new'
@@ -74,6 +84,7 @@ export interface FileRouteTypes {
   fileRoutesByTo: FileRoutesByTo
   to:
     | '/'
+    | '/tags'
     | '/auth/callback'
     | '/setups/$setupId'
     | '/setups/new'
@@ -81,6 +92,7 @@ export interface FileRouteTypes {
   id:
     | '__root__'
     | '/'
+    | '/tags'
     | '/auth/callback'
     | '/setups/$setupId'
     | '/setups/new'
@@ -89,6 +101,7 @@ export interface FileRouteTypes {
 }
 export interface RootRouteChildren {
   IndexRoute: typeof IndexRoute
+  TagsRoute: typeof TagsRoute
   AuthCallbackRoute: typeof AuthCallbackRoute
   SetupsSetupIdRoute: typeof SetupsSetupIdRoute
   SetupsNewRoute: typeof SetupsNewRoute
@@ -97,6 +110,13 @@ export interface RootRouteChildren {
 
 declare module '@tanstack/react-router' {
   interface FileRoutesByPath {
+    '/tags': {
+      id: '/tags'
+      path: '/tags'
+      fullPath: '/tags'
+      preLoaderRoute: typeof TagsRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/': {
       id: '/'
       path: '/'
@@ -137,6 +157,7 @@ declare module '@tanstack/react-router' {
 
 const rootRouteChildren: RootRouteChildren = {
   IndexRoute: IndexRoute,
+  TagsRoute: TagsRoute,
   AuthCallbackRoute: AuthCallbackRoute,
   SetupsSetupIdRoute: SetupsSetupIdRoute,
   SetupsNewRoute: SetupsNewRoute,

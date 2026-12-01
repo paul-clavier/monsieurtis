@@ -1,7 +1,6 @@
 import type { SetupScope, TagMatch } from "@/api/setups";
 import { useDebouncedValue } from "@/hooks/use-debounced-value";
 import { useI18n } from "@/i18n/i18n";
-import type { Messages } from "@/i18n/messages";
 import { groupTagsByCategory } from "@/utils/tags";
 import type { SetupView } from "@monsieurtis/linlin-interfaces/domain/setup-view.entity";
 import type { Tag } from "@monsieurtis/linlin-interfaces/domain/tag.entity";
@@ -18,16 +17,11 @@ import { getRouteApi } from "@tanstack/react-router";
 import { SearchIcon, XIcon } from "lucide-react";
 import { useEffect, useState } from "react";
 import { CategoryChip } from "./category-chip";
+import { ScopeChip } from "./scope-chip";
 import type { FilterState } from "./setup-views";
 import { SetupViews } from "./setup-views";
 
 const route = getRouteApi("/");
-
-const SCOPES: { value: SetupScope; label: keyof Messages["filters"] }[] = [
-    { value: "all", label: "scopeAll" },
-    { value: "root", label: "scopeRoot" },
-    { value: "nested", label: "scopeNested" },
-];
 
 interface SetupFiltersProps {
     tags: Tag[];
@@ -111,32 +105,18 @@ export const SetupFilters = ({ tags, views }: SetupFiltersProps) => {
                     />
                 ))}
                 <span className="filters-divider" />
-                <ToggleGroup
-                    type="single"
-                    size="sm"
-                    variant="outline"
+                <ScopeChip
                     value={scope}
-                    onValueChange={(value) =>
-                        value &&
+                    onChange={(value) =>
                         void navigate({
                             search: (prev) => ({
                                 ...prev,
-                                scope:
-                                    value === "all"
-                                        ? undefined
-                                        : (value as SetupScope),
+                                scope: value === "all" ? undefined : value,
                             }),
                             replace: true,
                         })
                     }
-                    aria-label={t.filters.scopeLabel}
-                >
-                    {SCOPES.map((entry) => (
-                        <ToggleGroupItem key={entry.value} value={entry.value}>
-                            {t.filters[entry.label] as string}
-                        </ToggleGroupItem>
-                    ))}
-                </ToggleGroup>
+                />
                 {selectedTags.length > 1 && (
                     <ToggleGroup
                         type="single"

@@ -13,23 +13,24 @@ import { Button } from "@monsieurtis/ui/components/button";
 import {
     Form,
     FormControl,
-    FormDescription,
     FormField,
     FormItem,
     FormLabel,
     FormMessage,
 } from "@monsieurtis/ui/components/form";
 import { Input } from "@monsieurtis/ui/components/input";
-import { Switch } from "@monsieurtis/ui/components/switch";
 import { Textarea } from "@monsieurtis/ui/components/textarea";
-import { GlobeIcon, Loader2Icon, LockIcon } from "lucide-react";
+import { Loader2Icon, LockIcon } from "lucide-react";
+import type { ReactNode } from "react";
 import { useState } from "react";
 import { useForm } from "react-hook-form";
 import { IngredientsField } from "./components/ingredients-field";
 import { NewSubSetups } from "./components/new-sub-setups";
+import { MinutesInput } from "./components/number-inputs";
 import { PhotoPicker } from "./components/photo-picker";
 import { SubSetupPicker } from "./components/sub-setup-picker";
 import { TagMultiSelect } from "./components/tag-multi-select";
+import { VisibilityToggle } from "./components/visibility-toggle";
 
 export interface SetupFormSubmit {
     setup: SetupCreateDTO;
@@ -72,6 +73,14 @@ const toNullableNumber = (value: string) =>
     value === "" ? null : Number(value);
 const toNullableText = (value: string) => (value.trim() === "" ? null : value);
 
+/** A titled block of the form. */
+const Panel = ({ title, children }: { title: string; children: ReactNode }) => (
+    <section className="form-panel">
+        <h2 className="form-panel-title">{title}</h2>
+        {children}
+    </section>
+);
+
 export const SetupForm = ({
     mode = "create",
     initialValues,
@@ -109,8 +118,20 @@ export const SetupForm = ({
                 )}
                 noValidate
             >
-                <section className="form-section">
-                    <h2 className="form-section-title">{t.form.basics}</h2>
+                {/* Pinned to the sheet's top-right corner (see .sheet). */}
+                <FormField
+                    control={form.control}
+                    name="isPublic"
+                    render={({ field }) => (
+                        <VisibilityToggle
+                            className="setup-form-visibility"
+                            isPublic={field.value === true}
+                            onChange={field.onChange}
+                        />
+                    )}
+                />
+
+                <Panel title={t.form.basics}>
                     <FormField
                         control={form.control}
                         name="label"
@@ -122,7 +143,7 @@ export const SetupForm = ({
                                         {...field}
                                         className="title-input"
                                         placeholder={t.form.titlePlaceholder}
-                                        autoFocus
+                                        autoFocus={!editing}
                                         onChange={(event) => {
                                             field.onChange(event);
                                             if (!slugTouched) {
@@ -152,7 +173,7 @@ export const SetupForm = ({
                                 <FormControl>
                                     <Input
                                         {...field}
-                                        className="font-mono"
+                                        className="font-mono text-sm"
                                         placeholder={slugify(
                                             t.form.titlePlaceholder,
                                         )}
@@ -162,95 +183,38 @@ export const SetupForm = ({
                                         }}
                                     />
                                 </FormControl>
-                                <FormDescription>
-                                    {t.form.slugHelp}
-                                </FormDescription>
                                 <FormMessage />
                             </FormItem>
                         )}
                     />
-                    <FormField
-                        control={form.control}
-                        name="description"
-                        render={({ field }) => (
-                            <FormItem>
-                                <FormLabel>{t.form.method}</FormLabel>
-                                <FormControl>
-                                    <Textarea
-                                        {...field}
-                                        rows={6}
-                                        placeholder={t.form.methodPlaceholder}
-                                    />
-                                </FormControl>
-                                <FormMessage />
-                            </FormItem>
+                    <div className="grid gap-4 sm:grid-cols-3">
+                        {(["cookingDuration", "heatingDuration"] as const).map(
+                            (name) => (
+                                <FormField
+                                    key={name}
+                                    control={form.control}
+                                    name={name}
+                                    render={({ field, fieldState }) => (
+                                        <FormItem>
+                                            <FormLabel>
+                                                {name === "cookingDuration"
+                                                    ? t.form.cookingShort
+                                                    : t.form.heatingShort}
+                                            </FormLabel>
+                                            <FormControl>
+                                                <MinutesInput
+                                                    {...field}
+                                                    aria-invalid={
+                                                        !!fieldState.error
+                                                    }
+                                                />
+                                            </FormControl>
+                                            <FormMessage />
+                                        </FormItem>
+                                    )}
+                                />
+                            ),
                         )}
-                    />
-                    <div className="grid gap-6 sm:grid-cols-2">
-                        <FormField
-                            control={form.control}
-                            name="cookingDuration"
-                            render={({ field }) => (
-                                <FormItem>
-                                    <FormLabel>
-                                        {t.form.cookingDuration}
-                                    </FormLabel>
-                                    <FormControl>
-                                        <Input
-                                            type="number"
-                                            min={0}
-                                            step={5}
-                                            name={field.name}
-                                            ref={field.ref}
-                                            onBlur={field.onBlur}
-                                            value={
-                                                Number.isNaN(field.value)
-                                                    ? ""
-                                                    : field.value
-                                            }
-                                            onChange={(event) =>
-                                                field.onChange(
-                                                    event.target.valueAsNumber,
-                                                )
-                                            }
-                                        />
-                                    </FormControl>
-                                    <FormMessage />
-                                </FormItem>
-                            )}
-                        />
-                        <FormField
-                            control={form.control}
-                            name="heatingDuration"
-                            render={({ field }) => (
-                                <FormItem>
-                                    <FormLabel>
-                                        {t.form.heatingDuration}
-                                    </FormLabel>
-                                    <FormControl>
-                                        <Input
-                                            type="number"
-                                            min={0}
-                                            step={5}
-                                            name={field.name}
-                                            ref={field.ref}
-                                            onBlur={field.onBlur}
-                                            value={
-                                                Number.isNaN(field.value)
-                                                    ? ""
-                                                    : field.value
-                                            }
-                                            onChange={(event) =>
-                                                field.onChange(
-                                                    event.target.valueAsNumber,
-                                                )
-                                            }
-                                        />
-                                    </FormControl>
-                                    <FormMessage />
-                                </FormItem>
-                            )}
-                        />
                         <FormField
                             control={form.control}
                             name="capacity"
@@ -261,6 +225,7 @@ export const SetupForm = ({
                                         <Input
                                             type="number"
                                             min={1}
+                                            inputMode="numeric"
                                             placeholder="—"
                                             name={field.name}
                                             ref={field.ref}
@@ -280,6 +245,30 @@ export const SetupForm = ({
                             )}
                         />
                     </div>
+                </Panel>
+
+                <Panel title={t.form.whatGoesIn}>
+                    <IngredientsField ingredients={ingredients} tags={tags} />
+                </Panel>
+
+                <Panel title={t.form.method}>
+                    <FormField
+                        control={form.control}
+                        name="description"
+                        render={({ field }) => (
+                            <FormItem>
+                                <FormControl>
+                                    <Textarea
+                                        {...field}
+                                        rows={6}
+                                        aria-label={t.form.method}
+                                        placeholder={t.form.methodPlaceholder}
+                                    />
+                                </FormControl>
+                                <FormMessage />
+                            </FormItem>
+                        )}
+                    />
                     <FormField
                         control={form.control}
                         name="dressing"
@@ -303,68 +292,13 @@ export const SetupForm = ({
                                         }
                                     />
                                 </FormControl>
-                                <FormDescription>
-                                    {t.form.dressingHelp}
-                                </FormDescription>
                                 <FormMessage />
                             </FormItem>
                         )}
                     />
-                </section>
+                </Panel>
 
-                <section className="form-section">
-                    <h2 className="form-section-title">{t.form.whatGoesIn}</h2>
-                    <IngredientsField ingredients={ingredients} tags={tags} />
-                </section>
-
-                <section className="form-section">
-                    <h2 className="form-section-title">{t.form.whoCanSee}</h2>
-                    <FormField
-                        control={form.control}
-                        name="isPublic"
-                        render={({ field }) => (
-                            <FormItem className="flex flex-row items-start gap-3">
-                                <FormControl>
-                                    <Switch
-                                        checked={field.value === true}
-                                        onCheckedChange={field.onChange}
-                                    />
-                                </FormControl>
-                                <div className="flex flex-col gap-1">
-                                    <FormLabel className="flex items-center gap-1.5">
-                                        {field.value ? (
-                                            <GlobeIcon className="size-4" />
-                                        ) : (
-                                            <LockIcon className="size-4" />
-                                        )}
-                                        {field.value
-                                            ? t.common.public
-                                            : t.common.private}
-                                    </FormLabel>
-                                    <FormDescription>
-                                        {field.value
-                                            ? editing
-                                                ? t.form.publicHelpEdit
-                                                : t.form.publicHelp
-                                            : t.form.privateHelp}
-                                    </FormDescription>
-                                </div>
-                            </FormItem>
-                        )}
-                    />
-                    {isPublic && linkedPrivate.length > 0 && (
-                        <p className="text-sm text-muted-foreground">
-                            <LockIcon className="mr-1 inline size-3.5" />
-                            {t.form.linkedPrivate(
-                                linkedPrivate.map((s) => s.label).join(", "),
-                                linkedPrivate.length,
-                            )}
-                        </p>
-                    )}
-                </section>
-
-                <section className="form-section">
-                    <h2 className="form-section-title">{t.form.inTheIndex}</h2>
+                <Panel title={t.form.inTheIndex}>
                     <FormField
                         control={form.control}
                         name="tagNames"
@@ -400,29 +334,30 @@ export const SetupForm = ({
                                         onChange={field.onChange}
                                     />
                                 </FormControl>
-                                <FormDescription>
-                                    {t.form.madeWithHelp}
-                                </FormDescription>
+                                {isPublic && linkedPrivate.length > 0 && (
+                                    <p className="text-xs text-muted-foreground">
+                                        <LockIcon className="mr-1 inline size-3" />
+                                        {t.form.linkedPrivate(
+                                            linkedPrivate
+                                                .map((s) => s.label)
+                                                .join(", "),
+                                            linkedPrivate.length,
+                                        )}
+                                    </p>
+                                )}
                                 <FormMessage />
                             </FormItem>
                         )}
                     />
                     {!editing && (
-                        <div className="flex flex-col gap-3">
-                            <span className="eyebrow">{t.form.orCreate}</span>
-                            <NewSubSetups
-                                tags={tags}
-                                ingredients={ingredients}
-                            />
-                        </div>
+                        <NewSubSetups tags={tags} ingredients={ingredients} />
                     )}
-                </section>
+                </Panel>
 
                 {!editing && (
-                    <section className="form-section">
-                        <h2 className="form-section-title">{t.form.photos}</h2>
+                    <Panel title={t.form.photos}>
                         <PhotoPicker value={photos} onChange={setPhotos} />
-                    </section>
+                    </Panel>
                 )}
 
                 <div className="flex justify-end gap-3">

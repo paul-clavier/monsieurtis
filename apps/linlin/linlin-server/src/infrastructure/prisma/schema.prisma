@@ -58,6 +58,8 @@ model SetupIngredient {
   ingredient   Ingredient @relation(fields: [ingredientId], references: [id])
   quantity     Float
   unit         String
+  /// Order in the setup's ingredient list, from 0.
+  position     Int        @default(0)
 
   @@id([setupId, ingredientId])
 }

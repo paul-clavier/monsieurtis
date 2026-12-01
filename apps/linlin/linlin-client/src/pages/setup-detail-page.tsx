@@ -63,8 +63,11 @@ export const SetupDetailPage = () => {
                                 {t.detail.rootSetup}
                             </span>
                         )}
-                        <VisibilityBadge setup={setup} />
-                        {isOwner && <VisibilityControl setup={setup} />}
+                        {isOwner ? (
+                            <VisibilityControl setup={setup} />
+                        ) : (
+                            <VisibilityBadge setup={setup} />
+                        )}
                         {isOwner && (
                             <Button size="sm" variant="outline" asChild>
                                 <Link
