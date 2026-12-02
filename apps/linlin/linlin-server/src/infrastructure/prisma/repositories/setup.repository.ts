@@ -8,6 +8,8 @@ import { PrismaService } from "@/infrastructure/prisma/prisma.service";
 import { identity } from "@monsieurtis/core";
 import {
     Setup,
+    SetupBlockCreate,
+    SetupBlockWithSubSetup,
     SetupCreate,
     SetupFilters,
     SetupIngredientWithIngredient,
@@ -25,16 +27,17 @@ type SetupIngredientRow = Prisma.SetupIngredientGetPayload<{
     include: { ingredient: true };
 }>;
 type TagRow = Prisma.TagModel;
+type SetupBlockRow = Prisma.SetupBlockGetPayload<{
+    include: { subSetup: true };
+}>;
 
 export const mapSetup = (row: SetupRow): Setup => ({
     id: row.id,
     name: row.name,
     label: row.label,
-    description: row.description,
     cookingDuration: row.cookingDuration,
     heatingDuration: row.heatingDuration,
     capacity: row.capacity,
-    dressing: row.dressing,
     ownerId: row.ownerId,
     isPublic: row.isPublic,
 });
@@ -84,6 +87,38 @@ const toIngredientRows = (ingredients: SetupCreate["ingredients"]) =>
         position,
     }));
 
+export const mapSetupBlock = (row: SetupBlockRow): SetupBlockWithSubSetup => {
+    const base = { id: row.id, setupId: row.setupId, position: row.position };
+    if (row.kind === "setup" && row.subSetupId && row.subSetup) {
+        return {
+            ...base,
+            kind: "setup",
+            subSetupId: row.subSetupId,
+            subSetup: mapSetup(row.subSetup),
+        };
+    }
+    return {
+        ...base,
+        kind: "text",
+        title: row.title ?? "",
+        body: row.body ?? "",
+    };
+};
+
+/** A setup's blocks, in reading order: `position` is the index. */
+const toBlockRows = (
+    blocks: Exclude<SetupBlockCreate, { kind: "newSetup" }>[],
+): Prisma.SetupBlockCreateWithoutSetupInput[] =>
+    blocks.map((block, position) =>
+        block.kind === "text"
+            ? { kind: "text", title: block.title, body: block.body, position }
+            : {
+                  kind: "setup",
+                  subSetup: { connect: { id: block.subSetupId } },
+                  position,
+              },
+    );
+
 const insensitive = (value: string) => ({
     contains: value,
     mode: "insensitive" as const,
@@ -125,6 +160,15 @@ export class PrismaSetupRepository
                     identity<SetupIngredientWithIngredient, SetupIngredientRow>,
                 ),
         },
+        blocks: {
+            include: {
+                blocks: {
+                    include: { subSetup: true },
+                    orderBy: { position: "asc" as const },
+                },
+            },
+            map: (rows: SetupBlockRow[]) => rows.map(mapSetupBlock),
+        },
         subSetups: {
             include: { subSetups: { orderBy: { label: "asc" as const } } },
             map: (rows: SetupRow[]) => rows.map(mapSetup),
@@ -163,7 +207,7 @@ export class PrismaSetupRepository
         search: (query: string) => ({
             OR: [
                 { label: insensitive(query) },
-                { description: insensitive(query) },
+                { blocks: { some: { body: insensitive(query) } } },
             ],
         }),
         tagsAll: (names: string[]) => ({
@@ -196,28 +240,23 @@ export class PrismaSetupRepository
     ): Promise<string> {
         return translateErrors(() =>
             this.prisma.$transaction(async (tx) => {
-                const row = await tx.setup.create({
-                    data: this.toCreateInput(data),
-                    select: { id: true },
-                });
+                const id = await this.createTree(tx, data);
                 await this.publish(tx, options.alsoPublish);
-                return row.id;
+                return id;
             }),
         );
     }
 
     override createMany(data: SetupCreate[]): Promise<string[]> {
-        return translateErrors(async () => {
-            const rows = await this.prisma.$transaction(
-                data.map((setup) =>
-                    this.prisma.setup.create({
-                        data: this.toCreateInput(setup),
-                        select: { id: true },
-                    }),
-                ),
-            );
-            return rows.map((row) => row.id);
-        });
+        return translateErrors(() =>
+            this.prisma.$transaction(async (tx) => {
+                const ids: string[] = [];
+                for (const setup of data) {
+                    ids.push(await this.createTree(tx, setup));
+                }
+                return ids;
+            }),
+        );
     }
 
     override update(
@@ -274,7 +313,7 @@ export class PrismaSetupRepository
     /** Lists replace the current ones; `undefined` leaves a field as is. */
     private async toUpdateInput(
         tx: Prisma.TransactionClient,
-        { tagNames, ingredients, subSetupIds, ...scalars }: SetupUpdate,
+        { tagNames, ingredients, blocks, subSetupIds, ...scalars }: SetupUpdate,
     ): Promise<Prisma.SetupUpdateInput> {
         if (tagNames?.length) {
             await tx.tag.createMany({
@@ -298,31 +337,60 @@ export class PrismaSetupRepository
                     set: [...new Set(subSetupIds)].map((id) => ({ id })),
                 },
             }),
+            ...(blocks && {
+                blocks: { deleteMany: {}, create: toBlockRows(blocks) },
+            }),
         };
     }
 
-    private toCreateInput({
-        tagNames,
-        ingredients,
-        subSetupIds,
-        newSubSetups,
-        ...scalars
-    }: SetupCreate): Prisma.SetupCreateInput {
-        return {
-            ...scalars,
-            tags: {
-                connectOrCreate: [...new Set(tagNames)].map((name) => ({
-                    where: { name },
-                    create: { name },
-                })),
+    /**
+     * Creates a setup after its new sub-setups (depth first), so that its
+     * blocks can point at them.
+     */
+    private async createTree(
+        tx: Prisma.TransactionClient,
+        {
+            tagNames,
+            ingredients,
+            blocks,
+            subSetupIds,
+            newSubSetups,
+            ...scalars
+        }: SetupCreate,
+    ): Promise<string> {
+        const childIds: string[] = [];
+        for (const child of newSubSetups) {
+            childIds.push(await this.createTree(tx, child));
+        }
+        const resolved = blocks.map((block) => {
+            if (block.kind !== "newSetup") return block;
+            const subSetupId = childIds[block.newSubSetupIndex];
+            if (!subSetupId) {
+                throw new Error(
+                    `No new sub-setup at index ${block.newSubSetupIndex}`,
+                );
+            }
+            return { kind: "setup" as const, subSetupId };
+        });
+        const row = await tx.setup.create({
+            data: {
+                ...scalars,
+                tags: {
+                    connectOrCreate: [...new Set(tagNames)].map((name) => ({
+                        where: { name },
+                        create: { name },
+                    })),
+                },
+                ingredients: { create: toIngredientRows(ingredients) },
+                subSetups: {
+                    connect: [...new Set([...subSetupIds, ...childIds])].map(
+                        (id) => ({ id }),
+                    ),
+                },
+                blocks: { create: toBlockRows(resolved) },
             },
-            ingredients: {
-                create: toIngredientRows(ingredients),
-            },
-            subSetups: {
-                connect: [...new Set(subSetupIds)].map((id) => ({ id })),
-                create: newSubSetups.map((child) => this.toCreateInput(child)),
-            },
-        };
+            select: { id: true },
+        });
+        return row.id;
     }
 }

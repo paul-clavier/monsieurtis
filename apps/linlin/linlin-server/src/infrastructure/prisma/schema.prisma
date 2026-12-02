@@ -28,13 +28,11 @@ model Setup {
   id              String            @id @default(uuid()) @db.Uuid
   name            String            @unique
   label           String
-  description     String
   /// Hands-on duration, in minutes.
   cookingDuration Int
   /// Duration on the heat (oven, stove…), in minutes.
   heatingDuration Int               @default(0)
   capacity        Int?
-  dressing        String?
   /// Kratos identity ID of the author. Only the owner can edit or delete.
   ownerId         String
   /// Readable by everyone, including anonymous visitors. Invariant (enforced
@@ -44,6 +42,9 @@ model Setup {
   subSetups       Setup[]           @relation("SetupSubSetups")
   parentSetups    Setup[]           @relation("SetupSubSetups")
   ingredients     SetupIngredient[]
+  blocks          SetupBlock[]      @relation("SetupBlocks")
+  /// Blocks of other setups that show this one.
+  shownIn         SetupBlock[]      @relation("SetupBlockSubSetup")
   tags            Tag[]
   photos          SetupPhoto[]
   tambouilles     TambouilleSetup[]
@@ -63,6 +64,26 @@ model SetupIngredient {
   position     Int        @default(0)
 
   @@id([setupId, ingredientId])
+}
+
+/// A section of a setup's write-up, in reading order. `kind` "text": a
+/// `title` (empty for none) and a `body`. `kind` "setup": shows `subSetup`,
+/// one of the setup's sub-setups (`_SetupSubSetups` stays the source of the
+/// sub-setup graph).
+model SetupBlock {
+  id         String  @id @default(uuid()) @db.Uuid
+  setupId    String  @db.Uuid
+  setup      Setup   @relation("SetupBlocks", fields: [setupId], references: [id], onDelete: Cascade)
+  /// Order in the setup's write-up, from 0.
+  position   Int
+  kind       String
+  title      String?
+  body       String?
+  subSetupId String? @db.Uuid
+  subSetup   Setup?  @relation("SetupBlockSubSetup", fields: [subSetupId], references: [id], onDelete: Cascade)
+
+  @@index([setupId])
+  @@index([subSetupId])
 }
 
 model SetupPhoto {

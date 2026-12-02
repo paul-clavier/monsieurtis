@@ -40,11 +40,14 @@ export interface SetupListParams {
     scope?: SetupScope;
 }
 
-export type SetupWithTagsAndPhotosAndSubSetupsAndParentSetups = Setup &
-    Pick<SetupRelations, "tags" | "photos" | "subSetups" | "parentSetups">;
+export type SetupWithTagsAndPhotosAndSubSetupsAndParentSetupsAndBlocks = Setup &
+    Pick<
+        SetupRelations,
+        "tags" | "photos" | "subSetups" | "parentSetups" | "blocks"
+    >;
 
-const CARD_INCLUDE = "tags,photos,subSetups,parentSetups";
-const DETAIL_INCLUDE = "tags,photos,subSetups,parentSetups,ingredients";
+const CARD_INCLUDE = "tags,photos,subSetups,parentSetups,blocks";
+const DETAIL_INCLUDE = "tags,photos,subSetups,parentSetups,ingredients,blocks";
 
 const ROOT_FILTER: Record<SetupScope, string | undefined> = {
     all: undefined,
@@ -81,7 +84,9 @@ export const setupListQueryOptions = (params: SetupListParams) => {
     return queryOptions({
         queryKey: setupKeys.list(params),
         queryFn: () =>
-            request<SetupWithTagsAndPhotosAndSubSetupsAndParentSetups[]>(
+            request<
+                SetupWithTagsAndPhotosAndSubSetupsAndParentSetupsAndBlocks[]
+            >(
                 `/setups${toQueryString({
                     "filters[search]": q,
                     [tagFilter]: tags.length > 0 ? tags.join(",") : undefined,

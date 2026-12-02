@@ -38,6 +38,7 @@ import { z } from "zod";
 
 const RELATION_KEYS = [
     "ingredients",
+    "blocks",
     "subSetups",
     "parentSetups",
     "tags",

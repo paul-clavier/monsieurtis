@@ -117,18 +117,16 @@ export const en = {
                     : `${count} private sub-setups belong to someone else`
             }, so this setup can’t be made public. Remove ${
                 count === 1 ? "it" : "them"
-            } from “Made with” first.`,
+            } from the write-up first.`,
         publishAll: "Make all children public",
     },
     detail: {
         rootSetup: "Root setup",
         edit: "Edit",
-        method: "Method",
         noMethod: "No method written down yet.",
-        dressing: "Dressing",
         ingredients: "Ingredients",
-        madeWith: "Made with",
         usedIn: "Used in",
+        with: "With",
     },
     gallery: {
         title: "Photos",
@@ -156,7 +154,6 @@ export const en = {
         minutes: "min",
         serves: "Serves",
         dressing: "Dressing",
-        dressingPlaceholder: "A few basil leaves, a thread of olive oil…",
         whatGoesIn: "What goes in",
         linkedPrivate: (labels: string, count: number) =>
             `${labels} ${count === 1 ? "is" : "are"} private: you will be asked to make ${
@@ -164,25 +161,27 @@ export const en = {
             } public when saving.`,
         inTheIndex: "In the index",
         tags: "Tags",
-        madeWith: "Made with",
         photos: "Photos",
         create: "Write it in the book",
         save: "Save changes",
     },
-    subSetups: {
-        heading: "New sub-setup",
-        remove: "Remove sub-setup",
-        titlePlaceholder: "Pizza dough",
-        add: "Create a sub-setup",
-        addNested: "Add a nested one",
-    },
-    subSetupPicker: {
-        public: "Public",
-        private: "My private setups",
-        publicPlaceholder: "Pick public sauces, doughs, garnishes…",
-        privatePlaceholder: "Pick from your private setups…",
-        publicEmpty: "No public setup with that name.",
-        privateEmpty: "No private setup of yours with that name.",
+    blocks: {
+        title: "The write-up",
+        text: "Text",
+        recipe: "Sub-recipe",
+        newRecipe: "New sub-recipe",
+        headingPlaceholder: "Heading, e.g. Dressing",
+        recipeTitlePlaceholder: "Pizza dough",
+        pickRecipe: "Pick a setup…",
+        noRecipe: "No setup with that name.",
+        addText: "Add text",
+        addRecipe: "Add a sub-recipe",
+        createRecipe: "Create a sub-recipe",
+        remove: "Remove block",
+        reorder: "Drag to reorder (or use the arrow keys)",
+        empty: "Nothing written yet: add some text or a sub-recipe.",
+        subRecipesSum: (duration: string) =>
+            `The sum of the sub-recipes is ${duration}`,
     },
     ingredients: {
         placeholder: "Flour, tomato, thyme…",
@@ -472,18 +471,16 @@ const fr: Messages = {
                     : `${count} sous-recettes privées appartiennent à quelqu’un d’autre`
             } : cette recette ne peut pas devenir publique. Retirez-${
                 count === 1 ? "la" : "les"
-            } d’abord de « Composée de ».`,
+            } d’abord du déroulé.`,
         publishAll: "Tout rendre public",
     },
     detail: {
         rootSetup: "Plat",
         edit: "Modifier",
-        method: "Étapes",
         noMethod: "Pas encore de préparation écrite.",
-        dressing: "Dressage",
         ingredients: "Ingrédients",
-        madeWith: "Composée de",
         usedIn: "Utilisée dans",
+        with: "Avec",
     },
     gallery: {
         title: "Photos",
@@ -512,8 +509,6 @@ const fr: Messages = {
         minutes: "min",
         serves: "Portions",
         dressing: "Dressage",
-        dressingPlaceholder:
-            "Quelques feuilles de basilic, un filet d’huile d’olive…",
         whatGoesIn: "Ingrédients",
         linkedPrivate: (labels: string, count: number) =>
             `${labels} ${count === 1 ? "est privée" : "sont privées"} : on vous proposera de ${
@@ -521,25 +516,27 @@ const fr: Messages = {
             } rendre publique${count === 1 ? "" : "s"} à l’enregistrement.`,
         inTheIndex: "Dans le sommaire",
         tags: "Étiquettes",
-        madeWith: "Composée de",
         photos: "Photos",
         create: "L’écrire dans le recueil",
         save: "Enregistrer",
     },
-    subSetups: {
-        heading: "Nouvelle sous-recette",
-        remove: "Retirer la sous-recette",
-        titlePlaceholder: "Pâte à pizza",
-        add: "Créer une sous-recette",
-        addNested: "En ajouter une imbriquée",
-    },
-    subSetupPicker: {
-        public: "Publiques",
-        private: "Mes recettes privées",
-        publicPlaceholder: "Choisir des sauces, pâtes, garnitures publiques…",
-        privatePlaceholder: "Choisir parmi vos recettes privées…",
-        publicEmpty: "Aucune recette publique de ce nom.",
-        privateEmpty: "Aucune de vos recettes privées ne porte ce nom.",
+    blocks: {
+        title: "Le déroulé",
+        text: "Texte",
+        recipe: "Sous-recette",
+        newRecipe: "Nouvelle sous-recette",
+        headingPlaceholder: "Titre, ex. Dressage",
+        recipeTitlePlaceholder: "Pâte à pizza",
+        pickRecipe: "Choisir une recette…",
+        noRecipe: "Aucune recette de ce nom.",
+        addText: "Ajouter un texte",
+        addRecipe: "Ajouter une sous-recette",
+        createRecipe: "Créer une sous-recette",
+        remove: "Retirer le bloc",
+        reorder: "Glisser pour réordonner (ou flèches du clavier)",
+        empty: "Rien d’écrit pour l’instant : ajoutez un texte ou une sous-recette.",
+        subRecipesSum: (duration: string) =>
+            `La somme des sous-recettes est de ${duration}`,
     },
     ingredients: {
         placeholder: "Farine, tomate, thym…",
@@ -735,6 +732,9 @@ const fr: Messages = {
         "Pick at least one setup": "Choisissez au moins une recette",
         "Each setup can only be picked once":
             "Chaque recette ne peut être choisie qu’une fois",
+        "Pick a setup": "Choisissez une recette",
+        "Each setup can only be used once":
+            "Chaque recette ne peut servir qu’une fois",
     },
 };
 
