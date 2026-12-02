@@ -12,6 +12,8 @@ import type { TagRepository } from "@/domain/tag/tag.repository";
 import type { Page, PageQuery, Query } from "@monsieurtis/core";
 import {
     Setup,
+    SetupBlockCreate,
+    SetupBlockWithSubSetup,
     SetupCreate,
     SetupFilters,
     SetupRelations,
@@ -19,6 +21,7 @@ import {
 } from "@monsieurtis/linlin-interfaces/domain/setup.entity";
 import { TagTree } from "@monsieurtis/linlin-interfaces/domain/tag-tree";
 import type {
+    SetupBlockDTO,
     SetupCreateDTO,
     SetupUpdateDTO,
 } from "@monsieurtis/linlin-interfaces/dto/setup.dto";
@@ -42,6 +45,20 @@ export type UpdateSetupPort = SetupUpdateDTO;
 
 const flattenSetups = (data: SetupCreate[]): SetupCreate[] =>
     data.flatMap((setup) => [setup, ...flattenSetups(setup.newSubSetups)]);
+
+/** Ids of the existing setups that `blocks` show. */
+const shownSetupIds = (blocks: SetupBlockCreate[]): string[] =>
+    blocks.flatMap((block) =>
+        block.kind === "setup" ? [block.subSetupId] : [],
+    );
+
+/** DTO block → domain block, field by field. */
+const toTextOrRecipeBlock = (
+    block: Exclude<SetupBlockDTO, { kind: "newSetup" }>,
+): Exclude<SetupBlockCreate, { kind: "newSetup" }> =>
+    block.kind === "text"
+        ? { kind: "text", title: block.title, body: block.body }
+        : { kind: "setup", subSetupId: block.subSetupId };
 
 /** Setup relations that point at other setups and must be access-filtered. */
 const SETUP_LINKS = ["subSetups", "parentSetups"] as const;
@@ -175,6 +192,18 @@ export class SetupUseCases {
             ];
             await this.assertNoCycle(id, visibleIds);
             data.subSetupIds = subSetups.map((setup) => setup.id);
+            // Their blocks too, at the end.
+            data.blocks = [
+                ...(data.blocks ?? []).filter(
+                    (block) =>
+                        block.kind === "text" ||
+                        !hidden.some((setup) => setup.id === block.subSetupId),
+                ),
+                ...hidden.map((setup) => ({
+                    kind: "setup" as const,
+                    subSetupId: setup.id,
+                })),
+            ];
         }
 
         const willBePublic = data.isPublic ?? existing.isPublic;
@@ -262,6 +291,12 @@ export class SetupUseCases {
                 );
             }
         }
+        if (Array.isArray(result.blocks)) {
+            result.blocks = (result.blocks as SetupBlockWithSubSetup[]).filter(
+                (block) =>
+                    block.kind === "text" || canView(viewer, block.subSetup),
+            );
+        }
         return result as unknown as T;
     }
 
@@ -278,14 +313,23 @@ export class SetupUseCases {
             throw new InvalidSubSetupVisibilityError(dto.label);
         }
         const isPublic = dto.isPublic ?? parentIsPublic ?? false;
+        const newSubSetups: SetupCreate[] = [];
+        const blocks = dto.blocks.map((block): SetupBlockCreate => {
+            if (block.kind !== "newSetup") return toTextOrRecipeBlock(block);
+            newSubSetups.push(
+                this.toSetupCreate(block.setup, ownerId, isPublic),
+            );
+            return {
+                kind: "newSetup",
+                newSubSetupIndex: newSubSetups.length - 1,
+            };
+        });
         return {
             name: dto.name,
             label: dto.label,
-            description: dto.description,
             cookingDuration: dto.cookingDuration,
             heatingDuration: dto.heatingDuration,
             capacity: dto.capacity,
-            dressing: dto.dressing,
             ownerId,
             isPublic,
             tagNames: dto.tagNames,
@@ -294,10 +338,9 @@ export class SetupUseCases {
                 quantity: item.quantity,
                 unit: item.unit,
             })),
-            subSetupIds: dto.subSetupIds,
-            newSubSetups: dto.newSubSetups.map((child) =>
-                this.toSetupCreate(child, ownerId, isPublic),
-            ),
+            blocks,
+            subSetupIds: shownSetupIds(blocks),
+            newSubSetups,
         };
     }
 
@@ -308,14 +351,13 @@ export class SetupUseCases {
     private toSetupUpdate(
         dto: Omit<SetupUpdateDTO, "publishDescendants">,
     ): SetupUpdate {
+        const blocks = dto.blocks?.map(toTextOrRecipeBlock);
         return {
             name: dto.name,
             label: dto.label,
-            description: dto.description,
             cookingDuration: dto.cookingDuration,
             heatingDuration: dto.heatingDuration,
             capacity: dto.capacity,
-            dressing: dto.dressing,
             isPublic: dto.isPublic,
             tagNames: dto.tagNames,
             ingredients: dto.ingredients?.map((item) => ({
@@ -323,7 +365,8 @@ export class SetupUseCases {
                 quantity: item.quantity,
                 unit: item.unit,
             })),
-            subSetupIds: dto.subSetupIds,
+            blocks,
+            subSetupIds: blocks && shownSetupIds(blocks),
         };
     }
 

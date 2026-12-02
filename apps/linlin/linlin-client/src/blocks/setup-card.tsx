@@ -1,4 +1,4 @@
-import type { SetupWithTagsAndPhotosAndSubSetupsAndParentSetups } from "@/api/setups";
+import type { SetupWithTagsAndPhotosAndSubSetupsAndParentSetupsAndBlocks } from "@/api/setups";
 import { useI18n } from "@/i18n/i18n";
 import {
     Card,
@@ -15,7 +15,7 @@ import { TagChips } from "./components/tag-chips";
 import { PrivateTag } from "./components/visibility-badge";
 
 interface SetupCardProps {
-    setup: SetupWithTagsAndPhotosAndSubSetupsAndParentSetups;
+    setup: SetupWithTagsAndPhotosAndSubSetupsAndParentSetupsAndBlocks;
     /** Pick mode: the card toggles a selection instead of opening the setup. */
     selection?: { selected: boolean; onToggle: () => void };
 }
@@ -24,6 +24,7 @@ export const SetupCard = ({ setup, selection }: SetupCardProps) => {
     const cover = setup.photos[0];
     const isRoot = setup.parentSetups.length === 0;
     const { t } = useI18n();
+    const summary = setup.blocks.find((block) => block.kind === "text")?.body;
 
     const card = (
         <Card className="setup-tile h-full">
@@ -46,9 +47,9 @@ export const SetupCard = ({ setup, selection }: SetupCardProps) => {
             </PhotoFrame>
             <CardHeader>
                 <CardTitle>{setup.label}</CardTitle>
-                {setup.description && (
+                {summary && (
                     <CardDescription className="line-clamp-2">
-                        {setup.description}
+                        {summary}
                     </CardDescription>
                 )}
             </CardHeader>
