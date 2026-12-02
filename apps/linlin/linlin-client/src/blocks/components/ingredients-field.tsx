@@ -1,4 +1,5 @@
 import type { IngredientWithTags } from "@/api/ingredients";
+import { useSortableRows } from "@/hooks/use-sortable-rows";
 import { ingredientLabel, unitLabel, useI18n } from "@/i18n/i18n";
 import type { Ingredient } from "@monsieurtis/linlin-interfaces/domain/ingredient.entity";
 import type { TagCatalog } from "@monsieurtis/linlin-interfaces/domain/tag.entity";
@@ -29,7 +30,7 @@ import {
 } from "@monsieurtis/ui/components/native-select";
 import { GripVerticalIcon, PlusIcon, Trash2Icon } from "lucide-react";
 import type { KeyboardEvent, Ref } from "react";
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useState } from "react";
 import type { Path } from "react-hook-form";
 import { useFieldArray, useFormContext, useWatch } from "react-hook-form";
 import { CreateIngredientDialog } from "./create-ingredient-dialog";
@@ -179,18 +180,10 @@ export const IngredientsField = ({
         label: string;
     } | null>(null);
 
-    // Reordering: drag a row by its grip (mouse or finger), or focus the
-    // grip and use ↑/↓. Pointer events rather than HTML5 drag and drop,
-    // which touch screens never fire.
-    const [dragIndex, setDragIndex] = useState<number | null>(null);
-    const grips = useRef(new Map<string, HTMLButtonElement>());
-    const moveRow = (from: number, to: number) => {
-        if (to < 0 || to >= fields.length || from === to) return;
-        const id = fields[from]?.id;
-        move(from, to);
-        // Keep keyboard focus on the moved row's grip.
-        if (id) requestAnimationFrame(() => grips.current.get(id)?.focus());
-    };
+    const { rowProps, gripProps } = useSortableRows(
+        fields.map((field) => field.id),
+        move,
+    );
 
     /** Fills the row's ingredient, switching to its usual unit if it has one. */
     const pick = (index: number, ingredient: Ingredient | null) => {
@@ -220,65 +213,13 @@ export const IngredientsField = ({
                             <li
                                 key={field.id}
                                 className="ingredient-row"
-                                data-row-index={index}
-                                data-dragging={dragIndex === index || undefined}
+                                {...rowProps(index)}
                             >
                                 <button
-                                    type="button"
                                     className="ingredient-grip"
                                     aria-label={t.ingredients.reorder}
                                     title={t.ingredients.reorder}
-                                    ref={(element) => {
-                                        if (element) {
-                                            grips.current.set(
-                                                field.id,
-                                                element,
-                                            );
-                                        } else {
-                                            grips.current.delete(field.id);
-                                        }
-                                    }}
-                                    onPointerDown={(event) => {
-                                        if (event.button !== 0) return;
-                                        event.preventDefault();
-                                        event.currentTarget.setPointerCapture(
-                                            event.pointerId,
-                                        );
-                                        setDragIndex(index);
-                                    }}
-                                    onPointerMove={(event) => {
-                                        if (dragIndex === null) return;
-                                        const over = document
-                                            .elementFromPoint(
-                                                event.clientX,
-                                                event.clientY,
-                                            )
-                                            ?.closest<HTMLElement>(
-                                                "[data-row-index]",
-                                            );
-                                        const target = Number(
-                                            over?.dataset.rowIndex,
-                                        );
-                                        if (
-                                            over &&
-                                            !Number.isNaN(target) &&
-                                            target !== dragIndex
-                                        ) {
-                                            move(dragIndex, target);
-                                            setDragIndex(target);
-                                        }
-                                    }}
-                                    onPointerUp={() => setDragIndex(null)}
-                                    onPointerCancel={() => setDragIndex(null)}
-                                    onKeyDown={(event) => {
-                                        if (event.key === "ArrowUp") {
-                                            event.preventDefault();
-                                            moveRow(index, index - 1);
-                                        } else if (event.key === "ArrowDown") {
-                                            event.preventDefault();
-                                            moveRow(index, index + 1);
-                                        }
-                                    }}
+                                    {...gripProps(index)}
                                 >
                                     <GripVerticalIcon />
                                 </button>

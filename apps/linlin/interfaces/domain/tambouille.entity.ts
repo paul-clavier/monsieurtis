@@ -1,6 +1,10 @@
 import { Entity, Mutable } from "@monsieurtis/core";
 import { Ingredient } from "./ingredient.entity";
-import { Setup, SetupIngredientWithIngredient } from "./setup.entity";
+import {
+    Setup,
+    SetupIngredientWithIngredient,
+    SetupTextBlock,
+} from "./setup.entity";
 
 /**
  * A cook-up: setups picked for one day of cooking ("Commis" prepares it).
@@ -54,6 +58,8 @@ export interface CookingStep {
     batches: number;
     /** Ingredients for all batches, in the setup's order. */
     ingredients: SetupIngredientWithIngredient[];
+    /** The setup's write-up, sub-setups left out (they are steps of their own). */
+    textBlocks: SetupTextBlock[];
     /** Sub-setups, prepared in earlier steps. */
     subSetups: Setup[];
     /** Steps of this cook-up that use this setup. */

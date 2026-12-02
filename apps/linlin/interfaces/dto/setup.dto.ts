@@ -31,29 +31,97 @@ const SetupIngredients = z
         "Each ingredient can only be listed once",
     );
 
+/** A section of free text. */
+export interface SetupTextBlockDTO {
+    kind: "text";
+    /** Empty for no heading. */
+    title: string;
+    body: string;
+}
+
+/** A section showing an existing setup, used as a sub-setup. */
+export interface SetupRecipeBlockDTO {
+    kind: "setup";
+    subSetupId: string;
+}
+
+/** A section showing a sub-setup created along with its parent. */
+export interface SetupNewRecipeBlockDTO {
+    kind: "newSetup";
+    setup: SetupCreateDTO;
+}
+
+export type SetupBlockDTO =
+    | SetupTextBlockDTO
+    | SetupRecipeBlockDTO
+    | SetupNewRecipeBlockDTO;
+
+export type SetupBlockInput =
+    | SetupTextBlockDTO
+    | SetupRecipeBlockDTO
+    | { kind: "newSetup"; setup: SetupCreateInput };
+
 export interface SetupCreateDTO {
     name: string;
     label: string;
-    description: string;
     cookingDuration: number;
     heatingDuration: number;
     capacity: number | null;
-    dressing: string | null;
     /** Omitted on a nested new sub-setup: inherits its parent's visibility. */
     isPublic?: boolean;
     tagNames: string[];
     ingredients: SetupIngredientDTO[];
-    subSetupIds: string[];
-    newSubSetups: SetupCreateDTO[];
+    /**
+     * The write-up, in reading order. Sub-setups are the setups its `setup`
+     * and `newSetup` blocks show.
+     */
+    blocks: SetupBlockDTO[];
 }
 
 export interface SetupCreateInput extends Omit<
     SetupCreateDTO,
-    "newSubSetups" | "ingredients"
+    "blocks" | "ingredients"
 > {
     ingredients?: SetupIngredientDTO[];
-    newSubSetups?: SetupCreateInput[];
+    blocks?: SetupBlockInput[];
 }
+
+export const SetupTextBlock = z.object({
+    kind: z.literal("text"),
+    title: z.string().trim(),
+    body: z.string().trim(),
+});
+
+export const SetupRecipeBlock = z.object({
+    kind: z.literal("setup"),
+    subSetupId: z.uuid("Pick a setup"),
+});
+
+const SetupNewRecipeBlock = z.object({
+    kind: z.literal("newSetup"),
+    get setup(): z.ZodType<SetupCreateDTO, SetupCreateInput> {
+        return SetupCreate;
+    },
+});
+
+const uniqueSubSetups = (blocks: { kind: string; subSetupId?: string }[]) => {
+    const ids = blocks.flatMap((block) =>
+        block.kind === "setup" && block.subSetupId ? [block.subSetupId] : [],
+    );
+    return new Set(ids).size === ids.length;
+};
+
+const UNIQUE_SUB_SETUPS = "Each setup can only be used once";
+
+const SetupBlocks = z
+    .array(
+        z.discriminatedUnion("kind", [
+            SetupTextBlock,
+            SetupRecipeBlock,
+            SetupNewRecipeBlock,
+        ]),
+    )
+    .refine(uniqueSubSetups, UNIQUE_SUB_SETUPS);
 
 export const SetupCreate = z.object({
     name: z
@@ -65,7 +133,6 @@ export const SetupCreate = z.object({
             "Lowercase letters, digits and dashes",
         ),
     label: z.string().trim().min(1, "Give your setup a title"),
-    description: z.string().trim(),
     cookingDuration: z
         .number("Enter a duration")
         .int()
@@ -75,15 +142,11 @@ export const SetupCreate = z.object({
         .int()
         .min(0, "A duration cannot be negative"),
     capacity: z.number().int().min(1, "Serves at least one").nullable(),
-    dressing: z.string().trim().nullable(),
     isPublic: z.boolean().optional(),
     tagNames: z.array(TagName),
     ingredients: SetupIngredients.default([]),
-    subSetupIds: z.array(z.uuid()),
-    get newSubSetups(): z.ZodDefault<
-        z.ZodArray<z.ZodType<SetupCreateDTO, SetupCreateInput>>
-    > {
-        return z.array(SetupCreate).default([]);
+    get blocks(): z.ZodDefault<z.ZodType<SetupBlockDTO[], SetupBlockInput[]>> {
+        return SetupBlocks.default([]);
     },
 });
 
@@ -101,17 +164,26 @@ export const SetupCreateBody = SetupCreate.extend({
 
 /**
  * Body of `PATCH /setups/:id`. Every field is optional: omitted = unchanged.
- * `tagNames`, `ingredients` and `subSetupIds` replace the whole list. New
+ * `tagNames`, `ingredients` and `blocks` replace the whole list. New
  * sub-setups can only be created along with their parent (`POST`).
  */
 export const SetupUpdate = SetupCreate.omit({
     ingredients: true,
-    newSubSetups: true,
+    blocks: true,
 })
     .partial()
     .extend({
         // No `.default([])` here: an omitted list must stay unchanged.
         ingredients: SetupIngredients.optional(),
+        blocks: z
+            .array(
+                z.discriminatedUnion("kind", [
+                    SetupTextBlock,
+                    SetupRecipeBlock,
+                ]),
+            )
+            .refine(uniqueSubSetups, UNIQUE_SUB_SETUPS)
+            .optional(),
         publishDescendants: PublishDescendants,
     });
 

@@ -1,10 +1,12 @@
 import type { IngredientWithTags } from "@/api/ingredients";
 import { useI18n, useLocalizedResolver } from "@/i18n/i18n";
-import { slugify } from "@/utils/format";
+import { formatDuration, slugify, totalDuration } from "@/utils/format";
 import { zodResolver } from "@hookform/resolvers/zod";
 import type { Setup } from "@monsieurtis/linlin-interfaces/domain/setup.entity";
 import type { TagCatalog } from "@monsieurtis/linlin-interfaces/domain/tag.entity";
 import type {
+    SetupBlockDTO,
+    SetupBlockInput,
     SetupCreateDTO,
     SetupCreateInput,
 } from "@monsieurtis/linlin-interfaces/dto/setup.dto";
@@ -19,16 +21,14 @@ import {
     FormMessage,
 } from "@monsieurtis/ui/components/form";
 import { Input } from "@monsieurtis/ui/components/input";
-import { Textarea } from "@monsieurtis/ui/components/textarea";
-import { Loader2Icon, LockIcon } from "lucide-react";
+import { ClockIcon, Loader2Icon, LockIcon } from "lucide-react";
 import type { ReactNode } from "react";
 import { useState } from "react";
 import { useForm } from "react-hook-form";
+import { BlocksField, defaultBlocks } from "./components/blocks-field";
 import { IngredientsField } from "./components/ingredients-field";
-import { NewSubSetups } from "./components/new-sub-setups";
 import { MinutesInput } from "./components/number-inputs";
 import { PhotoPicker } from "./components/photo-picker";
-import { SubSetupPicker } from "./components/sub-setup-picker";
 import { TagMultiSelect } from "./components/tag-multi-select";
 import { VisibilityToggle } from "./components/visibility-toggle";
 
@@ -54,24 +54,39 @@ interface SetupFormProps {
     onCancel: () => void;
 }
 
-const DEFAULT_VALUES: SetupCreateInput = {
+const DEFAULT_VALUES: Omit<SetupCreateInput, "blocks"> = {
     name: "",
     label: "",
-    description: "",
     cookingDuration: 30,
     heatingDuration: 0,
     capacity: null,
-    dressing: null,
     isPublic: false,
     tagNames: [],
     ingredients: [],
-    subSetupIds: [],
-    newSubSetups: [],
 };
 
 const toNullableNumber = (value: string) =>
     value === "" ? null : Number(value);
-const toNullableText = (value: string) => (value.trim() === "" ? null : value);
+
+/** Text blocks left empty are not worth keeping, at any depth. */
+const withoutEmptyText = (blocks: SetupBlockDTO[]): SetupBlockDTO[] =>
+    blocks.flatMap((block): SetupBlockDTO[] => {
+        if (block.kind === "text") return block.body.trim() ? [block] : [];
+        if (block.kind === "setup") return [block];
+        return [
+            {
+                ...block,
+                setup: {
+                    ...block.setup,
+                    blocks: withoutEmptyText(block.setup.blocks),
+                },
+            },
+        ];
+    });
+
+/** Minutes, or 0 while the field is being typed in. */
+const minutes = (value: unknown) =>
+    typeof value === "number" && Number.isFinite(value) ? value : 0;
 
 /** A titled block of the form. */
 const Panel = ({ title, children }: { title: string; children: ReactNode }) => (
@@ -101,20 +116,51 @@ export const SetupForm = ({
     const resolver = useLocalizedResolver(zodResolver(SetupCreate));
     const form = useForm<SetupCreateInput, unknown, SetupCreateDTO>({
         resolver,
-        defaultValues: initialValues ?? DEFAULT_VALUES,
+        defaultValues: initialValues ?? {
+            ...DEFAULT_VALUES,
+            blocks: defaultBlocks(t),
+        },
     });
-    const notSelf = (setup: Setup) => setup.id !== setupId;
+    // Public ones first; the viewer's own public setups are in both lists.
+    const candidates = [
+        ...publicSetups,
+        ...privateSetups.filter(
+            (setup) => !publicSetups.some((other) => other.id === setup.id),
+        ),
+    ].filter((setup) => setup.id !== setupId);
+    const byId = new Map(candidates.map((setup) => [setup.id, setup]));
     const isPublic = form.watch("isPublic") === true;
-    const linkedPrivate = privateSetups.filter((setup) =>
-        form.watch("subSetupIds").includes(setup.id),
+    const blocks: SetupBlockInput[] = form.watch("blocks") ?? [];
+    const shownIds = blocks.flatMap((block) =>
+        block.kind === "setup" ? [block.subSetupId] : [],
     );
+    const linkedPrivate = privateSetups.filter((setup) =>
+        shownIds.includes(setup.id),
+    );
+    // Sub-recipes picked or being created, with their durations.
+    const subRecipeMinutes = blocks.flatMap((block) => {
+        if (block.kind === "newSetup") {
+            return [
+                minutes(block.setup.cookingDuration) +
+                    minutes(block.setup.heatingDuration),
+            ];
+        }
+        const setup = block.kind === "setup" && byId.get(block.subSetupId);
+        return setup ? [totalDuration(setup)] : [];
+    });
 
     return (
         <Form {...form}>
             <form
                 className="setup-form"
                 onSubmit={form.handleSubmit((setup) =>
-                    onSubmit({ setup, photos }),
+                    onSubmit({
+                        setup: {
+                            ...setup,
+                            blocks: withoutEmptyText(setup.blocks),
+                        },
+                        photos,
+                    }),
                 )}
                 noValidate
             >
@@ -245,6 +291,19 @@ export const SetupForm = ({
                             )}
                         />
                     </div>
+                    {subRecipeMinutes.length > 0 && (
+                        <p className="-mt-2 flex items-center gap-1.5 text-xs text-muted-foreground">
+                            <ClockIcon className="size-3.5" />
+                            {t.blocks.subRecipesSum(
+                                formatDuration(
+                                    subRecipeMinutes.reduce(
+                                        (sum, value) => sum + value,
+                                        0,
+                                    ),
+                                ),
+                            )}
+                        </p>
+                    )}
                 </Panel>
 
                 <Panel title={t.form.whatGoesIn}>
@@ -254,51 +313,22 @@ export const SetupForm = ({
                     />
                 </Panel>
 
-                <Panel title={t.form.method}>
-                    <FormField
-                        control={form.control}
-                        name="description"
-                        render={({ field }) => (
-                            <FormItem>
-                                <FormControl>
-                                    <Textarea
-                                        {...field}
-                                        rows={6}
-                                        aria-label={t.form.method}
-                                        placeholder={t.form.methodPlaceholder}
-                                    />
-                                </FormControl>
-                                <FormMessage />
-                            </FormItem>
-                        )}
+                <Panel title={t.blocks.title}>
+                    <BlocksField
+                        mode={mode}
+                        setups={candidates}
+                        tagCatalog={tagCatalog}
+                        ingredients={ingredients}
                     />
-                    <FormField
-                        control={form.control}
-                        name="dressing"
-                        render={({ field }) => (
-                            <FormItem>
-                                <FormLabel>{t.form.dressing}</FormLabel>
-                                <FormControl>
-                                    <Textarea
-                                        name={field.name}
-                                        ref={field.ref}
-                                        onBlur={field.onBlur}
-                                        rows={2}
-                                        placeholder={t.form.dressingPlaceholder}
-                                        value={field.value ?? ""}
-                                        onChange={(event) =>
-                                            field.onChange(
-                                                toNullableText(
-                                                    event.target.value,
-                                                ),
-                                            )
-                                        }
-                                    />
-                                </FormControl>
-                                <FormMessage />
-                            </FormItem>
-                        )}
-                    />
+                    {isPublic && linkedPrivate.length > 0 && (
+                        <p className="text-xs text-muted-foreground">
+                            <LockIcon className="mr-1 inline size-3" />
+                            {t.form.linkedPrivate(
+                                linkedPrivate.map((s) => s.label).join(", "),
+                                linkedPrivate.length,
+                            )}
+                        </p>
+                    )}
                 </Panel>
 
                 <Panel title={t.form.inTheIndex}>
@@ -319,45 +349,6 @@ export const SetupForm = ({
                             </FormItem>
                         )}
                     />
-                    <FormField
-                        control={form.control}
-                        name="subSetupIds"
-                        render={({ field }) => (
-                            <FormItem>
-                                <FormLabel>{t.form.madeWith}</FormLabel>
-                                <FormControl>
-                                    <SubSetupPicker
-                                        publicSetups={publicSetups.filter(
-                                            notSelf,
-                                        )}
-                                        privateSetups={privateSetups.filter(
-                                            notSelf,
-                                        )}
-                                        value={field.value}
-                                        onChange={field.onChange}
-                                    />
-                                </FormControl>
-                                {isPublic && linkedPrivate.length > 0 && (
-                                    <p className="text-xs text-muted-foreground">
-                                        <LockIcon className="mr-1 inline size-3" />
-                                        {t.form.linkedPrivate(
-                                            linkedPrivate
-                                                .map((s) => s.label)
-                                                .join(", "),
-                                            linkedPrivate.length,
-                                        )}
-                                    </p>
-                                )}
-                                <FormMessage />
-                            </FormItem>
-                        )}
-                    />
-                    {!editing && (
-                        <NewSubSetups
-                            tagCatalog={tagCatalog}
-                            ingredients={ingredients}
-                        />
-                    )}
                 </Panel>
 
                 {!editing && (

@@ -11,7 +11,7 @@ import type {
 } from "@monsieurtis/linlin-interfaces/domain/tambouille.entity";
 
 export type PlanSetup = Setup &
-    Pick<SetupRelations, "ingredients" | "subSetups">;
+    Pick<SetupRelations, "ingredients" | "subSetups" | "blocks">;
 
 /**
  * Units used for things you keep in the cupboard (spices, salt, oil…): an
@@ -68,6 +68,7 @@ const toSetup = (setup: PlanSetup): Setup => {
     const copy: Partial<PlanSetup> = { ...setup };
     delete copy.ingredients;
     delete copy.subSetups;
+    delete copy.blocks;
     return copy as Setup;
 };
 
@@ -132,6 +133,7 @@ export const buildTambouillePlan = (
                 ...item,
                 quantity: round(item.quantity * times),
             })),
+            textBlocks: setup.blocks.filter((block) => block.kind === "text"),
             subSetups: childrenOf(setup).map((child) =>
                 toSetup(byId.get(child.id)!),
             ),

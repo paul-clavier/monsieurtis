@@ -67,7 +67,7 @@ export class TambouilleUseCases {
                     visibleTo: viewer!.userId,
                 },
             ],
-            include: ["ingredients", "subSetups"],
+            include: ["ingredients", "subSetups", "blocks"],
         });
         return {
             ...tambouille,

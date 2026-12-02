@@ -130,25 +130,23 @@ export const CookingSteps = ({
                                         )}
                                     >
                                         <div className="flex flex-col gap-4">
-                                            <div>
-                                                <h3 className="eyebrow mb-1">
-                                                    {t.detail.method}
-                                                </h3>
+                                            {step.textBlocks.length === 0 && (
                                                 <p className="prose-body">
-                                                    {setup.description ||
-                                                        t.detail.noMethod}
+                                                    {t.detail.noMethod}
                                                 </p>
-                                            </div>
-                                            {setup.dressing && (
-                                                <div>
-                                                    <h3 className="eyebrow mb-1">
-                                                        {t.detail.dressing}
-                                                    </h3>
+                                            )}
+                                            {step.textBlocks.map((block) => (
+                                                <div key={block.id}>
+                                                    {block.title && (
+                                                        <h3 className="eyebrow mb-1">
+                                                            {block.title}
+                                                        </h3>
+                                                    )}
                                                     <p className="prose-body">
-                                                        {setup.dressing}
+                                                        {block.body}
                                                     </p>
                                                 </div>
-                                            )}
+                                            ))}
                                         </div>
                                         {step.ingredients.length > 0 && (
                                             <div>
