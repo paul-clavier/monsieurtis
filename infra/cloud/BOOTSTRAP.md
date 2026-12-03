@@ -80,6 +80,7 @@ Provisions the Civo Object Store bucket that holds every other root's state. Wal
 ```bash
 cd infra/bootstrap
 export CIVO_TOKEN=$(op read "op://MonsieurTis/civo.CIVO_TOKEN/password")
+export TF_VAR_civo_token=$CIVO_TOKEN
 tofu init                                          # local state
 tofu apply
 # Capture credentials BEFORE backend migration:

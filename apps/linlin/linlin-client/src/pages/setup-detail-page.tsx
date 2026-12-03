@@ -1,42 +1,162 @@
 import { setupQueryOptions } from "@/api/setups";
 import { SetupMeta } from "@/blocks/components/setup-meta";
 import { SetupPreview } from "@/blocks/components/setup-preview";
-import { TagGroups } from "@/blocks/components/tag-groups";
+import { TagChips } from "@/blocks/components/tag-chips";
 import { VisibilityBadge } from "@/blocks/components/visibility-badge";
 import { PhotoGallery } from "@/blocks/photo-gallery";
 import { VisibilityControl } from "@/blocks/visibility-control";
-import { formatDuration } from "@/utils/format";
-import type { Setup } from "@monsieurtis/linlin-interfaces/domain/setup.entity";
+import { ingredientLabel, unitLabel, useI18n } from "@/i18n/i18n";
+import type {
+    Setup,
+    SetupRelations,
+} from "@monsieurtis/linlin-interfaces/domain/setup.entity";
 import { useAuth } from "@monsieurtis/ory-react";
 import { Button } from "@monsieurtis/ui/components/button";
 import { useSuspenseQuery } from "@tanstack/react-query";
 import { getRouteApi, Link } from "@tanstack/react-router";
-import { ArrowLeftIcon } from "lucide-react";
+import { ArrowLeftIcon, PencilIcon } from "lucide-react";
+import type { ReactNode } from "react";
 
 const route = getRouteApi("/setups/$setupId");
 
-const SetupLinks = ({ title, setups }: { title: string; setups: Setup[] }) =>
-    setups.length === 0 ? null : (
-        <section>
-            <h2 className="form-section-title">{title}</h2>
-            <ul className="setup-links">
-                {setups.map((setup) => (
-                    <li key={setup.id}>
-                        <Link
-                            to="/setups/$setupId"
-                            params={{ setupId: setup.id }}
-                        >
-                            <span>{setup.label}</span>
-                            <span className="leader" />
-                            <span className="text-muted-foreground">
-                                {formatDuration(setup.time)}
-                            </span>
-                        </Link>
-                    </li>
-                ))}
-            </ul>
-        </section>
+type SetupWithIngredients = Setup & Pick<SetupRelations, "ingredients">;
+
+/** Quantities on the left, as in a recipe book. */
+const BookIngredients = ({
+    items,
+}: {
+    items: SetupWithIngredients["ingredients"];
+}) => {
+    const { t, lang } = useI18n();
+    if (items.length === 0) return <div aria-hidden />;
+    return (
+        <dl className="book-ingredients" aria-label={t.detail.ingredients}>
+            {items.map((item) => (
+                <div key={item.ingredientId}>
+                    <dt>
+                        {item.quantity} {unitLabel(item.unit, t)}
+                    </dt>
+                    <dd>{ingredientLabel(item.ingredient, lang)}</dd>
+                </div>
+            ))}
+        </dl>
     );
+};
+
+const BookSection = ({
+    title,
+    items = [],
+    children,
+}: {
+    title: ReactNode;
+    items?: SetupWithIngredients["ingredients"];
+    children: ReactNode;
+}) => (
+    <section className="book-section">
+        <BookIngredients items={items} />
+        <div className="book-body">
+            {title && <h2 className="book-title">{title}</h2>}
+            {children}
+        </div>
+    </section>
+);
+
+/** A sub-recipe written out: its ingredients, then its own write-up. */
+const SubRecipeSection = ({ subSetupId }: { subSetupId: string }) => {
+    const { data: sub } = useSuspenseQuery(setupQueryOptions(subSetupId));
+    const { t } = useI18n();
+    const texts = sub.blocks.filter((block) => block.kind === "text");
+    const nested = sub.blocks.flatMap((block) =>
+        block.kind === "setup" ? [block.subSetup] : [],
+    );
+    return (
+        <BookSection
+            items={sub.ingredients}
+            title={
+                <Link to="/setups/$setupId" params={{ setupId: sub.id }}>
+                    {sub.label}
+                </Link>
+            }
+        >
+            {nested.length > 0 && (
+                <p className="book-with">
+                    {t.detail.with}{" "}
+                    {nested.map((setup, index) => (
+                        <span key={setup.id}>
+                            {index > 0 && ", "}
+                            <Link
+                                to="/setups/$setupId"
+                                params={{ setupId: setup.id }}
+                            >
+                                {setup.label}
+                            </Link>
+                        </span>
+                    ))}
+                </p>
+            )}
+            {texts.length === 0 && (
+                <p className="book-text text-muted-foreground">
+                    {t.detail.noMethod}
+                </p>
+            )}
+            {texts.map((block) => (
+                <p key={block.id} className="book-text">
+                    {texts.length > 1 && block.title && (
+                        <span className="book-subtitle">{block.title}. </span>
+                    )}
+                    {block.body}
+                </p>
+            ))}
+        </BookSection>
+    );
+};
+
+/**
+ * The write-up, laid out like a recipe book: each sub-recipe with its
+ * ingredients alongside, text sections in between. The setup's own
+ * ingredients go alongside its first text section.
+ */
+const BookBody = ({
+    setup,
+}: {
+    setup: SetupWithIngredients & Pick<SetupRelations, "blocks">;
+}) => {
+    const { t } = useI18n();
+    const firstText = setup.blocks.find((block) => block.kind === "text");
+    return (
+        <div className="book">
+            {!firstText && setup.ingredients.length > 0 && (
+                <BookSection
+                    title={t.detail.ingredients}
+                    items={setup.ingredients}
+                >
+                    {null}
+                </BookSection>
+            )}
+            {setup.blocks.map((block) =>
+                block.kind === "text" ? (
+                    <BookSection
+                        key={block.id}
+                        title={block.title}
+                        items={block === firstText ? setup.ingredients : []}
+                    >
+                        <p className="book-text">{block.body}</p>
+                    </BookSection>
+                ) : (
+                    <SubRecipeSection
+                        key={block.id}
+                        subSetupId={block.subSetupId}
+                    />
+                ),
+            )}
+            {setup.blocks.length === 0 && setup.ingredients.length === 0 && (
+                <p className="book-text text-muted-foreground">
+                    {t.detail.noMethod}
+                </p>
+            )}
+        </div>
+    );
+};
 
 export const SetupDetailPage = () => {
     const { setupId } = route.useParams();
@@ -44,21 +164,40 @@ export const SetupDetailPage = () => {
     const { user } = useAuth();
     const isOwner = user?.sub === setup.ownerId;
     const isRoot = setup.parentSetups.length === 0;
+    const { t } = useI18n();
 
     return (
         <div className="flex flex-col gap-6">
             <Button variant="link" className="self-start px-0" asChild>
                 <Link to="/">
                     <ArrowLeftIcon />
-                    Back to the index
+                    {t.common.backToIndex}
                 </Link>
             </Button>
             <article className="surface sheet">
                 <header className="flex flex-col items-center gap-4 text-center">
                     <div className="flex flex-wrap items-center justify-center gap-2">
-                        {isRoot && <span className="root-tag">Root setup</span>}
-                        <VisibilityBadge setup={setup} />
-                        {isOwner && <VisibilityControl setup={setup} />}
+                        {isRoot && (
+                            <span className="root-tag">
+                                {t.detail.rootSetup}
+                            </span>
+                        )}
+                        {isOwner ? (
+                            <VisibilityControl setup={setup} />
+                        ) : (
+                            <VisibilityBadge setup={setup} />
+                        )}
+                        {isOwner && (
+                            <Button size="sm" variant="outline" asChild>
+                                <Link
+                                    to="/setups/$setupId/edit"
+                                    params={{ setupId: setup.id }}
+                                >
+                                    <PencilIcon />
+                                    {t.detail.edit}
+                                </Link>
+                            </Button>
+                        )}
                     </div>
                     <h1 className="heading">{setup.label}</h1>
                     <p className="font-mono text-xs text-muted-foreground">
@@ -70,65 +209,30 @@ export const SetupDetailPage = () => {
                         className="justify-center"
                     />
                     {setup.tags.length > 0 && (
-                        <TagGroups
+                        <TagChips
                             tags={setup.tags}
+                            variant="nested"
                             linked
-                            className="justify-center"
+                            className="mx-auto w-fit"
                         />
                     )}
                 </header>
 
-                <div className="mt-8 grid gap-10 md:grid-cols-[1fr_16rem]">
-                    <div className="flex flex-col gap-8">
-                        <section>
-                            <h2 className="form-section-title">Method</h2>
-                            <p className="prose-body">
-                                {setup.description ||
-                                    "No method written down yet."}
-                            </p>
-                        </section>
-                        {setup.dressing && (
-                            <section>
-                                <h2 className="form-section-title">Dressing</h2>
-                                <p className="prose-body">{setup.dressing}</p>
-                            </section>
-                        )}
-                        <PhotoGallery
-                            setupId={setup.id}
-                            label={setup.label}
-                            photos={setup.photos}
-                            isPrivate={!setup.isPublic}
-                            editable={isOwner}
-                        />
-                    </div>
-                    <aside className="flex flex-col gap-8">
-                        {setup.ingredients.length > 0 && (
-                            <section>
-                                <h2 className="form-section-title">
-                                    Ingredients
-                                </h2>
-                                <ul className="setup-links">
-                                    {setup.ingredients.map((item) => (
-                                        <li key={item.ingredientId}>
-                                            <span>{item.ingredient.label}</span>
-                                            <span className="leader" />
-                                            <span className="text-muted-foreground">
-                                                {item.quantity} {item.unit}
-                                            </span>
-                                        </li>
-                                    ))}
-                                </ul>
-                            </section>
-                        )}
-                        <SetupLinks
-                            title="Made with"
-                            setups={setup.subSetups}
-                        />
-                    </aside>
+                <div className="mt-10 flex flex-col gap-10">
+                    <BookBody setup={setup} />
+                    <PhotoGallery
+                        setupId={setup.id}
+                        label={setup.label}
+                        photos={setup.photos}
+                        isPrivate={!setup.isPublic}
+                        editable={isOwner}
+                    />
                 </div>
                 {setup.parentSetups.length > 0 && (
                     <section className="mt-10">
-                        <h2 className="form-section-title">Used in</h2>
+                        <h2 className="form-section-title">
+                            {t.detail.usedIn}
+                        </h2>
                         <div className="setup-previews">
                             {setup.parentSetups.map((parent) => (
                                 <SetupPreview key={parent.id} setup={parent} />

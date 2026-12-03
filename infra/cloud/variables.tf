@@ -1,6 +1,12 @@
 ################################
 #             CIVO.            #
 ################################
+variable "civo_token" {
+  description = "Civo API token, the same one the civo provider reads from CIVO_TOKEN. Used to read the cluster's kubeconfig (providers.tf)."
+  type        = string
+  sensitive   = true
+}
+
 variable "civo_region" {
   description = "Civo region code (FRA1, LON1, NYC1, ...)."
   type        = string
@@ -126,15 +132,24 @@ variable "apps" {
     - `buckets` Object Store buckets to create, named `<app>-<name>`. They
                 share one credential, delivered as the `platform-object-store`
                 Secret in the app namespace.
+    - `db_backup` Give the app a `<app>/` prefix in the shared database backup
+                bucket, delivered as the `platform-db-backup` Secret.
   EOT
   type = map(object({
-    buckets = optional(list(string), [])
+    buckets   = optional(list(string), [])
+    db_backup = optional(bool, false)
   }))
   default = {
-    linlin = { buckets = ["photos"] }
+    linlin = { buckets = ["photos"], db_backup = true }
   }
   validation {
     condition     = alltrue([for app in keys(var.apps) : can(regex("^[a-z][a-z0-9-]{1,30}$", app))])
     error_message = "App ids must match ^[a-z][a-z0-9-]{1,30}$ (they become namespace and bucket names)."
   }
+}
+
+variable "db_backup_bucket" {
+  description = "Object Store bucket holding every app's CNPG backups (one `<app>/` prefix each). Must be unique within the region."
+  type        = string
+  default     = "monsieurtis-db-backups"
 }

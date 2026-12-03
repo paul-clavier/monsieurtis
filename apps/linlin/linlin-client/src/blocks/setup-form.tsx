@@ -1,8 +1,12 @@
-import { slugify } from "@/utils/format";
+import type { IngredientWithTags } from "@/api/ingredients";
+import { useI18n, useLocalizedResolver } from "@/i18n/i18n";
+import { formatDuration, slugify, totalDuration } from "@/utils/format";
 import { zodResolver } from "@hookform/resolvers/zod";
 import type { Setup } from "@monsieurtis/linlin-interfaces/domain/setup.entity";
-import type { Tag } from "@monsieurtis/linlin-interfaces/domain/tag.entity";
+import type { TagCatalog } from "@monsieurtis/linlin-interfaces/domain/tag.entity";
 import type {
+    SetupBlockDTO,
+    SetupBlockInput,
     SetupCreateDTO,
     SetupCreateInput,
 } from "@monsieurtis/linlin-interfaces/dto/setup.dto";
@@ -11,22 +15,22 @@ import { Button } from "@monsieurtis/ui/components/button";
 import {
     Form,
     FormControl,
-    FormDescription,
     FormField,
     FormItem,
     FormLabel,
     FormMessage,
 } from "@monsieurtis/ui/components/form";
 import { Input } from "@monsieurtis/ui/components/input";
-import { Switch } from "@monsieurtis/ui/components/switch";
-import { Textarea } from "@monsieurtis/ui/components/textarea";
-import { GlobeIcon, Loader2Icon, LockIcon } from "lucide-react";
+import { ClockIcon, Loader2Icon, LockIcon } from "lucide-react";
+import type { ReactNode } from "react";
 import { useState } from "react";
 import { useForm } from "react-hook-form";
-import { NewSubSetups } from "./components/new-sub-setups";
+import { BlocksField, defaultBlocks } from "./components/blocks-field";
+import { IngredientsField } from "./components/ingredients-field";
+import { MinutesInput } from "./components/number-inputs";
 import { PhotoPicker } from "./components/photo-picker";
-import { SubSetupPicker } from "./components/sub-setup-picker";
-import { TagInput } from "./components/tag-input";
+import { TagMultiSelect } from "./components/tag-multi-select";
+import { VisibilityToggle } from "./components/visibility-toggle";
 
 export interface SetupFormSubmit {
     setup: SetupCreateDTO;
@@ -34,73 +38,158 @@ export interface SetupFormSubmit {
 }
 
 interface SetupFormProps {
+    /** `edit`: prefilled, slug kept, no new sub-setups nor photos. */
+    mode?: "create" | "edit";
+    /** Prefill (edit mode). */
+    initialValues?: SetupCreateInput;
+    /** The setup being edited: never offered as its own sub-setup. */
+    setupId?: string;
     publicSetups: Setup[];
     privateSetups: Setup[];
-    tags: Tag[];
+    /** Every tag, to pick from. */
+    tagCatalog: TagCatalog;
+    ingredients: IngredientWithTags[];
     submitting: boolean;
     onSubmit: (values: SetupFormSubmit) => void;
     onCancel: () => void;
 }
 
-const DEFAULT_VALUES: SetupCreateInput = {
+const DEFAULT_VALUES: Omit<SetupCreateInput, "blocks"> = {
     name: "",
     label: "",
-    description: "",
-    time: 30,
+    cookingDuration: 30,
+    heatingDuration: 0,
     capacity: null,
-    dressing: null,
     isPublic: false,
     tagNames: [],
-    subSetupIds: [],
-    newSubSetups: [],
+    ingredients: [],
 };
 
 const toNullableNumber = (value: string) =>
     value === "" ? null : Number(value);
-const toNullableText = (value: string) => (value.trim() === "" ? null : value);
+
+/** Text blocks left empty are not worth keeping, at any depth. */
+const withoutEmptyText = (blocks: SetupBlockDTO[]): SetupBlockDTO[] =>
+    blocks.flatMap((block): SetupBlockDTO[] => {
+        if (block.kind === "text") return block.body.trim() ? [block] : [];
+        if (block.kind === "setup") return [block];
+        return [
+            {
+                ...block,
+                setup: {
+                    ...block.setup,
+                    blocks: withoutEmptyText(block.setup.blocks),
+                },
+            },
+        ];
+    });
+
+/** Minutes, or 0 while the field is being typed in. */
+const minutes = (value: unknown) =>
+    typeof value === "number" && Number.isFinite(value) ? value : 0;
+
+/** A titled block of the form. */
+const Panel = ({ title, children }: { title: string; children: ReactNode }) => (
+    <section className="form-panel">
+        <h2 className="form-panel-title">{title}</h2>
+        {children}
+    </section>
+);
 
 export const SetupForm = ({
+    mode = "create",
+    initialValues,
+    setupId,
     publicSetups,
     privateSetups,
-    tags,
+    tagCatalog,
+    ingredients,
     submitting,
     onSubmit,
     onCancel,
 }: SetupFormProps) => {
     const [photos, setPhotos] = useState<File[]>([]);
-    const [slugTouched, setSlugTouched] = useState(false);
+    const editing = mode === "edit";
+    const { t } = useI18n();
+    // Editing keeps the slug: links to the setup may already be shared.
+    const [slugTouched, setSlugTouched] = useState(editing);
+    const resolver = useLocalizedResolver(zodResolver(SetupCreate));
     const form = useForm<SetupCreateInput, unknown, SetupCreateDTO>({
-        resolver: zodResolver(SetupCreate),
-        defaultValues: DEFAULT_VALUES,
+        resolver,
+        defaultValues: initialValues ?? {
+            ...DEFAULT_VALUES,
+            blocks: defaultBlocks(t),
+        },
     });
+    // Public ones first; the viewer's own public setups are in both lists.
+    const candidates = [
+        ...publicSetups,
+        ...privateSetups.filter(
+            (setup) => !publicSetups.some((other) => other.id === setup.id),
+        ),
+    ].filter((setup) => setup.id !== setupId);
+    const byId = new Map(candidates.map((setup) => [setup.id, setup]));
     const isPublic = form.watch("isPublic") === true;
-    const linkedPrivate = privateSetups.filter((setup) =>
-        form.watch("subSetupIds").includes(setup.id),
+    const blocks: SetupBlockInput[] = form.watch("blocks") ?? [];
+    const shownIds = blocks.flatMap((block) =>
+        block.kind === "setup" ? [block.subSetupId] : [],
     );
+    const linkedPrivate = privateSetups.filter((setup) =>
+        shownIds.includes(setup.id),
+    );
+    // Sub-recipes picked or being created, with their durations.
+    const subRecipeMinutes = blocks.flatMap((block) => {
+        if (block.kind === "newSetup") {
+            return [
+                minutes(block.setup.cookingDuration) +
+                    minutes(block.setup.heatingDuration),
+            ];
+        }
+        const setup = block.kind === "setup" && byId.get(block.subSetupId);
+        return setup ? [totalDuration(setup)] : [];
+    });
 
     return (
         <Form {...form}>
             <form
                 className="setup-form"
                 onSubmit={form.handleSubmit((setup) =>
-                    onSubmit({ setup, photos }),
+                    onSubmit({
+                        setup: {
+                            ...setup,
+                            blocks: withoutEmptyText(setup.blocks),
+                        },
+                        photos,
+                    }),
                 )}
                 noValidate
             >
-                <section className="form-section">
-                    <h2 className="form-section-title">The basics</h2>
+                {/* Pinned to the sheet's top-right corner (see .sheet). */}
+                <FormField
+                    control={form.control}
+                    name="isPublic"
+                    render={({ field }) => (
+                        <VisibilityToggle
+                            className="setup-form-visibility"
+                            isPublic={field.value === true}
+                            onChange={field.onChange}
+                        />
+                    )}
+                />
+
+                <Panel title={t.form.basics}>
                     <FormField
                         control={form.control}
                         name="label"
                         render={({ field }) => (
                             <FormItem>
-                                <FormLabel>Title</FormLabel>
+                                <FormLabel>{t.form.title}</FormLabel>
                                 <FormControl>
                                     <Input
                                         {...field}
                                         className="title-input"
-                                        placeholder="Grandma's tomato sauce"
-                                        autoFocus
+                                        placeholder={t.form.titlePlaceholder}
+                                        autoFocus={!editing}
                                         onChange={(event) => {
                                             field.onChange(event);
                                             if (!slugTouched) {
@@ -126,84 +215,63 @@ export const SetupForm = ({
                         name="name"
                         render={({ field }) => (
                             <FormItem>
-                                <FormLabel>Slug</FormLabel>
+                                <FormLabel>{t.form.slug}</FormLabel>
                                 <FormControl>
                                     <Input
                                         {...field}
-                                        className="font-mono"
-                                        placeholder="grandmas-tomato-sauce"
+                                        className="font-mono text-sm"
+                                        placeholder={slugify(
+                                            t.form.titlePlaceholder,
+                                        )}
                                         onChange={(event) => {
                                             setSlugTouched(true);
                                             field.onChange(event);
                                         }}
                                     />
                                 </FormControl>
-                                <FormDescription>
-                                    Unique name in the book, filled from the
-                                    title.
-                                </FormDescription>
                                 <FormMessage />
                             </FormItem>
                         )}
                     />
-                    <FormField
-                        control={form.control}
-                        name="description"
-                        render={({ field }) => (
-                            <FormItem>
-                                <FormLabel>Method</FormLabel>
-                                <FormControl>
-                                    <Textarea
-                                        {...field}
-                                        rows={6}
-                                        placeholder="Sweat the onions, add the tomatoes, let it bubble gently…"
-                                    />
-                                </FormControl>
-                                <FormMessage />
-                            </FormItem>
+                    <div className="duration-grid grid grid-cols-3 gap-3 sm:gap-4">
+                        {(["cookingDuration", "heatingDuration"] as const).map(
+                            (name) => (
+                                <FormField
+                                    key={name}
+                                    control={form.control}
+                                    name={name}
+                                    render={({ field, fieldState }) => (
+                                        <FormItem>
+                                            <FormLabel>
+                                                {name === "cookingDuration"
+                                                    ? t.form.cookingShort
+                                                    : t.form.heatingShort}
+                                            </FormLabel>
+                                            <FormControl>
+                                                <MinutesInput
+                                                    {...field}
+                                                    aria-invalid={
+                                                        !!fieldState.error
+                                                    }
+                                                />
+                                            </FormControl>
+                                            <FormMessage />
+                                        </FormItem>
+                                    )}
+                                />
+                            ),
                         )}
-                    />
-                    <div className="grid gap-6 sm:grid-cols-2">
-                        <FormField
-                            control={form.control}
-                            name="time"
-                            render={({ field }) => (
-                                <FormItem>
-                                    <FormLabel>Time (minutes)</FormLabel>
-                                    <FormControl>
-                                        <Input
-                                            type="number"
-                                            min={0}
-                                            step={5}
-                                            name={field.name}
-                                            ref={field.ref}
-                                            onBlur={field.onBlur}
-                                            value={
-                                                Number.isNaN(field.value)
-                                                    ? ""
-                                                    : field.value
-                                            }
-                                            onChange={(event) =>
-                                                field.onChange(
-                                                    event.target.valueAsNumber,
-                                                )
-                                            }
-                                        />
-                                    </FormControl>
-                                    <FormMessage />
-                                </FormItem>
-                            )}
-                        />
                         <FormField
                             control={form.control}
                             name="capacity"
                             render={({ field }) => (
                                 <FormItem>
-                                    <FormLabel>Serves</FormLabel>
+                                    <FormLabel>{t.form.serves}</FormLabel>
                                     <FormControl>
                                         <Input
                                             type="number"
                                             min={1}
+                                            inputMode="numeric"
                                             placeholder="—"
                                             name={field.name}
                                             ref={field.ref}
@@ -223,139 +291,79 @@ export const SetupForm = ({
                             )}
                         />
                     </div>
-                    <FormField
-                        control={form.control}
-                        name="dressing"
-                        render={({ field }) => (
-                            <FormItem>
-                                <FormLabel>Dressing</FormLabel>
-                                <FormControl>
-                                    <Textarea
-                                        name={field.name}
-                                        ref={field.ref}
-                                        onBlur={field.onBlur}
-                                        rows={2}
-                                        placeholder="A few basil leaves, a thread of olive oil…"
-                                        value={field.value ?? ""}
-                                        onChange={(event) =>
-                                            field.onChange(
-                                                toNullableText(
-                                                    event.target.value,
-                                                ),
-                                            )
-                                        }
-                                    />
-                                </FormControl>
-                                <FormDescription>
-                                    How it is plated and finished.
-                                </FormDescription>
-                                <FormMessage />
-                            </FormItem>
-                        )}
-                    />
-                </section>
-
-                <section className="form-section">
-                    <h2 className="form-section-title">Who can see it</h2>
-                    <FormField
-                        control={form.control}
-                        name="isPublic"
-                        render={({ field }) => (
-                            <FormItem className="flex flex-row items-start gap-3">
-                                <FormControl>
-                                    <Switch
-                                        checked={field.value === true}
-                                        onCheckedChange={field.onChange}
-                                    />
-                                </FormControl>
-                                <div className="flex flex-col gap-1">
-                                    <FormLabel className="flex items-center gap-1.5">
-                                        {field.value ? (
-                                            <GlobeIcon className="size-4" />
-                                        ) : (
-                                            <LockIcon className="size-4" />
-                                        )}
-                                        {field.value ? "Public" : "Private"}
-                                    </FormLabel>
-                                    <FormDescription>
-                                        {field.value
-                                            ? "Anyone can read it, even without signing in. Everything it is made with must be public too, including the sub-setups created below."
-                                            : "Only you can see it."}
-                                    </FormDescription>
-                                </div>
-                            </FormItem>
-                        )}
-                    />
-                    {isPublic && linkedPrivate.length > 0 && (
-                        <p className="text-sm text-muted-foreground">
-                            <LockIcon className="mr-1 inline size-3.5" />
-                            {linkedPrivate.map((s) => s.label).join(", ")}{" "}
-                            {linkedPrivate.length === 1 ? "is" : "are"} private:
-                            you will be asked to make{" "}
-                            {linkedPrivate.length === 1 ? "it" : "them"} public
-                            when saving.
+                    {subRecipeMinutes.length > 0 && (
+                        <p className="-mt-2 flex items-center gap-1.5 text-xs text-muted-foreground">
+                            <ClockIcon className="size-3.5" />
+                            {t.blocks.subRecipesSum(
+                                formatDuration(
+                                    subRecipeMinutes.reduce(
+                                        (sum, value) => sum + value,
+                                        0,
+                                    ),
+                                ),
+                            )}
                         </p>
                     )}
-                </section>
+                </Panel>
 
-                <section className="form-section">
-                    <h2 className="form-section-title">In the index</h2>
+                <Panel title={t.form.whatGoesIn}>
+                    <IngredientsField
+                        ingredients={ingredients}
+                        tagCatalog={tagCatalog}
+                    />
+                </Panel>
+
+                <Panel title={t.blocks.title}>
+                    <BlocksField
+                        mode={mode}
+                        setups={candidates}
+                        tagCatalog={tagCatalog}
+                        ingredients={ingredients}
+                    />
+                    {isPublic && linkedPrivate.length > 0 && (
+                        <p className="text-xs text-muted-foreground">
+                            <LockIcon className="mr-1 inline size-3" />
+                            {t.form.linkedPrivate(
+                                linkedPrivate.map((s) => s.label).join(", "),
+                                linkedPrivate.length,
+                            )}
+                        </p>
+                    )}
+                </Panel>
+
+                <Panel title={t.form.inTheIndex}>
                     <FormField
                         control={form.control}
                         name="tagNames"
                         render={({ field }) => (
                             <FormItem>
-                                <FormLabel>Tags</FormLabel>
+                                <FormLabel>{t.form.tags}</FormLabel>
                                 <FormControl>
-                                    <TagInput
+                                    <TagMultiSelect
                                         value={field.value}
                                         onChange={field.onChange}
-                                        suggestions={tags}
+                                        catalog={tagCatalog}
                                     />
                                 </FormControl>
                                 <FormMessage />
                             </FormItem>
                         )}
                     />
-                    <FormField
-                        control={form.control}
-                        name="subSetupIds"
-                        render={({ field }) => (
-                            <FormItem>
-                                <FormLabel>Made with</FormLabel>
-                                <FormControl>
-                                    <SubSetupPicker
-                                        publicSetups={publicSetups}
-                                        privateSetups={privateSetups}
-                                        value={field.value}
-                                        onChange={field.onChange}
-                                    />
-                                </FormControl>
-                                <FormDescription>
-                                    Existing setups this one is built from.
-                                </FormDescription>
-                                <FormMessage />
-                            </FormItem>
-                        )}
-                    />
-                    <div className="flex flex-col gap-3">
-                        <span className="eyebrow">Or create new ones here</span>
-                        <NewSubSetups tags={tags} />
-                    </div>
-                </section>
+                </Panel>
 
-                <section className="form-section">
-                    <h2 className="form-section-title">Photos</h2>
-                    <PhotoPicker value={photos} onChange={setPhotos} />
-                </section>
+                {!editing && (
+                    <Panel title={t.form.photos}>
+                        <PhotoPicker value={photos} onChange={setPhotos} />
+                    </Panel>
+                )}
 
                 <div className="flex justify-end gap-3">
                     <Button type="button" variant="ghost" onClick={onCancel}>
-                        Cancel
+                        {t.common.cancel}
                     </Button>
                     <Button type="submit" size="lg" disabled={submitting}>
                         {submitting && <Loader2Icon className="animate-spin" />}
-                        Write it in the book
+                        {editing ? t.form.save : t.form.create}
                     </Button>
                 </div>
             </form>

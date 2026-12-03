@@ -22,6 +22,8 @@ export const Route = createFileRoute("/")({
         Promise.all([
             queryClient.ensureQueryData(setupListQueryOptions(deps)),
             queryClient.ensureQueryData(tagsQueryOptions()),
+            // Cards nest the tags of a setup within the whole vocabulary.
+            queryClient.ensureQueryData(tagsQueryOptions("all")),
             queryClient.ensureQueryData(viewsQueryOptions()),
         ]),
     pendingComponent: SetupsPagePending,

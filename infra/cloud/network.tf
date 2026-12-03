@@ -67,7 +67,11 @@ resource "civo_instance" "exit_node" {
 
   # cloud-init only runs once on first boot; do not recreate the VPS
   # when the (single-use) auth key rotates in state.
+  # `volume_type`: Civo reports "standard" while the config leaves it unset,
+  # so every plan showed an in-place change. Any pending change here defers the
+  # kubeconfig read in providers.tf (cluster -> firewall -> exit node) and
+  # leaves the kubernetes providers without a config at plan time.
   lifecycle {
-    ignore_changes = [script]
+    ignore_changes = [script, volume_type]
   }
 }

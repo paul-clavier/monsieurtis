@@ -38,6 +38,7 @@ import { z } from "zod";
 
 const RELATION_KEYS = [
     "ingredients",
+    "blocks",
     "subSetups",
     "parentSetups",
     "tags",
@@ -46,7 +47,8 @@ const RELATION_KEYS = [
 const SORT_FIELDS = [
     "name",
     "label",
-    "time",
+    "cookingDuration",
+    "heatingDuration",
     "capacity",
 ] as const satisfies ReadonlyArray<keyof Setup>;
 

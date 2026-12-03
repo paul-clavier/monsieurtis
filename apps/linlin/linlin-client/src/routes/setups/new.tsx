@@ -1,3 +1,4 @@
+import { ingredientsQueryOptions } from "@/api/ingredients";
 import { setupOptionsQueryOptions, tagsQueryOptions } from "@/api/setups";
 import { NewSetupPage } from "@/pages/new-setup-page";
 import { createFileRoute } from "@tanstack/react-router";
@@ -11,7 +12,8 @@ export const Route = createFileRoute("/setups/new")({
         Promise.all([
             queryClient.ensureQueryData(setupOptionsQueryOptions("public")),
             queryClient.ensureQueryData(setupOptionsQueryOptions("private")),
-            queryClient.ensureQueryData(tagsQueryOptions()),
+            queryClient.ensureQueryData(tagsQueryOptions("all")),
+            queryClient.ensureQueryData(ingredientsQueryOptions()),
         ]),
     component: NewSetupPage,
 });

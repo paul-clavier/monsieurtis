@@ -2,6 +2,7 @@ import {
     useDeleteSetupPhoto,
     useUploadSetupPhotos,
 } from "@/hooks/use-setup-mutations";
+import { apiErrorMessage, useI18n } from "@/i18n/i18n";
 import type { SetupPhoto } from "@monsieurtis/linlin-interfaces/domain/setup-photo.entity";
 import { Button } from "@monsieurtis/ui/components/button";
 import { ImagePlusIcon, Loader2Icon, Trash2Icon } from "lucide-react";
@@ -29,21 +30,21 @@ export const PhotoGallery = ({
     const input = useRef<HTMLInputElement>(null);
     const upload = useUploadSetupPhotos(setupId);
     const remove = useDeleteSetupPhoto();
+    const { t } = useI18n();
 
     const onFiles = (files: FileList | null) => {
         const selected = Array.from(files ?? []);
         if (selected.length === 0) return;
         upload.mutate(selected, {
-            onSuccess: () =>
-                toast.success(`Pinned ${selected.length} photo(s)`),
-            onError: (error) => toast.error(error.message),
+            onSuccess: () => toast.success(t.gallery.pinned(selected.length)),
+            onError: (error) => toast.error(apiErrorMessage(error, t)),
         });
     };
 
     return (
         <section className="flex flex-col gap-5">
             <div className="flex items-center justify-between gap-4">
-                <h2 className="form-section-title m-0">Photos</h2>
+                <h2 className="form-section-title m-0">{t.gallery.title}</h2>
                 {editable && (
                     <Button
                         variant="outline"
@@ -56,7 +57,7 @@ export const PhotoGallery = ({
                         ) : (
                             <ImagePlusIcon />
                         )}
-                        Add photos
+                        {t.gallery.add}
                     </Button>
                 )}
                 <input
@@ -72,7 +73,7 @@ export const PhotoGallery = ({
                 />
             </div>
             {photos.length === 0 ? (
-                <p className="eyebrow">No photo yet.</p>
+                <p className="eyebrow">{t.gallery.none}</p>
             ) : (
                 <div className="photo-strip">
                     {photos.map((photo, index) => (
@@ -80,7 +81,7 @@ export const PhotoGallery = ({
                             key={photo.id}
                             photo={photo}
                             isPrivate={isPrivate}
-                            alt={`${label}, photo ${index + 1}`}
+                            alt={t.gallery.alt(label, index + 1)}
                         >
                             {editable && (
                                 <Button
@@ -94,10 +95,12 @@ export const PhotoGallery = ({
                                     onClick={() =>
                                         remove.mutate(photo.id, {
                                             onError: (error) =>
-                                                toast.error(error.message),
+                                                toast.error(
+                                                    apiErrorMessage(error, t),
+                                                ),
                                         })
                                     }
-                                    aria-label="Remove photo"
+                                    aria-label={t.gallery.remove}
                                 >
                                     <Trash2Icon />
                                 </Button>

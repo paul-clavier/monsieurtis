@@ -6,10 +6,11 @@ import { Tag } from "./tag.entity";
 export interface Setup extends Entity {
     name: string;
     label: string;
-    description: string;
-    time: number;
+    /** Hands-on duration, in minutes. */
+    cookingDuration: number;
+    /** Duration on the heat (oven, stove…), in minutes. */
+    heatingDuration: number;
     capacity: number | null;
-    dressing: string | null;
     /** Kratos identity ID of the author. */
     ownerId: string;
     /**
@@ -27,6 +28,8 @@ export interface SetupIngredient {
     ingredientId: string;
     quantity: number;
     unit: string;
+    /** Order in the setup's ingredient list, from 0. */
+    position: number;
 }
 
 export type SetupIngredientWithIngredient = SetupIngredient & {
@@ -35,8 +38,39 @@ export type SetupIngredientWithIngredient = SetupIngredient & {
 
 export type SetupWithPhotos = Setup & { photos: SetupPhoto[] };
 
+/**
+ * A section of a setup's write-up, in reading order: free text ("Method",
+ * "Dressing"…) or a sub-setup, shown with its own ingredients and method.
+ */
+interface SetupBlockBase extends Entity {
+    setupId: string;
+    /** Order in the setup's write-up, from 0. */
+    position: number;
+}
+
+export interface SetupTextBlock extends SetupBlockBase {
+    kind: "text";
+    /** Heading of the section; empty for none. */
+    title: string;
+    body: string;
+}
+
+/** Invariant: `subSetupId` is one of the setup's sub-setups. */
+export interface SetupRecipeBlock extends SetupBlockBase {
+    kind: "setup";
+    subSetupId: string;
+}
+
+export type SetupBlock = SetupTextBlock | SetupRecipeBlock;
+export type SetupBlockKind = SetupBlock["kind"];
+
+export type SetupBlockWithSubSetup =
+    | SetupTextBlock
+    | (SetupRecipeBlock & { subSetup: Setup });
+
 export interface SetupRelations {
     ingredients: SetupIngredientWithIngredient[];
+    blocks: SetupBlockWithSubSetup[];
     subSetups: Setup[];
     parentSetups: SetupWithPhotos[];
     tags: Tag[];
@@ -44,10 +78,18 @@ export interface SetupRelations {
 }
 
 export interface SetupFilters {
+    ids: string[];
     name: string;
     search: string;
+    /** Has each of these tags, or a tag below it. */
     tagsAll: string[];
+    /** Has one of these tags, or a tag below one of them. */
     tagsAny: string[];
+    /**
+     * Has, for each list, at least one of its tags. What `tagsAll` and
+     * `tagsAny` become once expanded to the tags below. Set by the server.
+     */
+    tagsEach: string[][];
     root: boolean;
     visibility: SetupVisibility;
     /**
@@ -57,11 +99,32 @@ export interface SetupFilters {
     visibleTo: string | null;
 }
 
+/**
+ * A block to write, in display order (`position` is the index in the list).
+ * `newSetup` points at `newSubSetups[newSubSetupIndex]` of the same setup,
+ * whose id is only known once it is created.
+ */
+export type SetupBlockCreate =
+    | Pick<SetupTextBlock, "kind" | "title" | "body">
+    | Pick<SetupRecipeBlock, "kind" | "subSetupId">
+    | { kind: "newSetup"; newSubSetupIndex: number };
+
 export type SetupCreate = Mutable<Setup> & {
     tagNames: string[];
+    /** In display order: `position` is the index in this list. */
+    ingredients: Omit<SetupIngredient, "setupId" | "position">[];
+    blocks: SetupBlockCreate[];
+    /** Every existing sub-setup the blocks point at. */
     subSetupIds: string[];
     newSubSetups: SetupCreate[];
 };
 
-/** Ownership is fixed at creation. */
-export type SetupUpdate = Partial<Omit<Mutable<Setup>, "ownerId">>;
+/**
+ * Ownership is fixed at creation. Lists (`tagNames`, `ingredients`,
+ * `blocks`, `subSetupIds`) replace the current ones when set; `blocks` and
+ * `subSetupIds` are set together.
+ */
+export type SetupUpdate = Partial<Omit<Mutable<Setup>, "ownerId">> &
+    Partial<Pick<SetupCreate, "tagNames" | "ingredients" | "subSetupIds">> & {
+        blocks?: Exclude<SetupBlockCreate, { kind: "newSetup" }>[];
+    };

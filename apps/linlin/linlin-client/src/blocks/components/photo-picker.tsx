@@ -1,3 +1,4 @@
+import { useI18n } from "@/i18n/i18n";
 import { Button } from "@monsieurtis/ui/components/button";
 import { ImagePlusIcon, XIcon } from "lucide-react";
 import type { DragEvent } from "react";
@@ -20,6 +21,7 @@ interface PhotoPickerProps {
 export const PhotoPicker = ({ value, onChange }: PhotoPickerProps) => {
     const input = useRef<HTMLInputElement>(null);
     const [dragging, setDragging] = useState(false);
+    const { t } = useI18n();
     const previews = useMemo(
         () => value.map((file) => ({ file, url: URL.createObjectURL(file) })),
         [value],
@@ -52,11 +54,9 @@ export const PhotoPicker = ({ value, onChange }: PhotoPickerProps) => {
                 onDrop={onDrop}
             >
                 <ImagePlusIcon className="size-7" />
-                <span className="eyebrow">
-                    Drop photos here, or click to pick some
-                </span>
+                <span className="eyebrow">{t.photoPicker.drop}</span>
                 <span className="text-xs text-muted-foreground">
-                    JPEG, PNG, WebP, GIF or AVIF · up to 10 MB each
+                    {t.photoPicker.formats}
                 </span>
             </button>
             <input
@@ -87,7 +87,7 @@ export const PhotoPicker = ({ value, onChange }: PhotoPickerProps) => {
                                 onClick={() =>
                                     onChange(value.filter((f) => f !== file))
                                 }
-                                aria-label={`Remove ${file.name}`}
+                                aria-label={t.photoPicker.remove(file.name)}
                             >
                                 <XIcon />
                             </Button>
