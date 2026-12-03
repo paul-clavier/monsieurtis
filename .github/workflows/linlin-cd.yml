@@ -94,16 +94,27 @@ jobs:
               run: until sudo tailscale set --exit-node=monsieurtis-exit --exit-node-allow-lan-access; do sleep 2; done
 
             # Fetch the kubeconfig live from the Civo API (as infra/identity
-            # does), so no long-lived kubeconfig is stored in secrets.
+            # does), so no long-lived kubeconfig is stored in secrets. The
+            # cluster list no longer includes kubeconfigs (null since
+            # 2026-12-02): find the cluster's id there, then read the cluster
+            # itself.
             - name: Fetch kubeconfig
               env:
                   CIVO_TOKEN: ${{ secrets.CIVO_TOKEN }}
               run: |
+                  set -o pipefail
                   umask 077
-                  curl -fsS -H "Authorization: Bearer $CIVO_TOKEN" \
-                      "https://api.civo.com/v2/kubernetes/clusters?region=$CIVO_REGION&per_page=100" \
-                    | jq -er --arg name "$CLUSTER_NAME" '.items[] | select(.name == $name) | .kubeconfig' \
-                    > "$RUNNER_TEMP/kubeconfig"
+                  api="https://api.civo.com/v2/kubernetes/clusters"
+                  auth="Authorization: Bearer $CIVO_TOKEN"
+                  clusters=$(curl -fsS -H "$auth" "$api?region=$CIVO_REGION&per_page=100")
+                  id=$(jq -r --arg name "$CLUSTER_NAME" '.items[] | select(.name == $name) | .id' <<<"$clusters")
+                  if [ -z "$id" ]; then
+                    echo "::error::No cluster named $CLUSTER_NAME in $CIVO_REGION (found: $(jq -r '[.items[].name] | join(", ")' <<<"$clusters"))"
+                    exit 1
+                  fi
+                  curl -fsS -H "$auth" "$api/$id?region=$CIVO_REGION" \
+                    | jq -er '.kubeconfig // empty' > "$RUNNER_TEMP/kubeconfig" \
+                    || { echo "::error::Civo returned no kubeconfig for $CLUSTER_NAME ($id)"; exit 1; }
                   echo "KUBECONFIG=$RUNNER_TEMP/kubeconfig" >> "$GITHUB_ENV"
 
             # Infra-owned config (namespace, object store credentials) is
