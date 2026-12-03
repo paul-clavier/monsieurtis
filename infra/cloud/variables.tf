@@ -1,6 +1,12 @@
 ################################
 #             CIVO.            #
 ################################
+variable "civo_token" {
+  description = "Civo API token, the same one the civo provider reads from CIVO_TOKEN. Used to read the cluster's kubeconfig (providers.tf)."
+  type        = string
+  sensitive   = true
+}
+
 variable "civo_region" {
   description = "Civo region code (FRA1, LON1, NYC1, ...)."
   type        = string

@@ -43,22 +43,22 @@ not reachable from Kubernetes).
 
 ## Resource map
 
-| Resource                      | Owner          | Where                                      | Name                               |
-| ----------------------------- | -------------- | ------------------------------------------ | ---------------------------------- |
-| Namespace                     | infra/cloud    | `var.apps` → `apps.tf`                     | `<app>`                            |
-| Object Store bucket(s)        | infra/cloud    | `var.apps[<app>].buckets`                  | `<app>-<name>`                     |
-| Object Store credential       | infra/cloud    | `apps.tf` (one per app)                    | Secret `platform-object-store`     |
+| Resource                      | Owner          | Where                                      | Name                                                         |
+| ----------------------------- | -------------- | ------------------------------------------ | ------------------------------------------------------------ |
+| Namespace                     | infra/cloud    | `var.apps` → `apps.tf`                     | `<app>`                                                      |
+| Object Store bucket(s)        | infra/cloud    | `var.apps[<app>].buckets`                  | `<app>-<name>`                                               |
+| Object Store credential       | infra/cloud    | `apps.tf` (one per app)                    | Secret `platform-object-store`                               |
 | Database backup prefix        | infra/cloud    | `var.apps[<app>].db_backup`                | `s3://<db_backup_bucket>/<app>`, Secret `platform-db-backup` |
-| Public hostnames              | infra/cloud    | `var.subdomains` (Cloudflare tunnel CNAME) | `<app>`, `api-<app>`               |
-| Shared Traefik middlewares    | infra/cloud    | `platform.tf` (namespace `traefik`)        | `traefik/<name>`, e.g. `ratelimit` |
-| OAuth client                  | infra/identity | `var.registered_apps`                      | client id `<app>`                  |
-| Access group                  | infra/identity | `var.user_groups`                          | `<app>_user`                       |
-| Workloads, Services, routes   | app chart      | `apps/<app>/chart/templates`               | `<app>-<component>`                |
-| Database                      | app chart      | CNPG `Cluster`                             | `<release>-db`                     |
-| Database backup schedule      | app chart      | CNPG `ScheduledBackup`, `retentionPolicy`  | `<release>-db-daily`               |
-| App-owned secrets (3rd-party) | app chart + CI | GitHub env secret → `server.secretEnv`     | `<APP>_<NAME>`                     |
-| Images                        | app CD         | ghcr                                       | `<app>-<component>:<sha>`          |
-| Release branch                | app CD         | `.github/workflows/<app>-cd.yml`           | `app_<app>_main`                   |
+| Public hostnames              | infra/cloud    | `var.subdomains` (Cloudflare tunnel CNAME) | `<app>`, `api-<app>`                                         |
+| Shared Traefik middlewares    | infra/cloud    | `platform.tf` (namespace `traefik`)        | `traefik/<name>`, e.g. `ratelimit`                           |
+| OAuth client                  | infra/identity | `var.registered_apps`                      | client id `<app>`                                            |
+| Access group                  | infra/identity | `var.user_groups`                          | `<app>_user`                                                 |
+| Workloads, Services, routes   | app chart      | `apps/<app>/chart/templates`               | `<app>-<component>`                                          |
+| Database                      | app chart      | CNPG `Cluster`                             | `<release>-db`                                               |
+| Database backup schedule      | app chart      | CNPG `ScheduledBackup`, `retentionPolicy`  | `<release>-db-daily`                                         |
+| App-owned secrets (3rd-party) | app chart + CI | GitHub env secret → `server.secretEnv`     | `<APP>_<NAME>`                                               |
+| Images                        | app CD         | ghcr                                       | `<app>-<component>:<sha>`                                    |
+| Release branch                | app CD         | `.github/workflows/<app>-cd.yml`           | `app_<app>_main`                                             |
 
 The **app id** (`<app>`) is the single key tying it all together: lowercase,
 `^[a-z][a-z0-9-]{1,30}$`, and identical across namespace, Helm release,
