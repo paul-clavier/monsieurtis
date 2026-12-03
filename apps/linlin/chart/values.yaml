@@ -60,6 +60,15 @@ postgres:
     resources:
         requests: { cpu: 50m, memory: 128Mi }
         limits: { cpu: 300m, memory: 256Mi }
+    # Backups to the platform bucket from infra/cloud (`db_backup`); keys come
+    # from the `platform-db-backup` Secret.
+    backup:
+        enabled: true
+        destinationPath: s3://monsieurtis-db-backups/linlin
+        endpointURL: https://objectstore.fra1.civo.com
+        # Daily at 03:00 UTC (seconds first).
+        schedule: "0 0 3 * * *"
+        retention: 3d
 
 ingress:
     entryPoints: [web]
