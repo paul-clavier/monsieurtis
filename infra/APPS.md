@@ -48,12 +48,14 @@ not reachable from Kubernetes).
 | Namespace                     | infra/cloud    | `var.apps` → `apps.tf`                     | `<app>`                            |
 | Object Store bucket(s)        | infra/cloud    | `var.apps[<app>].buckets`                  | `<app>-<name>`                     |
 | Object Store credential       | infra/cloud    | `apps.tf` (one per app)                    | Secret `platform-object-store`     |
+| Database backup prefix        | infra/cloud    | `var.apps[<app>].db_backup`                | `s3://<db_backup_bucket>/<app>`, Secret `platform-db-backup` |
 | Public hostnames              | infra/cloud    | `var.subdomains` (Cloudflare tunnel CNAME) | `<app>`, `api-<app>`               |
 | Shared Traefik middlewares    | infra/cloud    | `platform.tf` (namespace `traefik`)        | `traefik/<name>`, e.g. `ratelimit` |
 | OAuth client                  | infra/identity | `var.registered_apps`                      | client id `<app>`                  |
 | Access group                  | infra/identity | `var.user_groups`                          | `<app>_user`                       |
 | Workloads, Services, routes   | app chart      | `apps/<app>/chart/templates`               | `<app>-<component>`                |
 | Database                      | app chart      | CNPG `Cluster`                             | `<release>-db`                     |
+| Database backup schedule      | app chart      | CNPG `ScheduledBackup`, `retentionPolicy`  | `<release>-db-daily`               |
 | App-owned secrets (3rd-party) | app chart + CI | GitHub env secret → `server.secretEnv`     | `<APP>_<NAME>`                     |
 | Images                        | app CD         | ghcr                                       | `<app>-<component>:<sha>`          |
 | Release branch                | app CD         | `.github/workflows/<app>-cd.yml`           | `app_<app>_main`                   |
@@ -80,7 +82,7 @@ merged and applied (push to the `infra_*_main` branch) before the next layer.
 ```md
 ### Landing zone — infra/cloud (apply first)
 
-- [ ] `var.apps`: add `<app> = { buckets = [...] }` (empty if none)
+- [ ] `var.apps`: add `<app> = { buckets = [...], db_backup = true }` (buckets empty if none; `db_backup` if it has a database)
 - [ ] `var.subdomains`: add `<app>` (and `api-<app>` if the API is exposed directly)
 - [ ] push to `infra_cloud_main`; check `kubectl get secret -n <app>`
 
@@ -107,6 +109,13 @@ merged and applied (push to the `infra_*_main` branch) before the next layer.
   (`tofu apply -replace='civo_object_store_credential.app["<app>"]'`), then
   `kubectl rollout restart deploy -n <app>`. Pods read env at start, so a
   rotated Secret is not picked up until restart.
+- **Database backups:** the chart's `postgres.backup` sets a daily
+  `ScheduledBackup` plus continuous WAL archiving, kept for `retention`
+  (point-in-time restore within that window). To restore, create a new CNPG
+  `Cluster` with `bootstrap.recovery` from the same `barmanObjectStore`
+  (`serverName: <release>-db`). Check with
+  `kubectl get backups -n <app>` and the Cluster's `ContinuousArchiving`
+  condition.
 - **Removing an app:** `helm uninstall` first, then remove it from
   `var.apps`. That **destroys its buckets and data**: back them up first.
   Remove its subdomains and identity entries in the same sweep.
@@ -127,8 +136,11 @@ Directions to converge to, so new work does not move away from them:
 - **Guardrails per namespace.** `ResourceQuota`/`LimitRange` and a default
   `NetworkPolicy` belong in the landing zone, so one app cannot starve or
   reach another.
-- **Backups.** CNPG backups and bucket replication should target a
-  platform-owned backup bucket, configured from the landing zone.
+- **Backups.** CNPG backups land in the platform bucket `db_backup_bucket`
+  (one `<app>/` prefix each). Civo binds a bucket to one credential, so apps
+  share the backup key and could read each other's backups; split into one
+  backup bucket per app if that starts to matter. App buckets (photos, …) are
+  not replicated yet.
 - **Third-party secrets.** If they multiply, replace the CI → values-file path
   with an in-cluster secret store (e.g. External Secrets) fed from
   1Password, keeping the same `envFrom` contract for charts.
