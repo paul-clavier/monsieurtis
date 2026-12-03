@@ -37,6 +37,7 @@ jobs:
             AWS_ACCESS_KEY_ID: ${{ secrets.AWS_ACCESS_KEY_ID }}
             AWS_SECRET_ACCESS_KEY: ${{ secrets.AWS_SECRET_ACCESS_KEY }}
             CIVO_TOKEN: ${{ secrets.CIVO_TOKEN }}
+            TF_VAR_civo_token: ${{ secrets.CIVO_TOKEN }}
             TF_VAR_domain: monsieurtis.com
             # Project-specific. Conditionals keep one project's secrets
             # out of the other's runner environment.
