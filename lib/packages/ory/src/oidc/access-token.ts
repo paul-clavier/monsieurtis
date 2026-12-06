@@ -18,7 +18,7 @@ export interface AccessTokenVerifierOptions {
     issuerUrl: string;
     /**
      * The OAuth client(s) the tokens must have been issued to, e.g. `linlin`,
-     * or `["linlin", "linlin-claude"]` for an API several clients call.
+     * or several for an API that more than one client calls.
      */
     clientId: string | readonly string[];
     /** Allowed clock skew in seconds. Defaults to 30. */

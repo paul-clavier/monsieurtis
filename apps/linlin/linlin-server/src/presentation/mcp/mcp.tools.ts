@@ -1,11 +1,12 @@
 import { CLIENT_SETUP_URL } from "@/app.constants";
 import type { SignedInViewer } from "@/domain/auth/viewer";
+import { slugify } from "@/domain/ingredient/ingredient-matching";
 import { IngredientAlreadyExistsError } from "@/domain/ingredient/ingredient.error";
 import { IngredientUseCases } from "@/domain/ingredient/ingredient.use-cases";
-import { slugify } from "@/domain/recipe-import/ingredient-matching";
 import { SetupUseCases } from "@/domain/setup/setup.use-cases";
+import { AddSetupPhotoFromUrlUseCase } from "@/domain/use-cases/mutate/add-setup-photo-from-url.use-case";
 import { FetchTagsUseCase } from "@/domain/use-cases/query/fetch-tags.use-case";
-import { ImportRecipeUseCase } from "@/domain/use-cases/query/import-recipe.use-case";
+import { MatchIngredientsUseCase } from "@/domain/use-cases/query/match-ingredients.use-case";
 import { DomainError } from "@/utils/errors";
 import { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import type { CallToolResult } from "@modelcontextprotocol/sdk/types.js";
@@ -41,6 +42,13 @@ const run = async (work: () => Promise<object>): Promise<CallToolResult> => {
     }
 };
 
+const INSTRUCTIONS = `Linlin keeps cooking setups (recipes): a title, timings, ingredients from a shared catalog, and a write-up in blocks.
+To save a recipe as a setup:
+1. match_ingredients with every ingredient name, to find the catalog ids. Use a match as is; check candidates; create_ingredient for what is missing.
+2. list_tags, to reuse existing tags (new tag names are created).
+3. create_setup with the setup, as the body of POST /api/setups.
+4. add_setup_photo, if the recipe has a photo online.`;
+
 /**
  * Builds the MCP server one request is served by, with its tools bound to
  * the signed-in viewer. Stateless: a server per request, nothing kept.
@@ -48,25 +56,38 @@ const run = async (work: () => Promise<object>): Promise<CallToolResult> => {
 @Injectable()
 export class McpToolsFactory {
     constructor(
-        private readonly importRecipe: ImportRecipeUseCase,
         private readonly ingredients: IngredientUseCases,
+        private readonly matchIngredients: MatchIngredientsUseCase,
+        private readonly addSetupPhotoFromUrl: AddSetupPhotoFromUrlUseCase,
         private readonly setups: SetupUseCases,
         private readonly fetchTags: FetchTagsUseCase,
     ) {}
 
     create(viewer: SignedInViewer): McpServer {
-        const server = new McpServer({ name: "linlin", version: "1.0.0" });
+        const server = new McpServer(
+            { name: "linlin", version: "2.0.0" },
+            { instructions: INSTRUCTIONS },
+        );
 
         server.registerTool(
-            "import_recipe",
+            "match_ingredients",
             {
-                title: "Read a recipe page",
+                title: "Match ingredients to the catalog",
                 description:
-                    "Reads a recipe from a julescooking.com page and matches each ingredient line to Linlin's ingredient catalog. Saves nothing: use the result to draft a setup, then create_setup.",
-                inputSchema: { url: z.url() },
-                annotations: { readOnlyHint: true, openWorldHint: true },
+                    "For each ingredient name (as a recipe writes it, English or French), returns the catalog ingredient with the same name as `match`, if any, and the closest ones as `candidates`, best first.",
+                inputSchema: {
+                    names: z.array(z.string().trim().min(1)).min(1).max(100),
+                    limit: z.number().int().min(1).max(10).default(5),
+                },
+                annotations: { readOnlyHint: true },
             },
-            ({ url }) => run(() => this.importRecipe.execute({ url })),
+            ({ names, limit }) =>
+                run(async () => ({
+                    ingredients: await this.matchIngredients.execute({
+                        names,
+                        limit,
+                    }),
+                })),
         );
 
         server.registerTool(
@@ -96,7 +117,7 @@ export class McpToolsFactory {
             {
                 title: "Add an ingredient",
                 description:
-                    "Adds an ingredient to Linlin's shared catalog. If one with the same slug exists, returns it instead.",
+                    "Adds an ingredient to Linlin's shared catalog, labelled in English (and French if known). If one with the same name exists, returns it instead.",
                 inputSchema: {
                     label: z.string().trim().min(1),
                     labelFr: z.string().trim().min(1).nullable().default(null),
@@ -156,7 +177,7 @@ export class McpToolsFactory {
             {
                 title: "Save a setup",
                 description:
-                    "Creates a setup owned by the signed-in user, same body as POST /api/setups. Ingredients are catalog ids (see search_ingredients, create_ingredient). New tag names are created.",
+                    "Creates a setup owned by the signed-in user, private unless isPublic. Same body as POST /api/setups: ingredients are catalog ids (see match_ingredients, create_ingredient), new tag names are created, blocks are the write-up. Returns its id and link.",
                 inputSchema: { setup: SetupCreateBody },
             },
             ({ setup }) =>
@@ -164,6 +185,25 @@ export class McpToolsFactory {
                     const id = await this.setups.create(viewer, setup);
                     return { id, url: CLIENT_SETUP_URL(id) };
                 }),
+        );
+
+        server.registerTool(
+            "add_setup_photo",
+            {
+                title: "Add a photo to a setup",
+                description:
+                    "Downloads a photo from a public https link (JPEG, PNG, WebP, GIF or AVIF, 10 MB at most) and adds it to a setup you own.",
+                inputSchema: { setupId: z.uuid(), url: z.url() },
+                annotations: { openWorldHint: true },
+            },
+            ({ setupId, url }) =>
+                run(() =>
+                    this.addSetupPhotoFromUrl.execute({
+                        viewer,
+                        setupId,
+                        url,
+                    }),
+                ),
         );
 
         return server;
