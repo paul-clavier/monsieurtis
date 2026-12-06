@@ -3,6 +3,7 @@ import {
     S3_BUCKET,
     S3_ENDPOINT,
     S3_FORCE_PATH_STYLE,
+    S3_PHOTOS_PREFIX,
     S3_REGION,
     S3_SECRET_ACCESS_KEY,
 } from "@/app.constants";
@@ -21,6 +22,8 @@ import { splitArrayIntoChunks } from "@monsieurtis/core";
 import { Injectable, OnModuleDestroy } from "@nestjs/common";
 
 const DELETE_BATCH_SIZE = 1000;
+
+const toObjectKey = (key: string) => `${S3_PHOTOS_PREFIX}${key}`;
 
 @Injectable()
 export class S3PhotoStorage implements PhotoStorage, OnModuleDestroy {
@@ -46,7 +49,7 @@ export class S3PhotoStorage implements PhotoStorage, OnModuleDestroy {
         await this.client.send(
             new PutObjectCommand({
                 Bucket: S3_BUCKET,
-                Key: key,
+                Key: toObjectKey(key),
                 Body: content,
                 ContentType: contentType,
             }),
@@ -56,7 +59,10 @@ export class S3PhotoStorage implements PhotoStorage, OnModuleDestroy {
     async get(key: string): Promise<StoredPhoto | null> {
         try {
             const object = await this.client.send(
-                new GetObjectCommand({ Bucket: S3_BUCKET, Key: key }),
+                new GetObjectCommand({
+                    Bucket: S3_BUCKET,
+                    Key: toObjectKey(key),
+                }),
             );
             if (!object.Body) return null;
             return {
@@ -74,7 +80,11 @@ export class S3PhotoStorage implements PhotoStorage, OnModuleDestroy {
             await this.client.send(
                 new DeleteObjectsCommand({
                     Bucket: S3_BUCKET,
-                    Delete: { Objects: batch.map((Key) => ({ Key })) },
+                    Delete: {
+                        Objects: batch.map((key) => ({
+                            Key: toObjectKey(key),
+                        })),
+                    },
                 }),
             );
         }
