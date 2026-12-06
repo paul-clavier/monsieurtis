@@ -686,6 +686,64 @@ a.tag-chip-segment:hover {
     height: 0.85rem;
 }
 
+/* Ingredients page: one row per ingredient, the whole row opens it. */
+.pantry-list {
+    display: flex;
+    flex-direction: column;
+}
+
+.pantry-list > li + li {
+    border-top: 1px solid var(--border);
+}
+
+.pantry-row {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.4rem 0.75rem;
+    width: 100%;
+    padding: 0.55rem 0.5rem;
+    text-align: left;
+    border-radius: 0.5rem;
+    cursor: pointer;
+}
+
+.pantry-row:hover {
+    background: var(--accent);
+}
+
+.pantry-row-names {
+    display: inline-flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    gap: 0.5rem;
+}
+
+.pantry-row-unit {
+    font-size: 0.72rem;
+    color: var(--muted-foreground);
+}
+
+.pantry-row-tags {
+    display: inline-flex;
+    flex-wrap: wrap;
+    gap: 0.25rem;
+}
+
+.pantry-row-count {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.2rem;
+    margin-left: auto;
+    font-size: 0.72rem;
+    color: var(--muted-foreground);
+}
+
+.pantry-row-count svg {
+    width: 0.85rem;
+    height: 0.85rem;
+}
+
 .tag-tree-actions {
     display: inline-flex;
     gap: 0.1rem;

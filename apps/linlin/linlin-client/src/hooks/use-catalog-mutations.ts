@@ -1,4 +1,9 @@
-import { createIngredient, ingredientKeys } from "@/api/ingredients";
+import {
+    createIngredient,
+    deleteIngredient,
+    ingredientKeys,
+    updateIngredient,
+} from "@/api/ingredients";
 import {
     createTag,
     deleteTag,
@@ -8,7 +13,10 @@ import {
     updateTagGroup,
     viewKeys,
 } from "@/api/setups";
-import type { IngredientCreateInput } from "@monsieurtis/linlin-interfaces/dto/ingredient.dto";
+import type {
+    IngredientCreateInput,
+    IngredientUpdateInput,
+} from "@monsieurtis/linlin-interfaces/dto/ingredient.dto";
 import type {
     TagCreateInput,
     TagGroupUpdateInput,
@@ -34,6 +42,39 @@ export const useCreateIngredient = () => {
                 queryClient.invalidateQueries({ queryKey: ingredientKeys.all }),
                 queryClient.invalidateQueries({ queryKey: tagKeys.all }),
             ]),
+    });
+};
+
+/** Setups show ingredient names and tags: refresh them along. */
+const useInvalidateIngredientUsers = () => {
+    const queryClient = useQueryClient();
+    return () =>
+        Promise.all(
+            [ingredientKeys.all, tagKeys.all, setupKeys.all].map((queryKey) =>
+                queryClient.invalidateQueries({ queryKey }),
+            ),
+        );
+};
+
+export const useUpdateIngredient = () => {
+    const invalidate = useInvalidateIngredientUsers();
+    return useMutation({
+        mutationFn: ({
+            id,
+            data,
+        }: {
+            id: string;
+            data: IngredientUpdateInput;
+        }) => updateIngredient(id, data),
+        onSuccess: invalidate,
+    });
+};
+
+export const useDeleteIngredient = () => {
+    const invalidate = useInvalidateIngredientUsers();
+    return useMutation({
+        mutationFn: (id: string) => deleteIngredient(id),
+        onSuccess: invalidate,
     });
 };
 
