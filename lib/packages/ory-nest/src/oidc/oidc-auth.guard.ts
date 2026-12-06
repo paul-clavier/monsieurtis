@@ -13,8 +13,12 @@ import {
     type AccessTokenVerifier,
 } from "@monsieurtis/ory";
 
-import { REQUIRE_AUTH_KEY, type AuthenticatedRequest } from "./auth.decorators";
-import { ACCESS_TOKEN_VERIFIER } from "./oidc.tokens";
+import {
+    ACCEPT_CLIENTS_KEY,
+    REQUIRE_AUTH_KEY,
+    type AuthenticatedRequest,
+} from "./auth.decorators";
+import { ACCESS_TOKEN_VERIFIER, DEFAULT_CLIENT_IDS } from "./oidc.tokens";
 
 const BEARER = /^Bearer\s+(\S+)$/i;
 
@@ -23,7 +27,10 @@ const BEARER = /^Bearer\s+(\S+)$/i;
  *
  *   no Authorization header  → anonymous (`request.user` unset), unless the
  *                               route has `@RequireAuth()` → 401
- *   valid bearer token       → `request.user = { sub, clientId, scopes }`
+ *   valid bearer token       → `request.user = { sub, clientId, scopes }`,
+ *                               if the route accepts that client (the API's
+ *                               own, or the ones `@AcceptClients()` names);
+ *                               401 otherwise
  *   malformed/invalid token  → 401, even on public routes: the client must
  *                               refresh or drop its session rather than be
  *                               silently served anonymous data
@@ -36,6 +43,8 @@ export class OidcAuthGuard implements CanActivate {
         private readonly reflector: Reflector,
         @Inject(ACCESS_TOKEN_VERIFIER)
         private readonly verify: AccessTokenVerifier,
+        @Inject(DEFAULT_CLIENT_IDS)
+        private readonly defaultClientIds: readonly string[],
     ) {}
 
     async canActivate(context: ExecutionContext): Promise<boolean> {
@@ -66,6 +75,17 @@ export class OidcAuthGuard implements CanActivate {
                     "Could not verify access token",
                 );
             }
+        }
+
+        const accepted =
+            this.reflector.getAllAndOverride<string[] | undefined>(
+                ACCEPT_CLIENTS_KEY,
+                [context.getHandler(), context.getClass()],
+            ) ?? this.defaultClientIds;
+        if (request.user && !accepted.includes(request.user.clientId)) {
+            throw new UnauthorizedException(
+                "This token is not valid for this endpoint",
+            );
         }
 
         const required = this.reflector.getAllAndOverride<boolean | undefined>(

@@ -24,3 +24,12 @@ export class InvalidPhotoError extends DomainError {
         super("InvalidPhoto", reason);
     }
 }
+
+export class PhotoDownloadError extends DomainError {
+    constructor(url: string, reason: string) {
+        super(
+            "PhotoDownloadFailed",
+            `Cannot download a photo from ${url}: ${reason}`,
+        );
+    }
+}

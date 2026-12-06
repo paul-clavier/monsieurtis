@@ -1,8 +1,4 @@
 import type { Ingredient } from "@monsieurtis/linlin-interfaces/domain/ingredient.entity";
-import {
-    INGREDIENT_UNITS,
-    type IngredientUnitDTO,
-} from "@monsieurtis/linlin-interfaces/dto/ingredient.dto";
 
 /** "Ras el hanout spice powder" → "ras-el-hanout-spice-powder". */
 export const slugify = (value: string): string =>
@@ -12,57 +8,6 @@ export const slugify = (value: string): string =>
         .toLowerCase()
         .replace(/[^a-z0-9]+/g, "-")
         .replace(/^-+|-+$/g, "");
-
-const UNIT_SYNONYMS: Record<string, IngredientUnitDTO> = {
-    gr: "g",
-    gram: "g",
-    grams: "g",
-    gramme: "g",
-    grammes: "g",
-    kilo: "kg",
-    kilogram: "kg",
-    kilograms: "kg",
-    liter: "l",
-    liters: "l",
-    litre: "l",
-    litres: "l",
-    tsps: "tsp",
-    teaspoon: "tsp",
-    teaspoons: "tsp",
-    tl: "tsp",
-    tbsps: "tbsp",
-    tablespoon: "tbsp",
-    tablespoons: "tbsp",
-    el: "tbsp",
-    cups: "cup",
-    pinches: "pinch",
-    pieces: "piece",
-    pc: "piece",
-    pcs: "piece",
-    cloves: "clove",
-    slices: "slice",
-    bunches: "bunch",
-    sprigs: "sprig",
-    cans: "can",
-};
-
-const isUnit = (value: string): value is IngredientUnitDTO =>
-    (INGREDIENT_UNITS as readonly string[]).includes(value);
-
-/**
- * A page's unit in Linlin's units. A counted ingredient with no unit
- * ("2 eggs") is in pieces; a unit Linlin does not have is `null`, for the
- * user to pick.
- */
-export const toLinlinUnit = (
-    unit: string | null,
-    quantity: number | null,
-): IngredientUnitDTO | null => {
-    if (!unit) return quantity === null ? null : "piece";
-    const key = unit.trim().toLowerCase().replace(/\.$/, "");
-    if (isUnit(key)) return key;
-    return UNIT_SYNONYMS[key] ?? null;
-};
 
 const STOP_WORDS = new Set([
     "and",

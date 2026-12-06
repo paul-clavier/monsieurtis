@@ -1,5 +1,8 @@
 import { ApiError } from "@/api/http";
-import { useCreateIngredient } from "@/hooks/use-catalog-mutations";
+import {
+    useCreateIngredient,
+    useUpdateIngredient,
+} from "@/hooks/use-catalog-mutations";
 import {
     apiErrorMessage,
     ingredientLabel,
@@ -10,10 +13,14 @@ import {
 import { slugify } from "@/utils/format";
 import { zodResolver } from "@hookform/resolvers/zod";
 import type { Ingredient } from "@monsieurtis/linlin-interfaces/domain/ingredient.entity";
-import type { TagCatalog } from "@monsieurtis/linlin-interfaces/domain/tag.entity";
+import type {
+    Tag,
+    TagCatalog,
+} from "@monsieurtis/linlin-interfaces/domain/tag.entity";
 import type {
     IngredientCreateDTO,
     IngredientCreateInput,
+    IngredientUnitDTO,
 } from "@monsieurtis/linlin-interfaces/dto/ingredient.dto";
 import {
     INGREDIENT_UNITS,
@@ -42,51 +49,69 @@ import {
     NativeSelect,
     NativeSelectOption,
 } from "@monsieurtis/ui/components/native-select";
-import { Loader2Icon } from "lucide-react";
+import { Loader2Icon, Trash2Icon } from "lucide-react";
 import { useEffect, useState } from "react";
 import type { Resolver } from "react-hook-form";
 import { useForm } from "react-hook-form";
 import { toast } from "sonner";
 import { TagMultiSelect } from "./tag-multi-select";
 
-interface CreateIngredientDialogProps {
+interface IngredientDialogProps {
     open: boolean;
     onOpenChange: (open: boolean) => void;
-    /** Pre-fills the name, typically what was typed in the picker. */
-    initialLabel: string;
+    /** The ingredient to edit; creates a new one when absent. */
+    ingredient?: Ingredient & { tags: Tag[] };
+    /** Pre-fills the name of a new one, typically what was typed in the picker. */
+    initialLabel?: string;
     /** Tags the ingredient can be filed under. */
     tagCatalog: TagCatalog;
-    onCreated: (ingredient: Ingredient) => void;
+    onSaved?: (ingredient: Ingredient) => void;
+    /** Shows a delete button (edit mode). */
+    onDelete?: () => void;
 }
 
 type NameField = "label" | "labelFr";
 
 /**
- * The required name follows the site's language; the other one is optional.
+ * Creates or edits an ingredient. The required name follows the site's language; the other one is optional.
  * In French, an empty English name (`label`, required by the API) falls back
  * to the French one.
  */
-export const CreateIngredientDialog = ({
+export const IngredientDialog = ({
     open,
     onOpenChange,
-    initialLabel,
+    ingredient,
+    initialLabel = "",
     tagCatalog,
-    onCreated,
-}: CreateIngredientDialogProps) => {
+    onSaved,
+    onDelete,
+}: IngredientDialogProps) => {
     const { t, lang } = useI18n();
     const primary: NameField = lang === "fr" ? "labelFr" : "label";
     const secondary: NameField = lang === "fr" ? "label" : "labelFr";
     const [slugTouched, setSlugTouched] = useState(false);
     const createIngredient = useCreateIngredient();
+    const updateIngredient = useUpdateIngredient();
+    const pending = createIngredient.isPending || updateIngredient.isPending;
 
-    const defaultsFor = (name: string): IngredientCreateInput => ({
-        label: "",
-        labelFr: null,
-        [primary]: name,
-        name: slugify(name),
-        defaultUnit: null,
-        tagNames: [],
-    });
+    const defaultsFor = (name: string): IngredientCreateInput =>
+        ingredient
+            ? {
+                  label: ingredient.label,
+                  labelFr: ingredient.labelFr,
+                  name: ingredient.name,
+                  defaultUnit:
+                      ingredient.defaultUnit as IngredientUnitDTO | null,
+                  tagNames: ingredient.tags.map((tag) => tag.name),
+              }
+            : {
+                  label: "",
+                  labelFr: null,
+                  [primary]: name,
+                  name: slugify(name),
+                  defaultUnit: null,
+                  tagNames: [],
+              };
 
     const validate = useLocalizedResolver(zodResolver(IngredientCreate));
     const resolver: Resolver<
@@ -111,46 +136,60 @@ export const CreateIngredientDialog = ({
     useEffect(() => {
         if (open) {
             form.reset(defaultsFor(initialLabel));
-            setSlugTouched(false);
+            // An existing slug stays put when the name is edited.
+            setSlugTouched(ingredient !== undefined);
         }
         // `defaultsFor` only depends on the language, already in `primary`.
-    }, [open, initialLabel, form, primary]);
+    }, [open, initialLabel, ingredient, form, primary]);
 
-    const submit = form.handleSubmit((data) =>
-        createIngredient.mutate(data, {
-            onSuccess: ({ id }) => {
-                const ingredient: Ingredient = {
-                    id,
-                    name: data.name,
-                    label: data.label,
-                    labelFr: data.labelFr,
-                    defaultUnit: data.defaultUnit,
-                };
-                toast.success(
-                    t.ingredientDialog.created(
-                        ingredientLabel(ingredient, lang),
-                    ),
-                );
-                onCreated(ingredient);
-                onOpenChange(false);
-            },
-            onError: (error) => {
-                if (error instanceof ApiError && error.status === 409) {
-                    form.setError("name", {
-                        message: apiErrorMessage(error, t),
-                    });
-                } else {
-                    toast.error(apiErrorMessage(error, t));
-                }
-            },
-        }),
-    );
+    const submit = form.handleSubmit((data) => {
+        const onSuccess = ({ id }: { id: string }) => {
+            const saved: Ingredient = {
+                id,
+                name: data.name,
+                label: data.label,
+                labelFr: data.labelFr,
+                defaultUnit: data.defaultUnit,
+            };
+            const label = ingredientLabel(saved, lang);
+            toast.success(
+                ingredient
+                    ? t.ingredientDialog.saved(label)
+                    : t.ingredientDialog.created(label),
+            );
+            onSaved?.(saved);
+            onOpenChange(false);
+        };
+        const onError = (error: Error) => {
+            if (error instanceof ApiError && error.status === 409) {
+                form.setError("name", {
+                    message: apiErrorMessage(error, t),
+                });
+            } else {
+                toast.error(apiErrorMessage(error, t));
+            }
+        };
+        if (ingredient) {
+            updateIngredient.mutate(
+                { id: ingredient.id, data },
+                { onSuccess, onError },
+            );
+        } else {
+            createIngredient.mutate(data, { onSuccess, onError });
+        }
+    });
 
     return (
         <Dialog open={open} onOpenChange={onOpenChange}>
             <DialogContent>
                 <DialogHeader>
-                    <DialogTitle>{t.ingredientDialog.title}</DialogTitle>
+                    <DialogTitle>
+                        {ingredient
+                            ? t.ingredientDialog.editTitle(
+                                  ingredientLabel(ingredient, lang),
+                              )
+                            : t.ingredientDialog.title}
+                    </DialogTitle>
                     <DialogDescription>
                         {t.ingredientDialog.description}
                     </DialogDescription>
@@ -340,6 +379,17 @@ export const CreateIngredientDialog = ({
                             )}
                         />
                         <DialogFooter>
+                            {onDelete && (
+                                <Button
+                                    type="button"
+                                    variant="ghost"
+                                    className="mr-auto text-destructive"
+                                    onClick={onDelete}
+                                >
+                                    <Trash2Icon />
+                                    {t.ingredientDialog.delete}
+                                </Button>
+                            )}
                             <Button
                                 type="button"
                                 variant="ghost"
@@ -347,14 +397,13 @@ export const CreateIngredientDialog = ({
                             >
                                 {t.common.cancel}
                             </Button>
-                            <Button
-                                type="submit"
-                                disabled={createIngredient.isPending}
-                            >
-                                {createIngredient.isPending && (
+                            <Button type="submit" disabled={pending}>
+                                {pending && (
                                     <Loader2Icon className="animate-spin" />
                                 )}
-                                {t.ingredientDialog.submit}
+                                {ingredient
+                                    ? t.ingredientDialog.save
+                                    : t.ingredientDialog.submit}
                             </Button>
                         </DialogFooter>
                     </form>
