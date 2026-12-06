@@ -31,7 +31,7 @@ Locally, supply secrets via `terraform.tfvars` (gitignored) or `TF_VAR_*` env
 vars, then:
 
 ```bash
-export CIVO_TOKEN=...             # read by the civo provider (kubeconfig lookup)
+export TF_VAR_civo_token=...      # Civo API token (kubeconfig lookup)
 export AWS_ACCESS_KEY_ID=...      # Civo Object Store key (state backend)
 export AWS_SECRET_ACCESS_KEY=...
 tofu init
@@ -39,8 +39,7 @@ tofu plan
 tofu apply
 ```
 
-`CIVO_TOKEN` is supplied via env, not a tofu variable. Required tofu inputs
-without defaults: `domain`, `postgres_password`, `kratos_cookie_secret`,
+Required tofu inputs without defaults: `civo_token`, `domain`, `postgres_password`, `kratos_cookie_secret`,
 `kratos_cipher_secret`, `hydra_system_secret`, `google_oauth_client_id`,
 `google_oauth_client_secret`. `cluster_name` defaults to `monsieurtis` and must match
 `infra/cloud`. In CI/CD these resolve from 1Password.

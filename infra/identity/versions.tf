@@ -2,9 +2,9 @@ terraform {
   required_version = ">= 1.6"
 
   required_providers {
-    civo       = { source = "civo/civo", version = "~> 1.1" }
     kubernetes = { source = "hashicorp/kubernetes", version = "~> 2.34" }
     helm       = { source = "hashicorp/helm", version = "~> 3.0" }
+    http       = { source = "hashicorp/http", version = "~> 3.4" }
     kubectl    = { source = "gavinbunney/kubectl", version = "~> 1.19" }
     # Maintained fork of gavinbunney/kubectl, used (via explicit `provider =`)
     # only where we need `wait_for`, which gavinbunney lacks. Existing
