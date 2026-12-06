@@ -63,6 +63,7 @@ const DEFAULT_VALUES: Omit<SetupCreateInput, "blocks"> = {
     capacity: null,
     isPublic: false,
     isRoot: true,
+    sourceUrl: null,
     tagNames: [],
     ingredients: [],
 };
@@ -304,6 +305,33 @@ export const SetupForm = ({
                             )}
                         />
                     </div>
+                    <FormField
+                        control={form.control}
+                        name="sourceUrl"
+                        render={({ field }) => (
+                            <FormItem>
+                                <FormLabel>{t.form.source}</FormLabel>
+                                <FormControl>
+                                    <Input
+                                        type="url"
+                                        inputMode="url"
+                                        placeholder={t.form.sourcePlaceholder}
+                                        name={field.name}
+                                        ref={field.ref}
+                                        onBlur={field.onBlur}
+                                        value={field.value ?? ""}
+                                        onChange={(event) =>
+                                            field.onChange(
+                                                event.target.value.trim() ||
+                                                    null,
+                                            )
+                                        }
+                                    />
+                                </FormControl>
+                                <FormMessage />
+                            </FormItem>
+                        )}
+                    />
                     {subRecipeMinutes.length > 0 && (
                         <p className="-mt-2 flex items-center gap-1.5 text-xs text-muted-foreground">
                             <ClockIcon className="size-3.5" />

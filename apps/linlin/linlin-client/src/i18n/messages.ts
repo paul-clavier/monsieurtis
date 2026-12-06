@@ -134,6 +134,14 @@ export const en = {
         ingredients: "Ingredients",
         usedIn: "Used in",
         with: "With",
+        sourceFrom: (host: string) => `From ${host}`,
+        delete: "Delete",
+        deleteTitle: (label: string) => `Delete “${label}”?`,
+        deleteDescription:
+            "The setup, its photos and its write-up go away for good.",
+        deleteUsedIn: (labels: string) =>
+            `It is also taken out of the setups that use it: ${labels}.`,
+        deleted: (label: string) => `“${label}” deleted`,
     },
     gallery: {
         title: "Photos",
@@ -160,6 +168,8 @@ export const en = {
         heatingShort: "Heating",
         minutes: "min",
         serves: "Serves",
+        source: "Source",
+        sourcePlaceholder: "https://… where the recipe comes from",
         dressing: "Dressing",
         whatGoesIn: "What goes in",
         linkedPrivate: (labels: string, count: number) =>
@@ -495,6 +505,14 @@ const fr: Messages = {
         ingredients: "Ingrédients",
         usedIn: "Utilisée dans",
         with: "Avec",
+        sourceFrom: (host: string) => `D’après ${host}`,
+        delete: "Supprimer",
+        deleteTitle: (label: string) => `Supprimer « ${label} » ?`,
+        deleteDescription:
+            "La recette, ses photos et ses étapes disparaissent définitivement.",
+        deleteUsedIn: (labels: string) =>
+            `Elle est aussi retirée des recettes qui l’utilisent : ${labels}.`,
+        deleted: (label: string) => `« ${label} » supprimée`,
     },
     gallery: {
         title: "Photos",
@@ -522,6 +540,8 @@ const fr: Messages = {
         heatingShort: "Cuisson",
         minutes: "min",
         serves: "Portions",
+        source: "Source",
+        sourcePlaceholder: "https://… d’où vient la recette",
         dressing: "Dressage",
         whatGoesIn: "Ingrédients",
         linkedPrivate: (labels: string, count: number) =>

@@ -335,6 +335,7 @@ export class SetupUseCases {
             // Top-level setups are dishes unless said otherwise; sub-setups
             // created along with them are components.
             isRoot: dto.isRoot ?? parentIsPublic === null,
+            sourceUrl: dto.sourceUrl ?? null,
             tagNames: dto.tagNames,
             ingredients: dto.ingredients.map((item) => ({
                 ingredientId: item.ingredientId,
@@ -363,6 +364,7 @@ export class SetupUseCases {
             capacity: dto.capacity,
             isPublic: dto.isPublic,
             isRoot: dto.isRoot,
+            sourceUrl: dto.sourceUrl,
             tagNames: dto.tagNames,
             ingredients: dto.ingredients?.map((item) => ({
                 ingredientId: item.ingredientId,
