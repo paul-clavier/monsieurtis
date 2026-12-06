@@ -29,6 +29,7 @@ import { BlocksField, defaultBlocks } from "./components/blocks-field";
 import { IngredientsField } from "./components/ingredients-field";
 import { MinutesInput } from "./components/number-inputs";
 import { PhotoPicker } from "./components/photo-picker";
+import { RootToggle } from "./components/root-toggle";
 import { TagMultiSelect } from "./components/tag-multi-select";
 import { VisibilityToggle } from "./components/visibility-toggle";
 
@@ -61,6 +62,7 @@ const DEFAULT_VALUES: Omit<SetupCreateInput, "blocks"> = {
     heatingDuration: 0,
     capacity: null,
     isPublic: false,
+    isRoot: true,
     tagNames: [],
     ingredients: [],
 };
@@ -165,17 +167,28 @@ export const SetupForm = ({
                 noValidate
             >
                 {/* Pinned to the sheet's top-right corner (see .sheet). */}
-                <FormField
-                    control={form.control}
-                    name="isPublic"
-                    render={({ field }) => (
-                        <VisibilityToggle
-                            className="setup-form-visibility"
-                            isPublic={field.value === true}
-                            onChange={field.onChange}
-                        />
-                    )}
-                />
+                <div className="setup-form-switches">
+                    <FormField
+                        control={form.control}
+                        name="isRoot"
+                        render={({ field }) => (
+                            <RootToggle
+                                isRoot={field.value === true}
+                                onChange={field.onChange}
+                            />
+                        )}
+                    />
+                    <FormField
+                        control={form.control}
+                        name="isPublic"
+                        render={({ field }) => (
+                            <VisibilityToggle
+                                isPublic={field.value === true}
+                                onChange={field.onChange}
+                            />
+                        )}
+                    />
+                </div>
 
                 <Panel title={t.form.basics}>
                     <FormField

@@ -69,6 +69,8 @@ export interface SetupCreateDTO {
     capacity: number | null;
     /** Omitted on a nested new sub-setup: inherits its parent's visibility. */
     isPublic?: boolean;
+    /** A dish of its own. Omitted: true for a top-level setup, false for a nested new sub-setup. */
+    isRoot?: boolean;
     tagNames: string[];
     ingredients: SetupIngredientDTO[];
     /**
@@ -143,6 +145,7 @@ export const SetupCreate = z.object({
         .min(0, "A duration cannot be negative"),
     capacity: z.number().int().min(1, "Serves at least one").nullable(),
     isPublic: z.boolean().optional(),
+    isRoot: z.boolean().optional(),
     tagNames: z.array(TagName),
     ingredients: SetupIngredients.default([]),
     get blocks(): z.ZodDefault<z.ZodType<SetupBlockDTO[], SetupBlockInput[]>> {
