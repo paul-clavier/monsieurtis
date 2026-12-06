@@ -37,6 +37,7 @@ const toFormValues = (setup: Setup & SetupRelations): SetupCreateInput => ({
     capacity: setup.capacity,
     isPublic: setup.isPublic,
     isRoot: setup.isRoot,
+    sourceUrl: setup.sourceUrl,
     tagNames: setup.tags.map((tag) => tag.name),
     ingredients: setup.ingredients.map((item) => ({
         ingredientId: item.ingredientId,

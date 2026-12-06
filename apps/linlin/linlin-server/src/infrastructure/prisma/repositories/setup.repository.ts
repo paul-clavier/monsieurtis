@@ -41,6 +41,7 @@ export const mapSetup = (row: SetupRow): Setup => ({
     ownerId: row.ownerId,
     isPublic: row.isPublic,
     isRoot: row.isRoot,
+    sourceUrl: row.sourceUrl,
 });
 
 /**

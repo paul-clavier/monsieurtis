@@ -43,6 +43,8 @@ model Setup {
   /// into other setups. Chosen by the author, independent of the sub-setup
   /// graph.
   isRoot          Boolean           @default(false)
+  /// Where the recipe comes from (e.g. a julescooking.com page), if anywhere.
+  sourceUrl       String?
   subSetups       Setup[]           @relation("SetupSubSetups")
   parentSetups    Setup[]           @relation("SetupSubSetups")
   ingredients     SetupIngredient[]

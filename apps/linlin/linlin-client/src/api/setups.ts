@@ -207,6 +207,9 @@ export const uploadSetupPhoto = (setupId: string, file: File) => {
     });
 };
 
+export const deleteSetup = (id: string) =>
+    request<{ id: string }>(`/setups/${id}`, { method: "DELETE" });
+
 export const deleteSetupPhoto = (photoId: string) =>
     request<{ id: string }>(`/photos/${photoId}`, { method: "DELETE" });
 
