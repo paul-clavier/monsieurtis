@@ -6,7 +6,8 @@ import { AppModule } from "./app.module";
 async function bootstrap() {
     const app = await NestFactory.create<NestExpressApplication>(AppModule);
     app.set("query parser", "extended");
-    app.setGlobalPrefix("api");
+    // OAuth metadata for MCP clients lives at the host root (RFC 9728).
+    app.setGlobalPrefix("api", { exclude: [".well-known/{*path}"] });
     app.useGlobalPipes(new ZodValidationPipe());
     await app.listen(process.env.PORT ?? 8000);
 }
