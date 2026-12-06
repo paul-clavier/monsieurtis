@@ -9,15 +9,18 @@ import { createRemoteJWKSet, errors, jwtVerify, type JWTPayload } from "jose";
  * the JWKS (fetched once, cached, refreshed on unknown `kid`), `iss`, `exp`
  * and `nbf`. No round-trip to Hydra per request.
  *
- * `clientId` pins the token to one OAuth client. Hydra stamps `client_id` on
- * every access token, so a token obtained by another app (e.g. harley) is
- * rejected here even though it was signed by the same issuer.
+ * `clientId` pins the token to the API's OAuth client(s). Hydra stamps
+ * `client_id` on every access token, so a token obtained by another app (e.g.
+ * harley) is rejected here even though it was signed by the same issuer.
  */
 export interface AccessTokenVerifierOptions {
     /** OIDC issuer, e.g. `https://oauth.monsieurtis.com`. No trailing slash. */
     issuerUrl: string;
-    /** The OAuth client the tokens must have been issued to, e.g. `linlin`. */
-    clientId: string;
+    /**
+     * The OAuth client(s) the tokens must have been issued to, e.g. `linlin`,
+     * or `["linlin", "linlin-claude"]` for an API several clients call.
+     */
+    clientId: string | readonly string[];
     /** Allowed clock skew in seconds. Defaults to 30. */
     clockToleranceSeconds?: number;
 }
@@ -50,6 +53,10 @@ export const createAccessTokenVerifier = (
     options: AccessTokenVerifierOptions,
 ): AccessTokenVerifier => {
     const issuer = options.issuerUrl.replace(/\/+$/, "");
+    const clientIds: readonly string[] =
+        typeof options.clientId === "string"
+            ? [options.clientId]
+            : options.clientId;
     const jwks = createRemoteJWKSet(new URL(`${issuer}/.well-known/jwks.json`));
 
     return async (token) => {
@@ -74,7 +81,10 @@ export const createAccessTokenVerifier = (
             throw error;
         }
 
-        if (payload.client_id !== options.clientId) {
+        if (
+            typeof payload.client_id !== "string" ||
+            !clientIds.includes(payload.client_id)
+        ) {
             throw new InvalidAccessTokenError("issued to another client");
         }
         if (typeof payload.sub !== "string" || payload.sub.length === 0) {

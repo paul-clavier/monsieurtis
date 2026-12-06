@@ -43,7 +43,23 @@ export const S3_FORCE_PATH_STYLE = process.env.S3_FORCE_PATH_STYLE === "true";
 // stay relative to this prefix.
 export const S3_PHOTOS_PREFIX = process.env.S3_PHOTOS_PREFIX ?? "";
 
-// Auth — the API is a resource server for the `linlin` Hydra client.
+// Auth — the API is a resource server for the `linlin` Hydra client (the
+// SPA) and `linlin-claude` (the claude.ai connector, see `/api/mcp`).
 export const OIDC_ISSUER_URL =
     process.env.OIDC_ISSUER_URL ?? "https://oauth.monsieurtis.com";
 export const OIDC_CLIENT_ID = process.env.OIDC_CLIENT_ID ?? "linlin";
+export const OIDC_MCP_CLIENT_ID =
+    process.env.OIDC_MCP_CLIENT_ID ?? "linlin-claude";
+
+/** Public origin of the API, as MCP clients reach it. */
+export const PUBLIC_URL = (
+    process.env.PUBLIC_URL ?? "https://linlin.monsieurtis.com"
+).replace(/\/+$/, "");
+/** Where setups are shown in the SPA. */
+export const CLIENT_SETUP_URL = (id: string) => `${PUBLIC_URL}/setups/${id}`;
+
+/**
+ * Sites the recipe importer may fetch. The server fetches on the user's
+ * behalf, so it only goes where we know a recipe page is.
+ */
+export const RECIPE_IMPORT_HOSTS = ["julescooking.com", "www.julescooking.com"];
