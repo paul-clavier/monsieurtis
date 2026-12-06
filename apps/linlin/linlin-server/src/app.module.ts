@@ -2,6 +2,7 @@ import { OidcModule } from "@monsieurtis/ory-nest";
 import { Module } from "@nestjs/common";
 import { APP_FILTER } from "@nestjs/core";
 import {
+    OIDC_CLI_CLIENT_ID,
     OIDC_CLIENT_ID,
     OIDC_ISSUER_URL,
     OIDC_MCP_CLIENT_ID,
@@ -22,7 +23,7 @@ import { McpModule } from "./presentation/mcp/mcp.module";
         // Global guard: validates `Authorization: Bearer` access tokens.
         OidcModule.forRoot({
             issuerUrl: OIDC_ISSUER_URL,
-            clientId: [OIDC_CLIENT_ID, OIDC_MCP_CLIENT_ID],
+            clientId: [OIDC_CLIENT_ID, OIDC_MCP_CLIENT_ID, OIDC_CLI_CLIENT_ID],
         }),
         IngredientApiModule,
         SetupApiModule,
