@@ -38,6 +38,10 @@ export const S3_BUCKET = process.env.S3_BUCKET!;
 export const S3_ACCESS_KEY_ID = process.env.S3_ACCESS_KEY_ID!;
 export const S3_SECRET_ACCESS_KEY = process.env.S3_SECRET_ACCESS_KEY!;
 export const S3_FORCE_PATH_STYLE = process.env.S3_FORCE_PATH_STYLE === "true";
+// Folder of the bucket holding photos, e.g. "photos/". The bucket is shared
+// with database backups (`dbBackup/`), so photo keys stored in the database
+// stay relative to this prefix.
+export const S3_PHOTOS_PREFIX = process.env.S3_PHOTOS_PREFIX ?? "";
 
 // Auth — the API is a resource server for the `linlin` Hydra client.
 export const OIDC_ISSUER_URL =
