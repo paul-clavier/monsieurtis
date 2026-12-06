@@ -2,6 +2,7 @@ import type { Command } from "../../../command";
 import { error, info } from "../../../utils/log";
 import { login, logout, NotSignedInError, TOKEN_FILE } from "./auth";
 import { callTool, ToolError } from "./mcp";
+import { addPhoto, setupIdFrom } from "./photo";
 
 /** Runs a command body and turns its failures into a message. */
 const guarded =
@@ -95,6 +96,8 @@ interface PushIngredient {
 }
 
 interface PushInput {
+    /** The recipe's photo links, the one to use first. */
+    photoUrls?: string[];
     setup: Record<string, unknown> & {
         label: string;
         ingredients: PushIngredient[];
@@ -125,7 +128,7 @@ export const remotePush: Command = {
     name: "push",
     description: "Save a setup from the import artifact (JSON on stdin)",
     run: guarded(async (args) => {
-        const { setup } = await readInput(args);
+        const { setup, photoUrls = [] } = await readInput(args);
         const ingredients = [];
         for (const line of setup.ingredients) {
             let ingredientId = line.ingredientId;
@@ -158,6 +161,38 @@ export const remotePush: Command = {
             { setup: { ...setup, ingredients } },
         );
         info(`saved "${setup.label}": ${saved.url}`);
+        if (photoUrls.length > 0) {
+            try {
+                await addPhoto(saved.id, photoUrls);
+                info("added the recipe's photo");
+            } catch (e) {
+                error(
+                    `the setup is saved, but not its photo: ${e instanceof Error ? e.message : String(e)}`,
+                );
+                error(
+                    `retry with: tis linlin photo ${saved.id} '${photoUrls[0]}'`,
+                );
+                return 1;
+            }
+        }
+        return 0;
+    }),
+};
+
+/** `tis linlin photo <setup> <image url>…`: adds a photo to a saved setup. */
+export const remotePhoto: Command = {
+    name: "photo",
+    description:
+        "Add a photo from the web to a saved setup (<setup id or link> <image url>)",
+    run: guarded(async (args) => {
+        const [setup, ...urls] = args;
+        const setupId = setup ? setupIdFrom(setup) : null;
+        if (!setupId || urls.length === 0) {
+            error("usage: tis linlin photo <setup id or link> <image url>…");
+            return 1;
+        }
+        await addPhoto(setupId, urls);
+        info("photo added");
         return 0;
     }),
 };

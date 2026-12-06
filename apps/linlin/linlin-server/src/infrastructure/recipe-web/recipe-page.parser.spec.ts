@@ -25,6 +25,15 @@ describe("parseRecipePage", () => {
             prepTime: "PT10M",
             cookTime: "PT1H30M",
             keywords: "Oil, Spices",
+            image: [
+                "https://julescooking.com/wp-content/uploads/oil-scaled.jpg",
+                {
+                    "@type": "ImageObject",
+                    url: "https://julescooking.com/oil-500x500.jpg",
+                },
+                "http://julescooking.com/insecure.jpg",
+                "https://julescooking.com/wp-content/uploads/oil-scaled.jpg",
+            ],
             recipeIngredient: ["300 g neutral oil"],
             recipeInstructions: [
                 { "@type": "HowToStep", text: "Mix the oil and spices." },
@@ -41,6 +50,10 @@ describe("parseRecipePage", () => {
             prepMinutes: 10,
             cookMinutes: 90,
             keywords: ["oil", "spices"],
+            imageUrls: [
+                "https://julescooking.com/wp-content/uploads/oil-scaled.jpg",
+                "https://julescooking.com/oil-500x500.jpg",
+            ],
             method: [
                 {
                     title: "",
