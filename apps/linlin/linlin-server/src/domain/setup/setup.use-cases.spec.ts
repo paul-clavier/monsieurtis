@@ -46,6 +46,7 @@ class FakeSetupRepository {
             heatingDuration: 0,
             capacity: null,
             isPublic: false,
+            isRoot: false,
             ...setup,
         };
         this.setups.set(row.id, row);
@@ -146,6 +147,7 @@ class FakeSetupRepository {
                 "capacity",
                 "ownerId",
                 "isPublic",
+                "isRoot",
                 "tagNames",
                 "ingredients",
                 "blocks",
@@ -526,6 +528,23 @@ describe("SetupUseCases", () => {
             expect(repo.setups.get(id)?.label).toBe("Pizza");
         });
 
+        it("makes a top-level setup a dish and its new sub-setups components", async () => {
+            const id = await useCases.create(alice, {
+                ...dto("Pizza", {
+                    newSubSetups: [
+                        dto("Dough"),
+                        dto("Pesto", { isRoot: true }),
+                    ],
+                }),
+                publishDescendants: false,
+            });
+            const byLabel = (label: string) =>
+                [...repo.setups.values()].find((s) => s.label === label);
+            expect(repo.setups.get(id)?.isRoot).toBe(true);
+            expect(byLabel("Dough")?.isRoot).toBe(false);
+            expect(byLabel("Pesto")?.isRoot).toBe(true);
+        });
+
         it("makes new sub-setups of a public setup public", async () => {
             await useCases.create(alice, {
                 ...dto("Pizza", {
@@ -665,6 +684,24 @@ describe("SetupUseCases", () => {
                 cookingDuration: 20,
                 heatingDuration: 75,
             });
+        });
+
+        it("updates whether a setup is a dish, and leaves it alone when omitted", async () => {
+            const id = await useCases.create(alice, {
+                ...dto("Pesto", { isRoot: false }),
+                publishDescendants: false,
+            });
+            expect(repo.setups.get(id)?.isRoot).toBe(false);
+            await useCases.update(alice, id, {
+                isRoot: true,
+                publishDescendants: false,
+            });
+            expect(repo.setups.get(id)?.isRoot).toBe(true);
+            await useCases.update(alice, id, {
+                label: "Basil pesto",
+                publishDescendants: false,
+            });
+            expect(repo.setups.get(id)?.isRoot).toBe(true);
         });
 
         it("replaces linked sub-setups", async () => {

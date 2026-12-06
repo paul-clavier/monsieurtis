@@ -18,6 +18,11 @@ export interface Setup extends Entity {
      * sub-setup (at any depth) of a public setup is public.
      */
     isPublic: boolean;
+    /**
+     * A dish of its own ("Plat"), as opposed to a component only meant to go
+     * into other setups. Set by the author, independent of sub-setup links.
+     */
+    isRoot: boolean;
 }
 
 /** `public`: setups anyone can read. `private`: the viewer's own private setups. */
@@ -90,6 +95,7 @@ export interface SetupFilters {
      * `tagsAny` become once expanded to the tags below. Set by the server.
      */
     tagsEach: string[][];
+    /** `isRoot` equals this. */
     root: boolean;
     visibility: SetupVisibility;
     /**

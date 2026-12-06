@@ -22,7 +22,6 @@ interface SetupCardProps {
 
 export const SetupCard = ({ setup, selection }: SetupCardProps) => {
     const cover = setup.photos[0];
-    const isRoot = setup.parentSetups.length === 0;
     const { t } = useI18n();
     const summary = setup.blocks.find((block) => block.kind === "text")?.body;
 
@@ -34,7 +33,7 @@ export const SetupCard = ({ setup, selection }: SetupCardProps) => {
                 alt={setup.label}
             >
                 {!setup.isPublic && <PrivateTag />}
-                {isRoot && (
+                {setup.isRoot && (
                     <span className="root-tag" title={t.card.rootTitle}>
                         {t.card.root}
                     </span>

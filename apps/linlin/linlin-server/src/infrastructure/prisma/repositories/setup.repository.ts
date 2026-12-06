@@ -40,6 +40,7 @@ export const mapSetup = (row: SetupRow): Setup => ({
     capacity: row.capacity,
     ownerId: row.ownerId,
     isPublic: row.isPublic,
+    isRoot: row.isRoot,
 });
 
 /**
@@ -221,10 +222,7 @@ export class PrismaSetupRepository
                 tags: { some: { name: { in: names } } },
             })),
         }),
-        root: (isRoot: boolean) =>
-            isRoot
-                ? { parentSetups: { none: {} } }
-                : { parentSetups: { some: {} } },
+        root: (isRoot: boolean) => ({ isRoot }),
         visibility: (visibility: SetupVisibility) => ({
             isPublic: visibility === "public",
         }),

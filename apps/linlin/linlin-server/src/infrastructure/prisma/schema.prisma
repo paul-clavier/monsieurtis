@@ -39,6 +39,10 @@ model Setup {
   /// by DB triggers, see migration add_setup_ownership): every sub-setup of a
   /// public setup is public.
   isPublic        Boolean           @default(false)
+  /// A dish of its own ("Plat"), as opposed to a component only meant to go
+  /// into other setups. Chosen by the author, independent of the sub-setup
+  /// graph.
+  isRoot          Boolean           @default(false)
   subSetups       Setup[]           @relation("SetupSubSetups")
   parentSetups    Setup[]           @relation("SetupSubSetups")
   ingredients     SetupIngredient[]
@@ -51,6 +55,7 @@ model Setup {
 
   @@index([ownerId])
   @@index([isPublic])
+  @@index([isRoot])
 }
 
 model SetupIngredient {

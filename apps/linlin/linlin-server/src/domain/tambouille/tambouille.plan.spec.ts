@@ -31,6 +31,7 @@ const setup = (
         capacity: null,
         ownerId: "me",
         isPublic: false,
+        isRoot: false,
         blocks: [],
         ingredients: ingredients.map(([item, quantity, unit], position) => ({
             setupId: id,

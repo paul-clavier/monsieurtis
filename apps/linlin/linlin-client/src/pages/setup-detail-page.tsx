@@ -163,7 +163,6 @@ export const SetupDetailPage = () => {
     const { data: setup } = useSuspenseQuery(setupQueryOptions(setupId));
     const { user } = useAuth();
     const isOwner = user?.sub === setup.ownerId;
-    const isRoot = setup.parentSetups.length === 0;
     const { t } = useI18n();
 
     return (
@@ -177,7 +176,7 @@ export const SetupDetailPage = () => {
             <article className="surface sheet">
                 <header className="flex flex-col items-center gap-4 text-center">
                     <div className="flex flex-wrap items-center justify-center gap-2">
-                        {isRoot && (
+                        {setup.isRoot && (
                             <span className="root-tag">
                                 {t.detail.rootSetup}
                             </span>
