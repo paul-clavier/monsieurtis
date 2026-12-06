@@ -22,6 +22,7 @@ export const en = {
     layout: {
         newSetup: "New setup",
         tags: "Tags",
+        ingredients: "Ingredients",
         prep: "Prep",
         footer: "Cooking is generous",
     },
@@ -229,6 +230,27 @@ export const en = {
         tagsPlaceholder: "vegetable, spice…",
         submit: "Create ingredient",
         created: (label: string) => `${label} added to the pantry`,
+        editTitle: (label: string) => `Edit “${label}”`,
+        save: "Save",
+        saved: (label: string) => `${label} saved`,
+        delete: "Delete",
+    },
+    ingredientsPage: {
+        title: "Ingredients",
+        search: "Find an ingredient",
+        new: "New ingredient",
+        count: (count: number) => plural(count, "ingredient", "ingredients"),
+        empty: "No ingredient matches.",
+        setupCount: (count: number) => plural(count, "setup", "setups"),
+        edit: (label: string) => `Edit ${label}`,
+        deleteTitle: (label: string) => `Delete “${label}”?`,
+        deleteDescription:
+            "It goes away for everyone. Its tags stay. This cannot be undone.",
+        inUseTitle: (label: string) => `“${label}” is in use`,
+        inUseDescription: (count: number) =>
+            `${plural(count, "setup lists", "setups list")} it. Remove it from them first.`,
+        deleteConfirm: "Delete",
+        deleted: (label: string) => `${label} deleted`,
     },
     tagSelect: {
         placeholder: "italian, sauce, vegan…",
@@ -357,6 +379,7 @@ export const en = {
         TagGroupNotFound: "This group no longer exists",
         SetupNotFound: "This setup does not exist, or you cannot see it",
         IngredientNotFound: "An ingredient no longer exists",
+        IngredientInUse: "Setups still list this ingredient",
         SetupCycle:
             "A setup cannot be made of itself, even through its sub-setups",
         SetupUsedByPublicSetups:
@@ -391,6 +414,7 @@ const fr: Messages = {
     layout: {
         newSetup: "Nouvelle recette",
         tags: "Étiquettes",
+        ingredients: "Ingrédients",
         prep: "Commis",
         footer: "La cuisine est généreuse",
     },
@@ -600,6 +624,27 @@ const fr: Messages = {
         tagsPlaceholder: "vegetable, spice…",
         submit: "Créer l’ingrédient",
         created: (label: string) => `${label} ajouté au garde-manger`,
+        editTitle: (label: string) => `Modifier « ${label} »`,
+        save: "Enregistrer",
+        saved: (label: string) => `${label} enregistré`,
+        delete: "Supprimer",
+    },
+    ingredientsPage: {
+        title: "Ingrédients",
+        search: "Chercher un ingrédient",
+        new: "Nouvel ingrédient",
+        count: (count: number) => plural(count, "ingrédient", "ingrédients"),
+        empty: "Aucun ingrédient ne correspond.",
+        setupCount: (count: number) => plural(count, "recette", "recettes"),
+        edit: (label: string) => `Modifier ${label}`,
+        deleteTitle: (label: string) => `Supprimer « ${label} » ?`,
+        deleteDescription:
+            "Il disparaît pour tout le monde. Ses étiquettes restent. C’est définitif.",
+        inUseTitle: (label: string) => `« ${label} » est utilisé`,
+        inUseDescription: (count: number) =>
+            `${plural(count, "recette l’utilise", "recettes l’utilisent")}. Retirez-le d’abord de ${count === 1 ? "celle-ci" : "celles-ci"}.`,
+        deleteConfirm: "Supprimer",
+        deleted: (label: string) => `${label} supprimé`,
     },
     tagSelect: {
         placeholder: "italien, sauce, vegan…",
@@ -732,6 +777,7 @@ const fr: Messages = {
         SetupNotFound:
             "Cette recette n’existe pas, ou vous ne pouvez pas la voir",
         IngredientNotFound: "Un ingrédient n’existe plus",
+        IngredientInUse: "Des recettes utilisent encore cet ingrédient",
         SetupCycle:
             "Une recette ne peut pas être composée d’elle-même, même via ses sous-recettes",
         SetupUsedByPublicSetups:

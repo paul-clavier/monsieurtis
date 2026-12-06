@@ -33,7 +33,7 @@ import type { KeyboardEvent, Ref } from "react";
 import { useEffect, useState } from "react";
 import type { Path } from "react-hook-form";
 import { useFieldArray, useFormContext, useWatch } from "react-hook-form";
-import { CreateIngredientDialog } from "./create-ingredient-dialog";
+import { IngredientDialog } from "./ingredient-dialog";
 
 type FormPath = Path<SetupCreateInput>;
 
@@ -377,12 +377,12 @@ export const IngredientsField = ({
                     {t.ingredients.new}
                 </Button>
             </div>
-            <CreateIngredientDialog
+            <IngredientDialog
                 open={creatingFor !== null}
                 onOpenChange={(open) => !open && setCreatingFor(null)}
                 initialLabel={creatingFor?.label ?? ""}
                 tagCatalog={tagCatalog}
-                onCreated={(ingredient) => {
+                onSaved={(ingredient) => {
                     setCreated((list) => [...list, ingredient]);
                     const index = creatingFor?.index ?? fields.length;
                     if (index >= fields.length) {

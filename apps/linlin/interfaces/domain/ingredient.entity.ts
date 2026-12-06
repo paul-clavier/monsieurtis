@@ -8,6 +8,8 @@ export interface IngredientFilters {
 }
 export interface IngredientRelations {
     tags: Tag[];
+    /** Number of setups listing the ingredient. */
+    setupCount: number;
 }
 
 export interface Ingredient extends Entity, Partial<IngredientRelations> {
@@ -25,3 +27,6 @@ export type IngredientCreate = Omit<
 > & {
     tagNames: string[];
 };
+
+/** `undefined` = unchanged; `tagNames` replaces the whole tag list. */
+export type IngredientUpdate = Partial<IngredientCreate>;
