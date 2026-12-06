@@ -1,6 +1,12 @@
 ################################
 #             CIVO.            #
 ################################
+variable "civo_token" {
+  description = "Civo API token, the same one the civo provider reads from CIVO_TOKEN. Used to read the cluster's kubeconfig (providers.tf)."
+  type        = string
+  sensitive   = true
+}
+
 variable "civo_region" {
   description = "Civo region code (FRA1, LON1, NYC1, ...)."
   type        = string
@@ -121,17 +127,17 @@ variable "chart_versions" {
 variable "apps" {
   description = <<-EOT
     App landing zones (see infra/APPS.md). The key is the app id: it names the
-    namespace, the Helm release and the bucket prefix.
+    namespace, the Helm release and the bucket.
 
-    - `buckets` Object Store buckets to create, named `<app>-<name>`. They
-                share one credential, delivered as the `platform-object-store`
-                Secret in the app namespace.
+    - `bucket` Create an Object Store bucket named `<app>`, with its own
+               credential delivered as the `platform-object-store` Secret in
+               the app namespace. The app uses top-level prefixes inside it.
   EOT
   type = map(object({
-    buckets = optional(list(string), [])
+    bucket = optional(bool, false)
   }))
   default = {
-    linlin = { buckets = ["photos"] }
+    linlin = { bucket = true }
   }
   validation {
     condition     = alltrue([for app in keys(var.apps) : can(regex("^[a-z][a-z0-9-]{1,30}$", app))])

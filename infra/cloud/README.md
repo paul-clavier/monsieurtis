@@ -42,6 +42,7 @@ Provider credentials live in env vars (not tofu variables):
 
 ```bash
 export CIVO_TOKEN=...                      # dashboard.civo.com/security
+export TF_VAR_civo_token=$CIVO_TOKEN       # read by providers.tf (kubeconfig)
 export TAILSCALE_OAUTH_CLIENT_ID=...       # tailscale → Settings → OAuth clients
 export TAILSCALE_OAUTH_CLIENT_SECRET=...
 export TAILSCALE_TAILNET=...               # admin console, top-left

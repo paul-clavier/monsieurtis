@@ -5,17 +5,23 @@ import {
     INGREDIENT_REPOSITORY,
     PHOTO_STORAGE,
     SETUP_REPOSITORY,
+    TAG_REPOSITORY,
 } from "@/domain/injection-tokens";
 import type { PhotoStorage } from "@/domain/setup-photo/photo-storage.client";
+import type { TagRepository } from "@/domain/tag/tag.repository";
 import type { Page, PageQuery, Query } from "@monsieurtis/core";
 import {
     Setup,
+    SetupBlockCreate,
+    SetupBlockWithSubSetup,
     SetupCreate,
     SetupFilters,
     SetupRelations,
     SetupUpdate,
 } from "@monsieurtis/linlin-interfaces/domain/setup.entity";
+import { TagTree } from "@monsieurtis/linlin-interfaces/domain/tag-tree";
 import type {
+    SetupBlockDTO,
     SetupCreateDTO,
     SetupUpdateDTO,
 } from "@monsieurtis/linlin-interfaces/dto/setup.dto";
@@ -32,13 +38,27 @@ import {
 import type { SetupRepository } from "./setup.repository";
 
 type SetupSort = Extract<keyof Setup, string>;
-type ClientFilters = Partial<Omit<SetupFilters, "visibleTo">>;
+type ClientFilters = Partial<Omit<SetupFilters, "visibleTo" | "tagsEach">>;
 
 export type CreateSetupPort = SetupCreateDTO & { publishDescendants: boolean };
 export type UpdateSetupPort = SetupUpdateDTO;
 
 const flattenSetups = (data: SetupCreate[]): SetupCreate[] =>
     data.flatMap((setup) => [setup, ...flattenSetups(setup.newSubSetups)]);
+
+/** Ids of the existing setups that `blocks` show. */
+const shownSetupIds = (blocks: SetupBlockCreate[]): string[] =>
+    blocks.flatMap((block) =>
+        block.kind === "setup" ? [block.subSetupId] : [],
+    );
+
+/** DTO block → domain block, field by field. */
+const toTextOrRecipeBlock = (
+    block: Exclude<SetupBlockDTO, { kind: "newSetup" }>,
+): Exclude<SetupBlockCreate, { kind: "newSetup" }> =>
+    block.kind === "text"
+        ? { kind: "text", title: block.title, body: block.body }
+        : { kind: "setup", subSetupId: block.subSetupId };
 
 /** Setup relations that point at other setups and must be access-filtered. */
 const SETUP_LINKS = ["subSetups", "parentSetups"] as const;
@@ -58,6 +78,8 @@ export class SetupUseCases {
         private readonly photoStorage: PhotoStorage,
         @Inject(INGREDIENT_REPOSITORY)
         private readonly ingredientRepository: IngredientRepository,
+        @Inject(TAG_REPOSITORY)
+        private readonly tagRepository: TagRepository,
     ) {}
 
     // ---- reads -----------------------------------------------------------
@@ -76,7 +98,9 @@ export class SetupUseCases {
         viewer: Viewer,
         query: Query<ClientFilters, SetupSort, K> = {},
     ): Promise<Array<Setup & Pick<SetupRelations, K>>> {
-        const setups = await this.repository.getAll(this.scoped(viewer, query));
+        const setups = await this.repository.getAll(
+            await this.scoped(viewer, query),
+        );
         return setups.map((setup) => this.hideUnreadableLinks(viewer, setup));
     }
 
@@ -84,7 +108,9 @@ export class SetupUseCases {
         viewer: Viewer,
         query: PageQuery<ClientFilters, SetupSort, K>,
     ): Promise<Page<Setup & Pick<SetupRelations, K>>> {
-        const page = await this.repository.getPage(this.scoped(viewer, query));
+        const page = await this.repository.getPage(
+            await this.scoped(viewer, query),
+        );
         return {
             ...page,
             items: page.items.map((setup) =>
@@ -166,6 +192,18 @@ export class SetupUseCases {
             ];
             await this.assertNoCycle(id, visibleIds);
             data.subSetupIds = subSetups.map((setup) => setup.id);
+            // Their blocks too, at the end.
+            data.blocks = [
+                ...(data.blocks ?? []).filter(
+                    (block) =>
+                        block.kind === "text" ||
+                        !hidden.some((setup) => setup.id === block.subSetupId),
+                ),
+                ...hidden.map((setup) => ({
+                    kind: "setup" as const,
+                    subSetupId: setup.id,
+                })),
+            ];
         }
 
         const willBePublic = data.isPublic ?? existing.isPublic;
@@ -205,19 +243,41 @@ export class SetupUseCases {
 
     /**
      * Restricts a list query to what the viewer may read. Filters are OR-ed
-     * branches of AND-ed keys, so the scope is added to every branch.
+     * branches of AND-ed keys, so the scope is added to every branch. Tag
+     * filters also match the tags below the requested ones.
      */
-    private scoped<Q extends Query<ClientFilters, SetupSort, unknown>>(
+    private async scoped<Q extends Query<ClientFilters, SetupSort, unknown>>(
         viewer: Viewer,
         query: Q,
-    ): Q & { filters: Partial<SetupFilters>[] } {
+    ): Promise<Q & { filters: Partial<SetupFilters>[] }> {
         const visibleTo = viewerId(viewer);
         const branches: ClientFilters[] = query.filters?.length
             ? query.filters
             : [{}];
+        const filtersOnTags = branches.some(
+            (branch) => branch.tagsAll?.length || branch.tagsAny?.length,
+        );
+        const tree = filtersOnTags
+            ? new TagTree({
+                  tags: await this.tagRepository.getAll(),
+                  groups: [],
+              })
+            : null;
         return {
             ...query,
-            filters: branches.map((branch) => ({ ...branch, visibleTo })),
+            filters: branches.map(({ tagsAll, tagsAny, ...branch }) => {
+                const each = [
+                    ...(tagsAll ?? []).map((name) => [name]),
+                    ...(tagsAny?.length ? [tagsAny] : []),
+                ].map((names) =>
+                    names.flatMap((name) => tree?.subtreeOf(name) ?? [name]),
+                );
+                return {
+                    ...branch,
+                    ...(each.length > 0 && { tagsEach: each }),
+                    visibleTo,
+                };
+            }),
         };
     }
 
@@ -230,6 +290,12 @@ export class SetupUseCases {
                     canView(viewer, link),
                 );
             }
+        }
+        if (Array.isArray(result.blocks)) {
+            result.blocks = (result.blocks as SetupBlockWithSubSetup[]).filter(
+                (block) =>
+                    block.kind === "text" || canView(viewer, block.subSetup),
+            );
         }
         return result as unknown as T;
     }
@@ -247,26 +313,37 @@ export class SetupUseCases {
             throw new InvalidSubSetupVisibilityError(dto.label);
         }
         const isPublic = dto.isPublic ?? parentIsPublic ?? false;
+        const newSubSetups: SetupCreate[] = [];
+        const blocks = dto.blocks.map((block): SetupBlockCreate => {
+            if (block.kind !== "newSetup") return toTextOrRecipeBlock(block);
+            newSubSetups.push(
+                this.toSetupCreate(block.setup, ownerId, isPublic),
+            );
+            return {
+                kind: "newSetup",
+                newSubSetupIndex: newSubSetups.length - 1,
+            };
+        });
         return {
             name: dto.name,
             label: dto.label,
-            description: dto.description,
             cookingDuration: dto.cookingDuration,
             heatingDuration: dto.heatingDuration,
             capacity: dto.capacity,
-            dressing: dto.dressing,
             ownerId,
             isPublic,
+            // Top-level setups are dishes unless said otherwise; sub-setups
+            // created along with them are components.
+            isRoot: dto.isRoot ?? parentIsPublic === null,
             tagNames: dto.tagNames,
             ingredients: dto.ingredients.map((item) => ({
                 ingredientId: item.ingredientId,
                 quantity: item.quantity,
                 unit: item.unit,
             })),
-            subSetupIds: dto.subSetupIds,
-            newSubSetups: dto.newSubSetups.map((child) =>
-                this.toSetupCreate(child, ownerId, isPublic),
-            ),
+            blocks,
+            subSetupIds: shownSetupIds(blocks),
+            newSubSetups,
         };
     }
 
@@ -277,22 +354,23 @@ export class SetupUseCases {
     private toSetupUpdate(
         dto: Omit<SetupUpdateDTO, "publishDescendants">,
     ): SetupUpdate {
+        const blocks = dto.blocks?.map(toTextOrRecipeBlock);
         return {
             name: dto.name,
             label: dto.label,
-            description: dto.description,
             cookingDuration: dto.cookingDuration,
             heatingDuration: dto.heatingDuration,
             capacity: dto.capacity,
-            dressing: dto.dressing,
             isPublic: dto.isPublic,
+            isRoot: dto.isRoot,
             tagNames: dto.tagNames,
             ingredients: dto.ingredients?.map((item) => ({
                 ingredientId: item.ingredientId,
                 quantity: item.quantity,
                 unit: item.unit,
             })),
-            subSetupIds: dto.subSetupIds,
+            blocks,
+            subSetupIds: blocks && shownSetupIds(blocks),
         };
     }
 

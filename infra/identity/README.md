@@ -5,8 +5,9 @@ Keto + Crocus) into the existing Civo k3s cluster. Managed with `tofu`; state
 lives in the shared Civo Object Store bucket (`identity/terraform.tfstate`).
 
 It is a **standalone root**, not a child module. `providers.tf` reads the
-cluster's kubeconfig live from Civo via `data "civo_kubernetes_cluster"` (keyed
-on `var.cluster_name`) and configures the kubernetes/helm providers from it — so
+cluster's kubeconfig live from Civo (the cluster's id via
+`data "civo_kubernetes_cluster"` keyed on `var.cluster_name`, then
+`GET /v2/kubernetes/clusters/:id`) and configures the kubernetes/helm providers from it — so
 identity never reads `infra/cloud`'s state. Deploy `infra/cloud` first; the
 cluster must exist before identity can plan.
 

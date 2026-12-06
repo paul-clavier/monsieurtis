@@ -3,6 +3,7 @@ import type { Viewer } from "@/domain/auth/viewer";
 import { IngredientNotFoundError } from "@/domain/ingredient/ingredient.error";
 import type { IngredientRepository } from "@/domain/ingredient/ingredient.repository";
 import type { PhotoStorage } from "@/domain/setup-photo/photo-storage.client";
+import type { TagRepository } from "@/domain/tag/tag.repository";
 import { AuthenticationRequiredError, ForbiddenError } from "@/utils/errors";
 import type {
     Setup,
@@ -10,6 +11,7 @@ import type {
     SetupFilters,
     SetupUpdate,
 } from "@monsieurtis/linlin-interfaces/domain/setup.entity";
+import type { Tag } from "@monsieurtis/linlin-interfaces/domain/tag.entity";
 import type { SetupCreateDTO } from "@monsieurtis/linlin-interfaces/dto/setup.dto";
 import { randomUUID } from "node:crypto";
 import { beforeEach, describe, expect, it } from "vitest";
@@ -33,17 +35,18 @@ class FakeSetupRepository {
     edges = new Map<string, Set<string>>();
     /** setup id → its ingredients, as written */
     ingredients = new Map<string, SetupCreate["ingredients"]>();
+    /** setup id → its blocks, as written (new sub-setups resolved) */
+    blocks = new Map<string, NonNullable<SetupUpdate["blocks"]>>();
 
     seed(setup: Partial<Setup> & Pick<Setup, "label" | "ownerId">): Setup {
         const row: Setup = {
             id: randomUUID(),
             name: setup.label.toLowerCase().replace(/\W+/g, "-"),
-            description: "",
             cookingDuration: 10,
             heatingDuration: 0,
             capacity: null,
-            dressing: null,
             isPublic: false,
+            isRoot: false,
             ...setup,
         };
         this.setups.set(row.id, row);
@@ -139,15 +142,15 @@ class FakeSetupRepository {
             const allowed = new Set([
                 "name",
                 "label",
-                "description",
                 "cookingDuration",
                 "heatingDuration",
                 "capacity",
-                "dressing",
                 "ownerId",
                 "isPublic",
+                "isRoot",
                 "tagNames",
                 "ingredients",
+                "blocks",
                 "subSetupIds",
                 "newSubSetups",
             ]);
@@ -157,6 +160,7 @@ class FakeSetupRepository {
             const {
                 tagNames,
                 ingredients,
+                blocks,
                 subSetupIds,
                 newSubSetups,
                 ...fields
@@ -167,7 +171,22 @@ class FakeSetupRepository {
             for (const childId of subSetupIds) {
                 this.link(row, this.setups.get(childId)!);
             }
-            for (const child of newSubSetups) this.link(row, insert(child));
+            const childIds = newSubSetups.map((child) => {
+                const created = insert(child);
+                this.link(row, created);
+                return created.id;
+            });
+            this.blocks.set(
+                row.id,
+                blocks.map((block) =>
+                    block.kind === "newSetup"
+                        ? {
+                              kind: "setup",
+                              subSetupId: childIds[block.newSubSetupIndex]!,
+                          }
+                        : block,
+                ),
+            );
             return row;
         };
         const root = insert(data);
@@ -181,7 +200,7 @@ class FakeSetupRepository {
         data: SetupUpdate,
         options: SetupWriteOptions = {},
     ) => {
-        const { tagNames, ingredients, subSetupIds, ...fields } = data;
+        const { tagNames, ingredients, blocks, subSetupIds, ...fields } = data;
         void tagNames;
         // Like Prisma, `undefined` leaves a column unchanged.
         const defined = Object.fromEntries(
@@ -190,6 +209,7 @@ class FakeSetupRepository {
         this.setups.set(id, { ...this.setups.get(id)!, ...defined });
         if (ingredients) this.ingredients.set(id, ingredients);
         if (subSetupIds) this.edges.set(id, new Set(subSetupIds));
+        if (blocks) this.blocks.set(id, blocks);
         this.publish(options.alsoPublish);
         this.assertInvariant();
         return id;
@@ -240,27 +260,53 @@ class FakeIngredientRepository {
     }
 }
 
+const TAGS: Tag[] = [
+    { name: "logpose", parentName: null, groupId: null },
+    { name: "plat", parentName: "logpose", groupId: null },
+    { name: "viande", parentName: "plat", groupId: null },
+    { name: "hiver", parentName: "logpose", groupId: null },
+    { name: "noel", parentName: null, groupId: null },
+];
+
+const noTags = {
+    getAll: async () => TAGS,
+} as unknown as TagRepository;
+
 const noPhotos: PhotoStorage = {
     put: async () => undefined,
     get: async () => null,
     delete: async () => undefined,
 };
 
+/** Blocks showing existing setups. */
+const shown = (...ids: string[]) =>
+    ids.map((subSetupId) => ({ kind: "setup" as const, subSetupId }));
+
 const dto = (
     label: string,
-    overrides: Partial<SetupCreateDTO> = {},
+    {
+        subSetupIds = [],
+        newSubSetups = [],
+        ...overrides
+    }: Partial<SetupCreateDTO> & {
+        subSetupIds?: string[];
+        newSubSetups?: SetupCreateDTO[];
+    } = {},
 ): SetupCreateDTO => ({
     name: `${label.toLowerCase().replace(/\W+/g, "-")}-${randomUUID().slice(0, 8)}`,
     label,
-    description: "",
     cookingDuration: 10,
     heatingDuration: 0,
     capacity: null,
-    dressing: null,
     tagNames: [],
     ingredients: [],
-    subSetupIds: [],
-    newSubSetups: [],
+    blocks: [
+        ...shown(...subSetupIds),
+        ...newSubSetups.map((setup) => ({
+            kind: "newSetup" as const,
+            setup,
+        })),
+    ],
     ...overrides,
 });
 
@@ -280,7 +326,34 @@ describe("SetupUseCases", () => {
             repo as unknown as SetupRepository,
             noPhotos,
             ingredients as unknown as IngredientRepository,
+            noTags,
         );
+    });
+
+    describe("tag filters", () => {
+        it("match the tags below the requested ones", async () => {
+            const seen: Partial<SetupFilters>[][] = [];
+            const getAll = repo.getAll;
+            repo.getAll = async (query) => {
+                seen.push(query?.filters ?? []);
+                return getAll(query);
+            };
+            await useCases.getAll(null, {
+                filters: [
+                    { tagsAll: ["logpose", "noel"] },
+                    { tagsAny: ["plat", "hiver"] },
+                ],
+            });
+            const [all, any] = seen[0]!;
+            expect(all).toEqual({
+                tagsEach: [["logpose", "hiver", "plat", "viande"], ["noel"]],
+                visibleTo: null,
+            });
+            expect(any).toEqual({
+                tagsEach: [["plat", "viande", "hiver"]],
+                visibleTo: null,
+            });
+        });
     });
 
     describe("reads", () => {
@@ -388,6 +461,29 @@ describe("SetupUseCases", () => {
             ]);
         });
 
+        it("writes blocks in order, pointing at new sub-setups once created", async () => {
+            const sauce = repo.seed({ label: "Sauce", ownerId: "alice" });
+            const id = await useCases.create(alice, {
+                ...dto("Pizza", {
+                    blocks: [
+                        { kind: "newSetup", setup: dto("Dough") },
+                        { kind: "setup", subSetupId: sauce.id },
+                        { kind: "text", title: "Method", body: "Bake." },
+                    ],
+                }),
+                publishDescendants: false,
+            });
+            const dough = [...(repo.edges.get(id) ?? [])].find(
+                (childId) => childId !== sauce.id,
+            );
+            expect(dough).toBeDefined();
+            expect(repo.blocks.get(id)).toEqual([
+                { kind: "setup", subSetupId: dough },
+                { kind: "setup", subSetupId: sauce.id },
+                { kind: "text", title: "Method", body: "Bake." },
+            ]);
+        });
+
         it("rejects unknown ingredients, nested ones too", async () => {
             const unknown = randomUUID();
             await expect(
@@ -430,6 +526,23 @@ describe("SetupUseCases", () => {
                 expect(setup.isPublic).toBe(false);
             }
             expect(repo.setups.get(id)?.label).toBe("Pizza");
+        });
+
+        it("makes a top-level setup a dish and its new sub-setups components", async () => {
+            const id = await useCases.create(alice, {
+                ...dto("Pizza", {
+                    newSubSetups: [
+                        dto("Dough"),
+                        dto("Pesto", { isRoot: true }),
+                    ],
+                }),
+                publishDescendants: false,
+            });
+            const byLabel = (label: string) =>
+                [...repo.setups.values()].find((s) => s.label === label);
+            expect(repo.setups.get(id)?.isRoot).toBe(true);
+            expect(byLabel("Dough")?.isRoot).toBe(false);
+            expect(byLabel("Pesto")?.isRoot).toBe(true);
         });
 
         it("makes new sub-setups of a public setup public", async () => {
@@ -573,6 +686,24 @@ describe("SetupUseCases", () => {
             });
         });
 
+        it("updates whether a setup is a dish, and leaves it alone when omitted", async () => {
+            const id = await useCases.create(alice, {
+                ...dto("Pesto", { isRoot: false }),
+                publishDescendants: false,
+            });
+            expect(repo.setups.get(id)?.isRoot).toBe(false);
+            await useCases.update(alice, id, {
+                isRoot: true,
+                publishDescendants: false,
+            });
+            expect(repo.setups.get(id)?.isRoot).toBe(true);
+            await useCases.update(alice, id, {
+                label: "Basil pesto",
+                publishDescendants: false,
+            });
+            expect(repo.setups.get(id)?.isRoot).toBe(true);
+        });
+
         it("replaces linked sub-setups", async () => {
             const pizza = repo.seed({ label: "Pizza", ownerId: "alice" });
             const dough = repo.seed({ label: "Dough", ownerId: "alice" });
@@ -580,7 +711,7 @@ describe("SetupUseCases", () => {
             repo.link(pizza, dough);
 
             await useCases.update(alice, pizza.id, {
-                subSetupIds: [sauce.id],
+                blocks: shown(sauce.id),
                 publishDescendants: false,
             });
             expect(children(pizza)).toEqual([sauce.id]);
@@ -596,7 +727,7 @@ describe("SetupUseCases", () => {
             for (const target of [yeast, pizza]) {
                 await expect(
                     useCases.update(alice, target.id, {
-                        subSetupIds: [pizza.id],
+                        blocks: shown(pizza.id),
                         publishDescendants: false,
                     }),
                 ).rejects.toBeInstanceOf(SetupCycleError);
@@ -610,10 +741,11 @@ describe("SetupUseCases", () => {
             repo.link(pizza, bobs);
 
             await useCases.update(alice, pizza.id, {
-                subSetupIds: [sauce.id],
+                blocks: shown(sauce.id),
                 publishDescendants: false,
             });
             expect(children(pizza)).toEqual([bobs.id, sauce.id].sort());
+            expect(repo.blocks.get(pizza.id)).toEqual(shown(sauce.id, bobs.id));
         });
 
         it("a public setup can only link public setups", async () => {
@@ -626,13 +758,13 @@ describe("SetupUseCases", () => {
 
             await expect(
                 useCases.update(alice, pizza.id, {
-                    subSetupIds: [sauce.id],
+                    blocks: shown(sauce.id),
                     publishDescendants: false,
                 }),
             ).rejects.toBeInstanceOf(SetupHasPrivateDescendantsError);
 
             await useCases.update(alice, pizza.id, {
-                subSetupIds: [sauce.id],
+                blocks: shown(sauce.id),
                 publishDescendants: true,
             });
             expect(repo.setups.get(sauce.id)?.isPublic).toBe(true);

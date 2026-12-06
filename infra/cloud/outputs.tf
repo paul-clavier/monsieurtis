@@ -31,6 +31,6 @@ resource "local_sensitive_file" "kubeconfig" {
 }
 
 output "app_buckets" {
-  description = "Object Store buckets per app. Credentials are not exported: they live in each app's `platform-object-store` Secret."
+  description = "Object Store bucket per app. Credentials are not exported: they live in each app's `platform-object-store` Secret."
   value       = { for name, b in civo_object_store.app : name => b.bucket_url }
 }

@@ -10,7 +10,7 @@ import {
 import { slugify } from "@/utils/format";
 import { zodResolver } from "@hookform/resolvers/zod";
 import type { Ingredient } from "@monsieurtis/linlin-interfaces/domain/ingredient.entity";
-import type { Tag } from "@monsieurtis/linlin-interfaces/domain/tag.entity";
+import type { TagCatalog } from "@monsieurtis/linlin-interfaces/domain/tag.entity";
 import type {
     IngredientCreateDTO,
     IngredientCreateInput,
@@ -55,7 +55,7 @@ interface CreateIngredientDialogProps {
     /** Pre-fills the name, typically what was typed in the picker. */
     initialLabel: string;
     /** Tags the ingredient can be filed under. */
-    tags: Tag[];
+    tagCatalog: TagCatalog;
     onCreated: (ingredient: Ingredient) => void;
 }
 
@@ -70,7 +70,7 @@ export const CreateIngredientDialog = ({
     open,
     onOpenChange,
     initialLabel,
-    tags,
+    tagCatalog,
     onCreated,
 }: CreateIngredientDialogProps) => {
     const { t, lang } = useI18n();
@@ -327,7 +327,7 @@ export const CreateIngredientDialog = ({
                                         <TagMultiSelect
                                             value={field.value ?? []}
                                             onChange={field.onChange}
-                                            tags={tags}
+                                            catalog={tagCatalog}
                                             placeholder={
                                                 t.ingredientDialog
                                                     .tagsPlaceholder

@@ -488,6 +488,269 @@ a.tag-chip:hover {
     border-color: var(--input);
 }
 
+/* A top-level tag and the tags picked under it, as one pill. */
+.tag-chip-compound {
+    display: inline-flex;
+    align-items: stretch;
+    overflow: hidden;
+    font-size: 0.72rem;
+    line-height: 1.2;
+    color: var(--secondary-foreground);
+    background: var(--secondary);
+    border: 1px solid var(--border);
+    border-radius: 9999px;
+    white-space: nowrap;
+}
+
+.tag-chip-segment {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.2rem;
+    padding: 0.18rem 0.55rem;
+}
+
+.tag-chip-segment:not(.tag-chip-parent) + .tag-chip-segment {
+    border-left: 1px solid var(--border);
+}
+
+a.tag-chip-segment:hover {
+    background: var(--accent);
+}
+
+.tag-chip-parent {
+    font-weight: 600;
+    background: color-mix(in oklab, var(--primary) 12%, var(--secondary));
+}
+
+.tag-chip-skip {
+    opacity: 0.55;
+}
+
+/* A parent brought along by a picked tag, in the tag picker. */
+.tag-chip-implied {
+    font-weight: 600;
+    background: color-mix(in oklab, var(--primary) 12%, var(--muted));
+}
+
+/* The full nesting, on the detail page. */
+.tag-nest {
+    display: flex;
+    flex-direction: column;
+    gap: 0.4rem;
+}
+
+.tag-nest-line {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.35rem;
+}
+
+.tag-nest-children {
+    display: flex;
+    flex-basis: 100%;
+    flex-direction: column;
+    gap: 0.35rem;
+    margin-left: 0.9rem;
+    padding-left: 0.7rem;
+    border-left: 1px solid var(--border);
+}
+
+.tag-nest-arrow {
+    width: 0.75rem;
+    height: 0.75rem;
+    opacity: 0.45;
+}
+
+.tag-group-label {
+    font-size: 0.68rem;
+    color: var(--muted-foreground);
+}
+
+/* Tags page: parents are rows, leaves are chips, depth is an indent. */
+.tag-tree-branch {
+    display: flex;
+    flex-direction: column;
+    gap: 0.9rem;
+}
+
+.tag-tree-branch > section {
+    display: flex;
+    flex-direction: column;
+    gap: 0.45rem;
+}
+
+.tag-tree-group {
+    display: flex;
+    align-items: center;
+    gap: 0.3rem;
+    font-size: 0.68rem;
+    font-weight: 600;
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+    color: var(--muted-foreground);
+}
+
+.tag-tree-group .tag-tree-icon {
+    opacity: 0;
+}
+
+.tag-tree-group:hover .tag-tree-icon,
+.tag-tree-group .tag-tree-icon:focus-visible {
+    opacity: 1;
+}
+
+.tag-tree-group-form {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.35rem;
+}
+
+.tag-tree-leaves {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.35rem;
+}
+
+.tag-tree-leaves .tag-chip {
+    gap: 0.35rem;
+    cursor: pointer;
+}
+
+.tag-tree-leaves .tag-chip:hover {
+    background: var(--accent);
+    border-color: var(--input);
+}
+
+.tag-tree-chip-count {
+    font-size: 0.65rem;
+    color: var(--muted-foreground);
+}
+
+.tag-tree-node {
+    display: flex;
+    flex-direction: column;
+    gap: 0.45rem;
+}
+
+.tag-tree-row {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.5rem;
+    min-height: 2rem;
+}
+
+.tag-tree-name {
+    font-size: 0.95rem;
+    font-weight: 600;
+    cursor: pointer;
+}
+
+.tag-tree-name:hover,
+.tag-tree-result:hover {
+    text-decoration: underline;
+    text-underline-offset: 3px;
+}
+
+.tag-tree-result {
+    flex: 1;
+    min-width: 0;
+    font-size: 0.88rem;
+    text-align: left;
+    cursor: pointer;
+}
+
+.tag-tree-summary {
+    font-size: 0.72rem;
+    color: var(--muted-foreground);
+}
+
+.tag-tree-counts {
+    display: inline-flex;
+    gap: 0.6rem;
+    margin-left: auto;
+    font-size: 0.72rem;
+    color: var(--muted-foreground);
+}
+
+.tag-tree-counts > span {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.2rem;
+}
+
+.tag-tree-counts svg {
+    width: 0.85rem;
+    height: 0.85rem;
+}
+
+.tag-tree-actions {
+    display: inline-flex;
+    gap: 0.1rem;
+}
+
+.tag-tree-icon {
+    display: inline-grid;
+    place-items: center;
+    width: 1.6rem;
+    height: 1.6rem;
+    color: var(--muted-foreground);
+    border-radius: 0.4rem;
+    cursor: pointer;
+}
+
+.tag-tree-icon:hover {
+    color: var(--foreground);
+    background: var(--muted);
+}
+
+.tag-tree-icon svg {
+    width: 0.95rem;
+    height: 0.95rem;
+}
+
+.tag-tree-indent {
+    margin-left: 0.8rem;
+    padding-left: 1rem;
+    border-left: 1px solid var(--border);
+}
+
+.tag-tree-crumbs {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.25rem;
+    font-size: 0.8rem;
+    color: var(--muted-foreground);
+}
+
+.tag-tree-crumbs > span,
+.tag-tree-crumbs button {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.25rem;
+}
+
+.tag-tree-crumbs button {
+    cursor: pointer;
+}
+
+.tag-tree-crumbs button:hover {
+    color: var(--foreground);
+}
+
+.tag-tree-crumbs [aria-current] {
+    color: var(--foreground);
+    font-weight: 600;
+}
+
+.tag-tree-crumbs svg {
+    width: 0.85rem;
+    height: 0.85rem;
+}
+
 [data-slot="card"] {
     border-radius: 1.1rem;
 }
@@ -591,10 +854,85 @@ input.title-input {
 }
 
 /* The public/private switch sits in the sheet's top-right corner. */
-.visibility-toggle.setup-form-visibility {
+.setup-form-switches {
     position: absolute;
     top: clamp(1rem, 3vw, 1.75rem);
     right: clamp(1rem, 3vw, 1.75rem);
+    display: flex;
+    align-items: center;
+    gap: 0.5rem;
+}
+
+/* Dish/component pill: dish wears the root-tag colours, component stays quiet. */
+.root-toggle {
+    display: inline-flex;
+    flex-shrink: 0;
+    align-items: center;
+    gap: 0.35rem;
+    height: 1.6rem;
+    padding: 0 0.6rem 0 0.2rem;
+    font-family: var(--font-ui);
+    font-size: 0.71rem;
+    font-weight: 600;
+    letter-spacing: 0.04em;
+    text-transform: uppercase;
+    color: var(--muted-foreground);
+    background: transparent;
+    border: 1px dashed var(--border);
+    border-radius: 9999px;
+    cursor: pointer;
+    transition:
+        background 150ms ease,
+        border-color 150ms ease,
+        color 150ms ease;
+}
+
+.root-toggle:hover {
+    border-color: var(--muted-foreground);
+}
+
+.root-toggle[data-root] {
+    color: var(--accent-foreground);
+    background: rgb(233 231 207 / 92%);
+    border: 1px solid rgb(205 201 165);
+}
+
+.root-toggle:focus-visible {
+    outline: none;
+    box-shadow: 0 0 0 3px rgb(143 138 120 / 45%);
+}
+
+.root-toggle-icon {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 1.25rem;
+    height: 1.25rem;
+    background: var(--muted);
+    border-radius: 9999px;
+    transition: transform 200ms ease;
+}
+
+.root-toggle[data-root] .root-toggle-icon {
+    background: var(--card);
+    box-shadow: 0 1px 2px rgb(28 27 24 / 20%);
+    transform: rotate(-12deg);
+}
+
+.root-toggle-icon svg {
+    width: 0.75rem;
+    height: 0.75rem;
+}
+
+/* Narrow sheets: the pinned pill shrinks to its icon to clear the heading. */
+@media (max-width: 40rem) {
+    .setup-form-switches .root-toggle {
+        padding: 0 0.15rem;
+    }
+
+    .setup-form-switches .root-toggle-label {
+        display: none;
+    }
 }
 
 /* One block of the setup form: a soft panel with a plain title. */
@@ -613,10 +951,6 @@ input.title-input {
     font-weight: 500;
     letter-spacing: -0.005em;
     color: var(--foreground);
-}
-
-.form-panel .new-sub-setup {
-    background: var(--card);
 }
 
 .form-section {
@@ -896,47 +1230,181 @@ input.title-input {
     box-shadow: var(--shadow-lift);
 }
 
-.new-sub-setups {
+/* The write-up editor: text and sub-recipe blocks, sortable. */
+.setup-blocks {
     display: flex;
     flex-direction: column;
-    gap: 1rem;
+    gap: 0.75rem;
 }
 
-.new-sub-setup {
+.setup-block {
     display: flex;
     flex-direction: column;
-    gap: 1.1rem;
-    padding: 1.1rem 1.2rem 1.3rem;
-    background: rgb(241 237 227 / 55%);
+    gap: 0.75rem;
+    padding: 0.6rem 1rem 1rem 0.6rem;
+    background: var(--card);
     border: 1px solid var(--hairline);
-    border-radius: 1rem;
+    border-radius: 0.9rem;
+    transition: background 120ms ease;
 }
 
 /* Alternate with the parent card so nesting stays readable. */
-.new-sub-setups[data-depth="1"] .new-sub-setup,
-.new-sub-setups[data-depth="3"] .new-sub-setup {
+.setup-blocks[data-depth="1"] > ol > .setup-block,
+.setup-blocks[data-depth="3"] > ol > .setup-block {
     background: rgb(241 237 227 / 55%);
 }
 
-.new-sub-setups[data-depth="2"] .new-sub-setup {
-    background: var(--card);
+.setup-block[data-dragging] {
+    background: var(--accent);
+    opacity: 0.85;
+}
+
+.setup-block[data-dragging] > .setup-block-head .ingredient-grip {
+    cursor: grabbing;
+}
+
+.setup-block > :not(.setup-block-head) {
+    margin-left: 1.9rem;
 }
 
 @media (max-width: 639px) {
-    .new-sub-setup {
-        padding: 0.9rem 0.75rem 1rem;
+    .setup-block {
+        padding: 0.5rem 0.75rem 0.85rem 0.5rem;
+    }
+
+    .setup-block > :not(.setup-block-head) {
+        margin-left: 0.25rem;
     }
 }
 
-.new-sub-setup-head {
+.setup-block-head {
     display: flex;
     align-items: center;
-    justify-content: space-between;
+    gap: 0.4rem;
 }
 
-.new-sub-setup-add {
-    align-self: flex-start;
+.setup-block-head .ingredient-grip {
+    height: 1.75rem;
+}
+
+.setup-block-title {
+    font-weight: 600;
+}
+
+.setup-blocks-add {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.5rem;
+}
+
+.setup-blocks-add > button {
     border-style: dashed;
+}
+
+/* The setup's write-up, laid out like a recipe book: ingredients on the
+   left, facing the section that uses them. */
+.book {
+    display: flex;
+    flex-direction: column;
+    gap: 2.25rem;
+}
+
+.book-section {
+    display: grid;
+    grid-template-columns: minmax(9rem, 15rem) 1fr;
+    gap: 2.5rem;
+    align-items: start;
+}
+
+/* Phones: one column, the title, then what goes in, then the text. */
+@media (max-width: 639px) {
+    .book-section {
+        display: flex;
+        flex-direction: column;
+        gap: 0;
+    }
+
+    .book-section > [aria-hidden] {
+        display: none;
+    }
+
+    .book-section > .book-body {
+        display: contents;
+    }
+
+    .book-section > .book-ingredients {
+        order: 1;
+        margin-bottom: 0.6rem;
+    }
+
+    .book-section > .book-body > :not(.book-title) {
+        order: 2;
+    }
+}
+
+.book-ingredients {
+    display: flex;
+    flex-direction: column;
+    gap: 0.2rem;
+    padding-top: 0.15rem;
+    font-family: var(--font-mono);
+    font-size: 0.72rem;
+    letter-spacing: 0.05em;
+    text-transform: uppercase;
+    color: #3d3b35;
+}
+
+.book-ingredients > div {
+    display: grid;
+    grid-template-columns: 4.5rem 1fr;
+    gap: 0.6rem;
+}
+
+.book-ingredients dt {
+    font-weight: 700;
+    text-align: right;
+    white-space: nowrap;
+}
+
+.book-title {
+    margin-bottom: 0.35rem;
+    font-family: var(--font-sans);
+    font-size: 0.75rem;
+    font-weight: 700;
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+}
+
+.book-title a:hover {
+    text-decoration: underline;
+    text-underline-offset: 4px;
+}
+
+.book-text {
+    font-size: 1rem;
+    line-height: 1.7;
+    white-space: pre-line;
+    color: #3d3b35;
+    text-indent: 1rem;
+}
+
+.book-text + .book-text {
+    margin-top: 0.5rem;
+}
+
+.book-subtitle {
+    font-style: italic;
+}
+
+.book-with {
+    margin-bottom: 0.35rem;
+    font-size: 0.8rem;
+    color: var(--muted-foreground);
+}
+
+.book-with a {
+    text-decoration: underline;
+    text-underline-offset: 3px;
 }
 
 .setup-previews {
@@ -1198,4 +1666,346 @@ input.title-input {
     .logo-mark {
         transition: none;
     }
+}
+
+/* ---- Commis: cook-ups ---------------------------------------------------- */
+
+.tambouille-list {
+    display: flex;
+    flex-direction: column;
+}
+
+.tambouille-list li + li {
+    border-top: 1px solid var(--hairline);
+}
+
+.tambouille-row {
+    display: flex;
+    align-items: baseline;
+    gap: 1rem;
+    padding: 0.85rem 0.25rem;
+    border-radius: 0.5rem;
+    transition: background-color 150ms ease;
+}
+
+.tambouille-row:hover {
+    background: rgb(241 237 227 / 55%);
+}
+
+.tambouille-row[data-past] {
+    opacity: 0.6;
+}
+
+.tambouille-row-date {
+    flex: none;
+    width: 8.5rem;
+    font-size: 0.78rem;
+    font-weight: 500;
+    letter-spacing: 0.04em;
+    text-transform: uppercase;
+    color: var(--muted-foreground);
+}
+
+.tambouille-row-body {
+    display: flex;
+    flex-direction: column;
+    gap: 0.2rem;
+    min-width: 0;
+}
+
+.tambouille-row-name {
+    font-weight: 500;
+}
+
+.tambouille-row-setups {
+    overflow: hidden;
+    font-size: 0.82rem;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    color: var(--muted-foreground);
+}
+
+@media (max-width: 639px) {
+    .tambouille-row {
+        flex-direction: column;
+        gap: 0.25rem;
+    }
+
+    .tambouille-row-date {
+        width: auto;
+    }
+}
+
+.tambouille-grid {
+    display: grid;
+    gap: 2.5rem;
+    margin-top: 2.5rem;
+}
+
+@media (min-width: 768px) {
+    .tambouille-grid {
+        grid-template-columns: 17rem 1fr;
+    }
+}
+
+.checklist {
+    display: flex;
+    flex-direction: column;
+    gap: 0.6rem;
+    font-size: 0.88rem;
+}
+
+.checklist label {
+    display: flex;
+    align-items: baseline;
+    gap: 0.6rem;
+    cursor: pointer;
+}
+
+.checklist [data-slot="checkbox"] {
+    transform: translateY(0.15rem);
+}
+
+.checklist .leader {
+    flex: 1;
+    border-bottom: 1px dotted var(--input);
+    transform: translateY(-0.2rem);
+}
+
+.checklist label[data-checked] > span {
+    color: var(--muted-foreground);
+    text-decoration: line-through;
+}
+
+.cooking-steps {
+    display: flex;
+    flex-direction: column;
+    gap: 0.75rem;
+}
+
+.cooking-step {
+    scroll-margin-top: 5rem;
+    background: rgb(241 237 227 / 45%);
+    border: 1px solid var(--hairline);
+    border-radius: 1rem;
+    transition: opacity 150ms ease;
+}
+
+.cooking-step:target {
+    border-color: var(--ring);
+}
+
+.cooking-step[data-done] {
+    opacity: 0.55;
+}
+
+.cooking-step summary {
+    display: flex;
+    align-items: center;
+    gap: 0.75rem;
+    padding: 0.85rem 1rem;
+    list-style: none;
+    cursor: pointer;
+}
+
+.cooking-step summary::-webkit-details-marker {
+    display: none;
+}
+
+.cooking-step-number {
+    display: grid;
+    flex: none;
+    place-items: center;
+    width: 1.6rem;
+    height: 1.6rem;
+    font-size: 0.78rem;
+    font-weight: 600;
+    background: var(--card);
+    border: 1px solid var(--border);
+    border-radius: 999px;
+}
+
+.cooking-step-title {
+    display: flex;
+    flex: 1;
+    flex-wrap: wrap;
+    align-items: baseline;
+    gap: 0.5rem;
+    min-width: 0;
+}
+
+.cooking-step[data-done] .cooking-step-title .font-medium {
+    text-decoration: line-through;
+}
+
+.cooking-step-batches {
+    font-size: 0.78rem;
+    font-weight: 600;
+    color: var(--destructive);
+}
+
+.cooking-step-kind {
+    font-size: 0.7rem;
+    font-weight: 500;
+    letter-spacing: 0.04em;
+    text-transform: uppercase;
+    color: var(--muted-foreground);
+}
+
+.cooking-step-chevron {
+    flex: none;
+    width: 1rem;
+    color: var(--muted-foreground);
+    transition: transform 150ms ease;
+}
+
+.cooking-step details[open] .cooking-step-chevron {
+    transform: rotate(180deg);
+}
+
+.cooking-step-body {
+    display: flex;
+    flex-direction: column;
+    gap: 1rem;
+    padding: 0.25rem 1rem 1.25rem;
+    border-top: 1px solid var(--hairline);
+    padding-top: 1rem;
+}
+
+.cooking-step-links {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.35rem 0.75rem;
+    font-size: 0.82rem;
+}
+
+.cooking-step-links > span {
+    font-weight: 500;
+    color: var(--muted-foreground);
+}
+
+.cooking-step-links a {
+    text-decoration: underline;
+    text-decoration-color: var(--input);
+    text-underline-offset: 3px;
+}
+
+.cooking-step-links a:hover {
+    text-decoration-color: currentColor;
+}
+
+@media print {
+    .site-header,
+    .site-footer,
+    body::before {
+        display: none;
+    }
+
+    .surface {
+        border: none;
+        box-shadow: none;
+    }
+}
+
+/* Setup catalog picker (Commis): cards toggle, picks gather in a tray. */
+.pick-tray {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.4rem;
+    min-height: 3rem;
+    padding: 0.5rem 0.6rem;
+    background: var(--card);
+    border: 1px solid var(--hairline);
+    border-radius: 1rem;
+}
+
+[aria-invalid="true"] > .pick-tray {
+    border-color: var(--destructive);
+}
+
+.pick-chip {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.35rem;
+    height: 1.9rem;
+    padding: 0 0.25rem 0 0.75rem;
+    font-size: 0.82rem;
+    background: var(--muted);
+    border-radius: 9999px;
+}
+
+.pick-chip > svg {
+    width: 0.75rem;
+    height: 0.75rem;
+    opacity: 0.6;
+}
+
+.pick-chip button {
+    display: grid;
+    place-items: center;
+    width: 1.4rem;
+    height: 1.4rem;
+    color: var(--muted-foreground);
+    border-radius: 9999px;
+}
+
+.pick-chip button:hover {
+    color: var(--foreground);
+    background: rgb(0 0 0 / 6%);
+}
+
+.pick-chip button svg {
+    width: 0.8rem;
+    height: 0.8rem;
+}
+
+.pick-grid {
+    transition: opacity 150ms ease;
+}
+
+.pick-grid[data-stale] {
+    opacity: 0.6;
+}
+
+.setup-card-pick {
+    width: 100%;
+    text-align: left;
+    cursor: pointer;
+}
+
+.setup-card-pick[aria-pressed="true"] .setup-tile {
+    border-color: var(--foreground);
+    box-shadow:
+        0 0 0 1px var(--foreground),
+        var(--shadow-soft);
+}
+
+.pick-check {
+    position: absolute;
+    right: 0.5rem;
+    bottom: 0.5rem;
+    display: grid;
+    place-items: center;
+    width: 1.75rem;
+    height: 1.75rem;
+    color: transparent;
+    background: rgb(255 253 249 / 85%);
+    border: 1px solid var(--hairline);
+    border-radius: 9999px;
+    backdrop-filter: blur(6px);
+    transition:
+        background 150ms ease,
+        color 150ms ease;
+}
+
+.pick-check svg {
+    width: 1rem;
+    height: 1rem;
+}
+
+.setup-card-pick[aria-pressed="true"] .pick-check {
+    color: var(--background);
+    background: var(--foreground);
+    border-color: var(--foreground);
 }

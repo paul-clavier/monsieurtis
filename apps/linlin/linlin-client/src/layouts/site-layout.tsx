@@ -9,7 +9,7 @@ import { TanStackDevtools } from "@tanstack/react-devtools";
 import { ReactQueryDevtoolsPanel } from "@tanstack/react-query-devtools";
 import { Link, Outlet } from "@tanstack/react-router";
 import { TanStackRouterDevtoolsPanel } from "@tanstack/react-router-devtools";
-import { PlusIcon, TagsIcon } from "lucide-react";
+import { BookmarkIcon, ChefHatIcon, PlusIcon } from "lucide-react";
 
 export const SiteLayout = () => {
     const { isAuthenticated } = useAuth();
@@ -38,6 +38,20 @@ export const SiteLayout = () => {
                                     size="icon"
                                     variant="ghost"
                                     asChild
+                                    title={t.layout.prep}
+                                >
+                                    <Link
+                                        to="/commis"
+                                        aria-label={t.layout.prep}
+                                        activeProps={{ "data-active": "" }}
+                                    >
+                                        <ChefHatIcon />
+                                    </Link>
+                                </Button>
+                                <Button
+                                    size="icon"
+                                    variant="ghost"
+                                    asChild
                                     title={t.layout.tags}
                                 >
                                     <Link
@@ -45,12 +59,12 @@ export const SiteLayout = () => {
                                         aria-label={t.layout.tags}
                                         activeProps={{ "data-active": "" }}
                                     >
-                                        <TagsIcon />
+                                        <BookmarkIcon />
                                     </Link>
                                 </Button>
                             </>
                         )}
-                        <LanguageMenu />
+                        {!isAuthenticated && <LanguageMenu />}
                         <UserMenu />
                     </nav>
                 </div>

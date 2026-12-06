@@ -11,6 +11,8 @@ import type {
 } from "@monsieurtis/linlin-interfaces/domain/setup.entity";
 import type {
     Tag,
+    TagCatalog,
+    TagGroup,
     TagScope,
     TagWithUsage,
 } from "@monsieurtis/linlin-interfaces/domain/tag.entity";
@@ -22,8 +24,10 @@ import type {
 } from "@monsieurtis/linlin-interfaces/dto/setup.dto";
 import type {
     TagCreateInput,
+    TagGroupUpdateInput,
     TagUpdateInput,
 } from "@monsieurtis/linlin-interfaces/dto/tag.dto";
+import type { QueryClient } from "@tanstack/react-query";
 import { queryOptions } from "@tanstack/react-query";
 import { ApiError, apiFetch, request, toQueryString } from "./http";
 
@@ -36,11 +40,14 @@ export interface SetupListParams {
     scope?: SetupScope;
 }
 
-export type SetupWithTagsAndPhotosAndSubSetupsAndParentSetups = Setup &
-    Pick<SetupRelations, "tags" | "photos" | "subSetups" | "parentSetups">;
+export type SetupWithTagsAndPhotosAndSubSetupsAndParentSetupsAndBlocks = Setup &
+    Pick<
+        SetupRelations,
+        "tags" | "photos" | "subSetups" | "parentSetups" | "blocks"
+    >;
 
-const CARD_INCLUDE = "tags,photos,subSetups,parentSetups";
-const DETAIL_INCLUDE = "tags,photos,subSetups,parentSetups,ingredients";
+const CARD_INCLUDE = "tags,photos,subSetups,parentSetups,blocks";
+const DETAIL_INCLUDE = "tags,photos,subSetups,parentSetups,ingredients,blocks";
 
 const ROOT_FILTER: Record<SetupScope, string | undefined> = {
     all: undefined,
@@ -77,7 +84,9 @@ export const setupListQueryOptions = (params: SetupListParams) => {
     return queryOptions({
         queryKey: setupKeys.list(params),
         queryFn: () =>
-            request<SetupWithTagsAndPhotosAndSubSetupsAndParentSetups[]>(
+            request<
+                SetupWithTagsAndPhotosAndSubSetupsAndParentSetupsAndBlocks[]
+            >(
                 `/setups${toQueryString({
                     "filters[search]": q,
                     [tagFilter]: tags.length > 0 ? tags.join(",") : undefined,
@@ -111,22 +120,32 @@ export const setupQueryOptions = (id: string) =>
             ),
     });
 
+/** What the setup catalog picker (Commis) reads before it renders. */
+export const ensureCatalogPickerData = (queryClient: QueryClient) =>
+    Promise.all([
+        queryClient.ensureQueryData(setupListQueryOptions({})),
+        queryClient.ensureQueryData(tagsQueryOptions()),
+        // Cards nest the tags of a setup within the whole vocabulary.
+        queryClient.ensureQueryData(tagsQueryOptions("all")),
+        queryClient.ensureQueryData(viewsQueryOptions()),
+    ]);
+
 /** `used` (default): tags worth filtering by. `all`: every tag, to tag with. */
 export const tagsQueryOptions = (scope: TagScope = "used") =>
     queryOptions({
         queryKey: tagKeys.list(scope),
-        queryFn: () => request<Tag[]>(`/tags${toQueryString({ scope })}`),
+        queryFn: () => request<TagCatalog>(`/tags${toQueryString({ scope })}`),
         staleTime: 5 * 60_000,
     });
 
 export const createTag = (data: TagCreateInput) =>
     request<Tag>("/tags", { method: "POST", json: data });
 
-/** Every tag with usage counts (signed-in only). */
+/** Every tag with usage counts, and every group (signed-in only). */
 export const tagUsageQueryOptions = () =>
     queryOptions({
         queryKey: tagKeys.usage(),
-        queryFn: () => request<TagWithUsage[]>("/tags/usage"),
+        queryFn: () => request<TagCatalog<TagWithUsage>>("/tags/usage"),
     });
 
 export const updateTag = (name: string, data: TagUpdateInput) =>
@@ -138,6 +157,12 @@ export const updateTag = (name: string, data: TagUpdateInput) =>
 export const deleteTag = (name: string) =>
     request<{ name: string }>(`/tags/${encodeURIComponent(name)}`, {
         method: "DELETE",
+    });
+
+export const updateTagGroup = (id: string, data: TagGroupUpdateInput) =>
+    request<TagGroup>(`/tag-groups/${encodeURIComponent(id)}`, {
+        method: "PATCH",
+        json: data,
     });
 
 export const viewKeys = { all: ["setup-views"] as const };

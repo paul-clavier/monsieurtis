@@ -32,20 +32,22 @@ const route = getRouteApi("/setups/$setupId_/edit");
 const toFormValues = (setup: Setup & SetupRelations): SetupCreateInput => ({
     name: setup.name,
     label: setup.label,
-    description: setup.description,
     cookingDuration: setup.cookingDuration,
     heatingDuration: setup.heatingDuration,
     capacity: setup.capacity,
-    dressing: setup.dressing,
     isPublic: setup.isPublic,
+    isRoot: setup.isRoot,
     tagNames: setup.tags.map((tag) => tag.name),
     ingredients: setup.ingredients.map((item) => ({
         ingredientId: item.ingredientId,
         quantity: item.quantity,
         unit: item.unit as SetupIngredientDTO["unit"],
     })),
-    subSetupIds: setup.subSetups.map((child) => child.id),
-    newSubSetups: [],
+    blocks: setup.blocks.map((block) =>
+        block.kind === "text"
+            ? { kind: "text", title: block.title, body: block.body }
+            : { kind: "setup", subSetupId: block.subSetupId },
+    ),
 });
 
 export const EditSetupPage = () => {
@@ -72,10 +74,14 @@ export const EditSetupPage = () => {
         void navigate({ to: "/setups/$setupId", params: { setupId } });
 
     const onSubmit = (values: SetupFormSubmit, publishDescendants = false) => {
-        const { newSubSetups, ...setupValues } = values.setup;
-        void newSubSetups;
+        const { blocks, ...setupValues } = values.setup;
         updateSetup.mutate(
-            { ...setupValues, publishDescendants },
+            {
+                ...setupValues,
+                // The edit form never offers to create sub-setups.
+                blocks: blocks.filter((block) => block.kind !== "newSetup"),
+                publishDescendants,
+            },
             {
                 onSuccess: () => {
                     toast.success(t.editPage.saved(values.setup.label));
@@ -119,7 +125,7 @@ export const EditSetupPage = () => {
                 initialValues={toFormValues(setup)}
                 publicSetups={publicSetups}
                 privateSetups={privateSetups}
-                tags={tags}
+                tagCatalog={tags}
                 ingredients={ingredients}
                 submitting={updateSetup.isPending}
                 onSubmit={(values) => onSubmit(values)}
