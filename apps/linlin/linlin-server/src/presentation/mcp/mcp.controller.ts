@@ -1,5 +1,10 @@
+import { OIDC_MCP_CLIENT_ID } from "@/app.constants";
 import { StreamableHTTPServerTransport } from "@modelcontextprotocol/sdk/server/streamableHttp.js";
-import { RequireAuth, type AuthenticatedRequest } from "@monsieurtis/ory-nest";
+import {
+    AcceptClients,
+    RequireAuth,
+    type AuthenticatedRequest,
+} from "@monsieurtis/ory-nest";
 import {
     Controller,
     Delete,
@@ -16,10 +21,11 @@ import { PROTECTED_RESOURCE_METADATA } from "./mcp.metadata";
 import { McpToolsFactory } from "./mcp.tools";
 
 /**
- * Linlin as a remote MCP server (Streamable HTTP, stateless), for the
- * claude.ai connector: tokens come from the `linlin-claude` Hydra client.
+ * Linlin as a remote MCP server (Streamable HTTP, stateless). Only tokens
+ * from the `linlin-mcp` Hydra client are accepted here, and only here.
  */
 @Controller("mcp")
+@AcceptClients(OIDC_MCP_CLIENT_ID)
 @UseFilters(McpUnauthorizedFilter)
 export class McpController {
     constructor(private readonly tools: McpToolsFactory) {}

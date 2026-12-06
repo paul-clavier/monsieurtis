@@ -25,6 +25,33 @@
 
 [Nest](https://github.com/nestjs/nest) framework TypeScript starter repository.
 
+## MCP
+
+`https://linlin.monsieurtis.com/api/mcp` is a remote MCP server (Streamable
+HTTP, stateless) for saving recipes as setups. It takes structured data only:
+reading a recipe from the web is the MCP client's job.
+
+| Tool                 | What it does                                                          |
+| -------------------- | --------------------------------------------------------------------- |
+| `match_ingredients`  | Finds the catalog ingredient(s) each ingredient name may be.          |
+| `search_ingredients` | Searches the ingredient catalog.                                      |
+| `create_ingredient`  | Adds an ingredient to the catalog, or returns the one with that name. |
+| `list_tags`          | Lists the tags a setup can be given.                                  |
+| `create_setup`       | Creates a setup, with the body of `POST /api/setups`.                 |
+| `add_setup_photo`    | Downloads a photo from a public https link and adds it to a setup.    |
+
+Clients sign in through Hydra with the public client `linlin-mcp` (PKCE),
+whose tokens are accepted on `/api/mcp` only; the web app's `linlin` tokens are
+not accepted there. A 401 points clients to
+`/.well-known/oauth-protected-resource` (RFC 9728).
+
+- claude.ai: add a custom connector with that URL, and `linlin-mcp` as the
+  OAuth client ID under Advanced settings.
+- Claude Code:
+  `claude mcp add --transport http --client-id linlin-mcp --callback-port 54217 linlin https://linlin.monsieurtis.com/api/mcp`
+
+The client's redirect URIs live in `infra/identity/variables.tf`.
+
 ## Project setup
 
 ```bash

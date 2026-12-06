@@ -135,22 +135,18 @@ variable "registered_apps" {
         "http://localhost:3000/",
       ]
     }
-    # Linlin's MCP endpoint (`https://linlin.monsieurtis.com/api/mcp`) as a
-    # claude.ai custom connector. Public + PKCE like the SPA: claude.ai is
-    # given the client ID only. Its tokens are accepted by linlin-server.
-    linlin-claude = {
+    # Linlin's MCP endpoint (`https://linlin.monsieurtis.com/api/mcp`), for
+    # any MCP client given this client ID: a claude.ai custom connector, or
+    # Claude Code (`claude mcp add --client-id linlin-mcp --callback-port
+    # 54217`). Public + PKCE. linlin-server accepts its tokens on /api/mcp
+    # only.
+    linlin-mcp = {
       type = "public"
       redirect_uris = [
         "https://claude.ai/api/mcp/auth_callback",
         "https://claude.com/api/mcp/auth_callback",
+        "http://localhost:54217/callback",
       ]
-    }
-    # `tis linlin login` (cli/): a native app signing in through the
-    # browser, with PKCE and a loopback redirect (RFC 8252). The CLI calls
-    # linlin's MCP endpoint with the token it gets.
-    linlin-cli = {
-      type          = "public"
-      redirect_uris = ["http://127.0.0.1:53682/callback"]
     }
   }
   validation {
@@ -179,7 +175,7 @@ variable "user_groups" {
   }))
   default = {
     monsieurtis_friends = { apps = ["*"] }
-    linlin_user         = { apps = ["linlin", "linlin-claude", "linlin-cli"] }
+    linlin_user         = { apps = ["linlin", "linlin-mcp"] }
   }
   validation {
     condition     = alltrue([for name in keys(var.user_groups) : can(regex("^[a-z0-9_-]+$", name))])
