@@ -4,6 +4,12 @@ variable "civo_region" {
   default     = "FRA1"
 }
 
+variable "civo_token" {
+  description = "Civo API token, to read the cluster's kubeconfig (TF_VAR_civo_token; same token as the provider's CIVO_TOKEN)."
+  type        = string
+  sensitive   = true
+}
+
 variable "cluster_name" {
   description = "Name of the managed k3s cluster as shown in the Civo dashboard. Must match infra/cloud's cluster_name."
   type        = string
