@@ -17,3 +17,47 @@ spec:
     size: {{ .Values.postgres.storage }}
   resources:
     {{- toYaml .Values.postgres.resources | nindent 4 }}
+  {{- with .Values.postgres.backup }}
+  {{- if .enabled }}
+  # Base backups + continuous WAL archiving to the app's bucket, so any point
+  # in the retention window can be restored.
+  env:
+    # Civo's S3 rejects the checksum headers newer boto3 sends by default.
+    - name: AWS_REQUEST_CHECKSUM_CALCULATION
+      value: when_required
+    - name: AWS_RESPONSE_CHECKSUM_VALIDATION
+      value: when_required
+  backup:
+    retentionPolicy: {{ .retention | quote }}
+    barmanObjectStore:
+      destinationPath: {{ .destinationPath | quote }}
+      endpointURL: {{ .endpointURL | quote }}
+      s3Credentials:
+        accessKeyId:
+          name: platform-object-store
+          key: S3_ACCESS_KEY_ID
+        secretAccessKey:
+          name: platform-object-store
+          key: S3_SECRET_ACCESS_KEY
+      data:
+        compression: gzip
+      wal:
+        compression: gzip
+  {{- end }}
+  {{- end }}
+{{- if .Values.postgres.backup.enabled }}
+---
+apiVersion: postgresql.cnpg.io/v1
+kind: ScheduledBackup
+metadata:
+  name: {{ include "linlin.dbCluster" . }}-daily
+  labels:
+    {{- include "linlin.labels" . | nindent 4 }}
+spec:
+  # Six fields, seconds first.
+  schedule: {{ .Values.postgres.backup.schedule | quote }}
+  backupOwnerReference: self
+  immediate: true
+  cluster:
+    name: {{ include "linlin.dbCluster" . }}
+{{- end }}

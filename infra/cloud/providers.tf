@@ -10,22 +10,33 @@ provider "cloudflare" {
 # from the environment.
 provider "tailscale" {}
 
-# Re-read the cluster via a data source instead of using the resource's own
-# `kubeconfig` attribute. Civo returns from cluster creation as soon as the
-# row is committed, sometimes before the control plane has materialised a
-# kubeconfig — the resource attribute then comes back as an empty string
-# and `yamldecode` blows up. A data source is a fresh GET, evaluated after
-# the resource is fully created, by which point the kubeconfig is populated.
+# Read the kubeconfig with GET /v2/kubernetes/clusters/:id.
 #
-# `depends_on` is mandatory: without it the data source would try to read
-# during plan, before the cluster exists, and return nothing.
-data "civo_kubernetes_cluster" "main" {
-  name       = civo_kubernetes_cluster.main.name
-  depends_on = [civo_kubernetes_cluster.main]
+# - Not the resource's own `kubeconfig`: it is only kept in state with
+#   `write_kubeconfig = true`, and right after creation Civo can return it
+#   empty.
+# - Not `data "civo_kubernetes_cluster"`: the provider looks clusters up in
+#   the cluster list, which returns `kubeconfig: null` since 2026-12-02 (same
+#   as the linlin CD fix).
+#
+# The id is known from state on every run but the first, so this reads at plan
+# time; on a fresh cluster it is deferred until the cluster exists.
+data "http" "kubeconfig" {
+  url = "https://api.civo.com/v2/kubernetes/clusters/${civo_kubernetes_cluster.main.id}?region=${var.civo_region}"
+  request_headers = {
+    Authorization = "Bearer ${var.civo_token}"
+  }
+
+  lifecycle {
+    postcondition {
+      condition     = self.status_code == 200 && try(jsondecode(self.response_body).kubeconfig, null) != null
+      error_message = "Civo returned no kubeconfig for cluster ${civo_kubernetes_cluster.main.name} (HTTP ${self.status_code})."
+    }
+  }
 }
 
 locals {
-  kubeconfig = yamldecode(data.civo_kubernetes_cluster.main.kubeconfig)
+  kubeconfig = yamldecode(jsondecode(data.http.kubeconfig.response_body).kubeconfig)
   cluster    = local.kubeconfig.clusters[0].cluster
   user       = local.kubeconfig.users[0].user
 }

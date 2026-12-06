@@ -30,6 +30,7 @@ import type { Path } from "react-hook-form";
 import { useFieldArray, useFormContext, useWatch } from "react-hook-form";
 import { IngredientsField } from "./ingredients-field";
 import { MinutesInput } from "./number-inputs";
+import { RootToggle } from "./root-toggle";
 import { SetupPicker } from "./setup-picker";
 import { TagMultiSelect } from "./tag-multi-select";
 
@@ -59,6 +60,7 @@ const newRecipeBlock = (t: Messages): SetupBlockInput => ({
         heatingDuration: 0,
         capacity: null,
         // isPublic omitted: a new sub-setup inherits its parent's visibility.
+        isRoot: false,
         tagNames: [],
         ingredients: [],
         blocks: [textBlock(t.form.method)],
@@ -354,6 +356,17 @@ const NewRecipeFields = ({
 
     return (
         <div className="flex flex-col gap-4">
+            <FormField
+                control={form.control}
+                name={at("isRoot")}
+                render={({ field: input }) => (
+                    <RootToggle
+                        className="self-end"
+                        isRoot={input.value === true}
+                        onChange={input.onChange}
+                    />
+                )}
+            />
             <FormField
                 control={form.control}
                 name={at("label")}
