@@ -1,0 +1,438 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Import a recipe</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Figtree:wght@400;500;600;700&family=Young+Serif&display=swap">
+<style>
+/*
+VOICE: a calm kitchen tool, warm and exact.
+IDEA: a recipe card being copied into the family book: the source on top, the card you'll keep below.
+PICTURE: the working form itself, a card with a spice-ochre header band.
+COLOUR and TYPE: white ground, charcoal ink, ras-el-hanout ochre accent, paprika for errors; Young Serif titles, Figtree text.
+LAYOUT: one column up to 860px, ingredient rows as a ruled table, stacked on phones.
+*/
+:root{color-scheme:light dark;
+--bg:light-dark(#ffffff,#16130f);--ink:light-dark(#1f1b16,#f1ebe2);--soft:light-dark(#6b6259,#b3a99c);
+--line:light-dark(#e6dfd4,#3a332b);--panel:light-dark(#faf6ef,#211c16);--acc:light-dark(#b8740a,#e9a53a);
+--acc-ink:light-dark(#ffffff,#1a140c);--err:light-dark(#b3361b,#ff8a6b);--ok:light-dark(#2f6b3a,#8fd19b)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 Figtree,system-ui,sans-serif;overflow-x:clip}
+main{max-width:860px;margin:0 auto;padding:clamp(20px,4vw,48px) max(4vw,16px) 80px}
+h1,h2{font-family:"Young Serif",Georgia,serif;font-weight:400;line-height:1.05;text-wrap:balance;margin:0}
+h1{font-size:clamp(30px,5vw,44px)}h2{font-size:22px;margin:28px 0 10px}
+p{margin:0}.muted{color:var(--soft)}.small{font-size:13px}
+label{display:block;font-size:13px;font-weight:600;color:var(--soft);margin-bottom:4px}
+input,select,textarea,button{font:inherit;font-size:16px;color:inherit}
+input,select,textarea{width:100%;min-height:44px;padding:9px 11px;border:1px solid var(--line);border-radius:8px;background:var(--bg)}
+textarea{min-height:120px;resize:vertical;line-height:1.5}
+input:focus-visible,select:focus-visible,textarea:focus-visible,button:focus-visible{outline:2px solid var(--acc);outline-offset:2px}
+button{min-height:44px;padding:0 16px;border-radius:8px;border:1px solid var(--line);background:var(--panel);cursor:pointer;font-weight:600}
+button.primary{background:var(--acc);border-color:var(--acc);color:var(--acc-ink)}
+button.ghost{background:none;border-color:transparent;color:var(--soft);padding:0 10px}
+button:disabled{opacity:.55;cursor:default}
+.source{display:flex;gap:10px;margin-top:20px}.source input{flex:1}
+.card{margin-top:28px;border:1px solid var(--line);border-radius:14px;overflow:hidden}
+.band{background:var(--acc);color:var(--acc-ink);padding:18px 22px}
+.band a{color:inherit}
+.body{padding:8px 22px 24px}
+.grid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px}
+.span2{grid-column:span 2}.span4{grid-column:1/-1}
+.toggle{display:flex;gap:0;border:1px solid var(--line);border-radius:8px;overflow:hidden}
+.toggle button{flex:1;border:0;border-radius:0;background:none;font-weight:500}
+.toggle button[aria-pressed=true]{background:var(--ink);color:var(--bg)}
+.chips{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px}
+.chip{display:inline-flex;align-items:center;gap:4px;min-height:32px;padding:0 6px 0 12px;border-radius:99px;background:var(--panel);border:1px solid var(--line);font-size:14px}
+.chip button{min-height:28px;padding:0 6px;border:0;background:none;color:var(--soft)}
+table{width:100%;border-collapse:collapse}
+th{font-size:13px;color:var(--soft);text-align:start;font-weight:600;padding:6px 6px 6px 0;border-bottom:2px solid var(--ink)}
+td{padding:10px 6px 10px 0;border-bottom:1px solid var(--line);vertical-align:top}
+td.q{width:96px}td.u{width:104px}td.x{width:44px}
+.raw{font-size:13px;color:var(--soft);margin-top:4px}
+.raw a{color:var(--acc)}
+.find{margin-top:6px;display:grid;gap:6px}
+.hits{display:flex;flex-wrap:wrap;gap:6px}.hits button{min-height:36px;font-weight:500}
+.tag{font-size:12px;font-weight:700;padding:1px 7px;border-radius:4px;margin-inline-start:6px;vertical-align:1px}
+.tag.new{background:var(--acc);color:var(--acc-ink)}.tag.warn{background:var(--err);color:var(--bg)}
+.block{border:1px solid var(--line);border-radius:10px;padding:12px;margin-bottom:10px;display:grid;gap:8px}
+.block .tools{display:flex;gap:4px;justify-content:flex-end}
+.row{display:flex;gap:10px;flex-wrap:wrap;align-items:center}
+.save{position:sticky;bottom:0;background:var(--bg);border-top:1px solid var(--line);padding:14px 22px;display:flex;gap:12px;align-items:center;flex-wrap:wrap}
+.status{flex:1;font-size:15px}.status.err{color:var(--err)}.status.ok{color:var(--ok)}
+.note{margin-top:20px;padding:14px 16px;border-radius:10px;background:var(--panel);font-size:15px}
+.note code{overflow-wrap:anywhere}
+.issues{color:var(--err);font-size:14px;margin:8px 0 0;padding-inline-start:18px}
+@media(max-width:600px){.grid{grid-template-columns:repeat(2,minmax(0,1fr))}.span2{grid-column:1/-1}
+.source{flex-direction:column}
+thead{display:none}tr.line{display:grid;grid-template-columns:90px 1fr 44px;gap:6px 8px;padding:10px 0;border-bottom:1px solid var(--line)}
+tr.line td{border:0;padding:0;width:auto}tr.line td.i{grid-column:1/-1;grid-row:2}tr.line td.x{grid-row:1;grid-column:3}}
+@media(prefers-reduced-motion:no-preference){.card{animation:rise .35s ease-out}@keyframes rise{from{opacity:0;transform:translateY(8px)}}}
+</style>
+</head>
+<body>
+<main>
+  <h1>Import a recipe into Linlin</h1>
+  <p class="muted" style="margin-top:8px">Paste a julescooking.com recipe link, check the setup it becomes, then save it to linlin.monsieurtis.com.</p>
+  <form class="source" id="sourceForm">
+    <input id="url" type="url" required placeholder="https://julescooking.com/?recipes=ras-el-hanout-oil" aria-label="Recipe link">
+    <button class="primary" id="readBtn" type="submit">Read recipe</button>
+  </form>
+  <p class="status" id="readStatus" role="status" style="margin-top:10px"></p>
+  <div id="card"></div>
+  <div class="note" id="help" hidden></div>
+</main>
+<script>
+{
+const SERVER = "Linlin";
+const CONNECTOR_URL = "https://linlin.monsieurtis.com/api/mcp";
+const UNITS = ["g","kg","ml","cl","l","tsp","tbsp","cup","pinch","piece","clove","slice","bunch","sprig","can"];
+const $ = (id) => document.getElementById(id);
+const esc = (v) => String(v ?? "").replace(/[&<>"']/g, (c) => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+const slugify = (v) => String(v).normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-+|-+$/g, "");
+const store = { get(k) { try { return JSON.parse(localStorage.getItem(k)); } catch { return null; } }, set(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); } catch {} } };
+
+let mcp = null;
+let draft = null;      // the setup being edited
+let allTags = [];
+let saving = false;
+
+/* ---------- connector ---------- */
+const errorText = (e, write) => {
+  switch (e?.code) {
+    case "server_not_connected": case "server_not_found": case "selection_required":
+      showHelp(); return `The ${SERVER} connector is not set up for you yet. See below.`;
+    case "needs_reauth": return `Your ${SERVER} sign-in expired. Reconnect ${SERVER} in claude.ai Settings → Connectors, then try again.`;
+    case "not_in_manifest": case "approval_required": case "consent_required":
+      return `This page needs your OK to use ${SERVER}. Try again and allow it when Claude asks.`;
+    case "blocked_by_policy": return `Your organisation blocks this ${SERVER} tool.`;
+    case "not_granted": case "capability_disabled": case "capability_removed":
+      return "Connectors are not available in this view. Open the page in Claude.";
+    case "tool_error": {
+      const text = e.result?.content?.find?.((b) => b.type === "text")?.text ?? e.message;
+      try { const j = JSON.parse(text); return j.message ?? text; } catch { return text; }
+    }
+    default:
+      return write
+        ? "Linlin did not answer clearly: the setup may have been saved. Check Linlin before saving again."
+        : `Could not reach ${SERVER} (${e?.code ?? "error"}). Try again in a moment.`;
+  }
+};
+const call = async (tool, input) => {
+  if (!mcp) throw { code: "not_granted" };
+  const res = await mcp.callTool(SERVER, tool, input);
+  return res.payload;
+};
+const showHelp = () => {
+  const h = $("help");
+  h.hidden = false;
+  h.innerHTML = `<strong>Set up the ${SERVER} connector once.</strong> In claude.ai, open Settings → Connectors → Add custom connector. Name it <code>${SERVER}</code>, URL <code>${CONNECTOR_URL}</code>, and under Advanced settings set the OAuth Client ID to <code>linlin-claude</code>. Connect, sign in with your MonsieurTis account, then come back here.`;
+};
+
+/* ---------- import ---------- */
+const sectionBlocks = (recipe) => {
+  const blocks = recipe.method.map((s, i) => ({
+    kind: "text",
+    title: s.title || (i === 0 ? "Method" : ""),
+    body: s.steps.map((step, n) => `${n + 1}. ${step}`).join("\n"),
+  }));
+  if (recipe.description) blocks.unshift({ kind: "text", title: "", body: recipe.description });
+  blocks.push({ kind: "text", title: "Source", body: recipe.url });
+  return blocks;
+};
+const slugFromUrl = (url, title) => {
+  try { const s = new URL(url).searchParams.get("recipes"); if (s && /^[a-z0-9]+(-[a-z0-9]+)*$/.test(s)) return s; } catch {}
+  return slugify(title);
+};
+const toDraft = (recipe) => ({
+  source: recipe.url,
+  label: recipe.title,
+  name: slugFromUrl(recipe.url, recipe.title),
+  cookingDuration: recipe.prepMinutes ?? 0,
+  heatingDuration: recipe.cookMinutes ?? 0,
+  capacity: recipe.servings,
+  isPublic: false,
+  tagNames: recipe.keywords.filter((k) => k.length <= 40 && !k.includes(",")),
+  ingredients: recipe.ingredients.map((line) => {
+    // An exact match is taken; otherwise the best candidate, flagged to check;
+    // with no candidate at all, a new catalog ingredient.
+    const first = line.match ?? line.candidates[0] ?? null;
+    return {
+      raw: line.raw, group: line.group, linkedUrl: line.linkedUrl, name: line.name,
+      quantity: line.quantity, unit: line.linlinUnit,
+      candidates: line.candidates,
+      pick: first ? { id: first.id, label: first.label } : { newLabel: capitalise(line.name) },
+      sure: !!line.match, searching: false, hits: [],
+    };
+  }),
+  blocks: sectionBlocks(recipe),
+});
+const capitalise = (s) => s ? s[0].toUpperCase() + s.slice(1) : s;
+
+$("sourceForm").addEventListener("submit", async (ev) => {
+  ev.preventDefault();
+  const url = $("url").value.trim();
+  const status = $("readStatus");
+  status.className = "status"; status.textContent = "Reading the recipe…";
+  $("readBtn").disabled = true;
+  try {
+    const recipe = await call("import_recipe", { url });
+    draft = toDraft(recipe);
+    store.set("linlin-import-draft", draft);
+    status.textContent = "";
+    loadTags();
+    render();
+  } catch (e) {
+    status.className = "status err"; status.textContent = errorText(e, false);
+  } finally { $("readBtn").disabled = false; }
+});
+
+const loadTags = async () => {
+  try { allTags = (await call("list_tags", {})).tags ?? []; renderTagList(); } catch {}
+};
+
+/* ---------- validation ---------- */
+const issues = () => {
+  const out = [];
+  if (!draft.label.trim()) out.push("Give the setup a title.");
+  if (!/^[a-z0-9]+(-[a-z0-9]+)*$/.test(draft.name)) out.push("The slug takes lowercase letters, digits and dashes.");
+  if (!(draft.cookingDuration >= 0) || !(draft.heatingDuration >= 0)) out.push("Durations cannot be negative.");
+  if (draft.capacity !== null && !(draft.capacity >= 1)) out.push("Serves at least one, or leave it empty.");
+  draft.ingredients.forEach((r, i) => {
+    const n = r.name || `line ${i + 1}`;
+    if (!(r.quantity > 0)) out.push(`Enter a quantity for ${n}.`);
+    if (!r.unit) out.push(`Pick a unit for ${n}.`);
+    if (!r.pick || (r.pick.newLabel !== undefined && !r.pick.newLabel.trim())) out.push(`Pick an ingredient for ${n}.`);
+  });
+  const keys = draft.ingredients.map((r) => r.pick?.id ?? (r.pick?.newLabel ? "new:" + slugify(r.pick.newLabel) : null)).filter(Boolean);
+  if (new Set(keys).size !== keys.length) out.push("Each ingredient can only be listed once: merge the duplicates.");
+  return out;
+};
+
+/* ---------- render ---------- */
+const optionsFor = (r) => {
+  const opts = [];
+  const seen = new Set();
+  const add = (id, label, extra = "") => { if (seen.has(id)) return; seen.add(id); opts.push(`<option value="id:${esc(id)}" ${r.pick?.id === id ? "selected" : ""}>${esc(label)}${extra}</option>`); };
+  if (r.pick?.id) add(r.pick.id, r.pick.label);
+  r.candidates.forEach((c) => add(c.id, c.label, c.labelFr && c.labelFr !== c.label ? ` · ${c.labelFr}` : ""));
+  opts.push(`<option value="new" ${r.pick?.newLabel !== undefined ? "selected" : ""}>New ingredient…</option>`);
+  opts.push(`<option value="search">Search the catalog…</option>`);
+  return opts.join("");
+};
+
+const ingredientRow = (r, i) => {
+  const isNew = r.pick?.newLabel !== undefined;
+  const flag = isNew ? `<span class="tag new">new</span>` : (!r.sure ? `<span class="tag warn">check</span>` : "");
+  const link = r.linkedUrl && r.linkedUrl.startsWith("https://") ? ` · <a href="${esc(r.linkedUrl)}" target="_blank" rel="noopener">linked recipe</a>` : "";
+  return `<tr class="line" data-i="${i}">
+    <td class="q"><input type="number" inputmode="decimal" min="0" step="any" data-f="quantity" value="${r.quantity ?? ""}" aria-label="Quantity"></td>
+    <td class="u"><select data-f="unit" aria-label="Unit"><option value="">unit</option>${UNITS.map((u) => `<option ${u === r.unit ? "selected" : ""}>${u}</option>`).join("")}</select></td>
+    <td class="i">
+      <select data-f="pick" aria-label="Ingredient">${optionsFor(r)}</select>
+      ${isNew ? `<div class="find"><input data-f="newLabel" value="${esc(r.pick.newLabel)}" aria-label="New ingredient name" placeholder="Name in English"></div>` : ""}
+      ${r.searching ? `<div class="find"><input data-f="query" placeholder="Search ingredients" aria-label="Search ingredients" value="${esc(r.query ?? "")}"><div class="hits">${r.hits.map((h) => `<button type="button" data-hit="${esc(h.id)}">${esc(h.label)}</button>`).join("") || `<span class="small muted">${r.query ? "No match." : "Type to search."}</span>`}</div></div>` : ""}
+      <div class="raw">${esc(r.group ? r.group + " · " : "")}“${esc(r.raw)}”${flag}${link}</div>
+    </td>
+    <td class="x"><button type="button" class="ghost" data-del="${i}" aria-label="Remove ${esc(r.name)}">✕</button></td>
+  </tr>`;
+};
+
+const blockEl = (b, i) => `<div class="block" data-b="${i}">
+  <div class="row"><input data-bf="title" value="${esc(b.title)}" placeholder="Section title (optional)" aria-label="Section title" style="flex:1">
+  <div class="tools"><button type="button" class="ghost" data-up="${i}" aria-label="Move up" ${i === 0 ? "disabled" : ""}>↑</button><button type="button" class="ghost" data-down="${i}" aria-label="Move down" ${i === draft.blocks.length - 1 ? "disabled" : ""}>↓</button><button type="button" class="ghost" data-bdel="${i}" aria-label="Remove section">✕</button></div></div>
+  <textarea data-bf="body" aria-label="Section text">${esc(b.body)}</textarea></div>`;
+
+const render = () => {
+  if (!draft) { $("card").innerHTML = ""; return; }
+  const src = draft.source.startsWith("https://") ? `<a href="${esc(draft.source)}" target="_blank" rel="noopener">${esc(draft.source.replace(/^https:\/\//, ""))}</a>` : "";
+  $("card").innerHTML = `<section class="card" aria-label="Setup to save">
+    <div class="band"><p class="small">From ${src}</p><h2 style="margin:6px 0 0">${esc(draft.label || "Untitled")}</h2></div>
+    <div class="body">
+      <h2>Setup</h2>
+      <div class="grid">
+        <div class="span2"><label for="f-label">Title</label><input id="f-label" data-s="label" value="${esc(draft.label)}"></div>
+        <div class="span2"><label for="f-name">Slug</label><input id="f-name" data-s="name" value="${esc(draft.name)}"></div>
+        <div><label for="f-cook">Hands-on, min</label><input id="f-cook" type="number" min="0" data-s="cookingDuration" value="${draft.cookingDuration}"></div>
+        <div><label for="f-heat">On the heat, min</label><input id="f-heat" type="number" min="0" data-s="heatingDuration" value="${draft.heatingDuration}"></div>
+        <div><label for="f-cap">Serves</label><input id="f-cap" type="number" min="1" data-s="capacity" value="${draft.capacity ?? ""}" placeholder="—"></div>
+        <div><label>Visibility</label><div class="toggle" role="group" aria-label="Visibility"><button type="button" data-vis="0" aria-pressed="${!draft.isPublic}">Private</button><button type="button" data-vis="1" aria-pressed="${draft.isPublic}">Public</button></div></div>
+        <div class="span4"><label for="f-tag">Tags</label><div class="row"><input id="f-tag" list="tagList" placeholder="Add a tag and press Enter" style="flex:1"><datalist id="tagList"></datalist></div>
+          <div class="chips">${draft.tagNames.map((t, i) => `<span class="chip">${esc(t)}<button type="button" data-tdel="${i}" aria-label="Remove tag ${esc(t)}">✕</button></span>`).join("")}</div></div>
+      </div>
+      <h2>Ingredients</h2>
+      <p class="small muted">Matched to the Linlin catalog. <span class="tag warn">check</span> marks a guess; <span class="tag new">new</span> lines add the ingredient to the shared catalog when you save.</p>
+      <table><thead><tr><th>Qty</th><th>Unit</th><th>Ingredient</th><th></th></tr></thead><tbody>${draft.ingredients.map(ingredientRow).join("")}</tbody></table>
+      <button type="button" id="addIng" style="margin-top:10px">Add an ingredient</button>
+      <h2>Write-up</h2>
+      ${draft.blocks.map(blockEl).join("")}
+      <button type="button" id="addBlock">Add a section</button>
+      <ul class="issues" id="issues"></ul>
+    </div>
+    <div class="save"><p class="status" id="saveStatus" role="status"></p><button type="button" class="ghost" id="discard">Discard</button><button type="button" class="primary" id="saveBtn">Save to Linlin</button></div>
+  </section>`;
+  renderTagList();
+  renderIssues();
+};
+const renderTagList = () => { const dl = $("tagList"); if (dl) dl.innerHTML = allTags.map((t) => `<option value="${esc(t)}">`).join(""); };
+const renderIssues = () => { const ul = $("issues"); if (ul) ul.innerHTML = draft ? issues().map((t) => `<li>${esc(t)}</li>`).join("") : ""; };
+const persist = () => { store.set("linlin-import-draft", draft); renderIssues(); };
+
+/* ---------- edits ---------- */
+const card = $("card");
+const numOrNull = (v) => v === "" ? null : Number(v);
+card.addEventListener("input", (ev) => {
+  const t = ev.target;
+  if (t.dataset.s) {
+    const k = t.dataset.s;
+    draft[k] = ["cookingDuration", "heatingDuration"].includes(k) ? Number(t.value || 0) : k === "capacity" ? numOrNull(t.value) : t.value;
+    if (k === "label") card.querySelector(".band h2").textContent = t.value || "Untitled";
+  }
+  const row = t.closest("tr.line");
+  if (row) {
+    const r = draft.ingredients[+row.dataset.i];
+    if (t.dataset.f === "quantity") r.quantity = numOrNull(t.value);
+    if (t.dataset.f === "newLabel") r.pick = { newLabel: t.value };
+    if (t.dataset.f === "query") searchFor(r, +row.dataset.i, t.value);
+  }
+  const blk = t.closest(".block");
+  if (blk && t.dataset.bf) draft.blocks[+blk.dataset.b][t.dataset.bf] = t.value;
+  persist();
+});
+card.addEventListener("change", (ev) => {
+  const t = ev.target;
+  const row = t.closest("tr.line");
+  if (!row) return;
+  const i = +row.dataset.i, r = draft.ingredients[i];
+  if (t.dataset.f === "unit") r.unit = t.value || null;
+  if (t.dataset.f === "pick") {
+    r.searching = false;
+    if (t.value === "new") r.pick = { newLabel: capitalise(r.name) };
+    else if (t.value === "search") { r.searching = true; r.query = r.name; searchFor(r, i, r.name); }
+    else { const id = t.value.slice(3); const c = [...r.candidates, ...r.hits].find((x) => x.id === id); r.pick = { id, label: c?.label ?? r.pick?.label }; r.sure = true; }
+    persist(); rerenderRow(i);
+    if (r.searching) row.parentElement.querySelector(`tr[data-i="${i}"] [data-f=query]`)?.focus();
+  }
+  persist();
+});
+card.addEventListener("keydown", (ev) => {
+  if (ev.target.id === "f-tag" && ev.key === "Enter") {
+    ev.preventDefault();
+    const v = ev.target.value.trim().toLowerCase();
+    if (v && v.length <= 40 && !v.includes(",") && !draft.tagNames.includes(v)) { draft.tagNames.push(v); persist(); render(); $("f-tag").focus(); }
+  }
+});
+card.addEventListener("click", (ev) => {
+  const b = ev.target.closest("button");
+  if (!b) return;
+  const d = b.dataset;
+  if (d.vis !== undefined) { draft.isPublic = d.vis === "1"; persist(); render(); }
+  else if (d.tdel !== undefined) { draft.tagNames.splice(+d.tdel, 1); persist(); render(); }
+  else if (d.del !== undefined) { draft.ingredients.splice(+d.del, 1); persist(); render(); }
+  else if (d.hit !== undefined) {
+    const i = +b.closest("tr.line").dataset.i, r = draft.ingredients[i];
+    const h = r.hits.find((x) => x.id === d.hit);
+    r.candidates = [h, ...r.candidates.filter((c) => c.id !== h.id)];
+    r.pick = { id: h.id, label: h.label }; r.sure = true; r.searching = false;
+    persist(); rerenderRow(i);
+  }
+  else if (d.up !== undefined || d.down !== undefined) {
+    const i = +(d.up ?? d.down), j = d.up !== undefined ? i - 1 : i + 1;
+    [draft.blocks[i], draft.blocks[j]] = [draft.blocks[j], draft.blocks[i]]; persist(); render();
+  }
+  else if (d.bdel !== undefined) { draft.blocks.splice(+d.bdel, 1); persist(); render(); }
+  else if (b.id === "addIng") {
+    draft.ingredients.push({ raw: "added by hand", group: null, linkedUrl: null, name: "", quantity: null, unit: null, candidates: [], pick: null, sure: true, searching: true, query: "", hits: [] });
+    persist(); render();
+  }
+  else if (b.id === "addBlock") { draft.blocks.push({ kind: "text", title: "", body: "" }); persist(); render(); }
+  else if (b.id === "discard") { draft = null; store.set("linlin-import-draft", null); render(); }
+  else if (b.id === "saveBtn") save();
+});
+const rerenderRow = (i) => {
+  const old = card.querySelector(`tr.line[data-i="${i}"]`);
+  if (!old) return;
+  const tmp = document.createElement("tbody");
+  tmp.innerHTML = ingredientRow(draft.ingredients[i], i);
+  old.replaceWith(tmp.firstElementChild);
+};
+let searchTimer = null;
+const searchFor = (r, i, q) => {
+  r.query = q;
+  clearTimeout(searchTimer);
+  if (!q.trim()) return;
+  searchTimer = setTimeout(async () => {
+    try {
+      const res = await call("search_ingredients", { query: q.trim(), limit: 8 });
+      r.hits = res.ingredients ?? [];
+    } catch (e) { r.hits = []; }
+    const row = card.querySelector(`tr.line[data-i="${i}"]`);
+    const hits = row?.querySelector(".hits");
+    if (hits) hits.innerHTML = r.hits.map((h) => `<button type="button" data-hit="${esc(h.id)}">${esc(h.label)}</button>`).join("") || `<span class="small muted">No match.</span>`;
+  }, 300);
+};
+
+/* ---------- save ---------- */
+const save = async () => {
+  if (saving) return;
+  const status = $("saveStatus");
+  const problems = issues();
+  if (problems.length) { renderIssues(); status.className = "status err"; status.textContent = "Fix the points listed above first."; return; }
+  saving = true; $("saveBtn").disabled = true;
+  status.className = "status";
+  try {
+    for (const r of draft.ingredients) {
+      if (r.pick.newLabel !== undefined) {
+        status.textContent = `Adding ${r.pick.newLabel} to the catalog…`;
+        const made = await call("create_ingredient", { label: r.pick.newLabel.trim(), defaultUnit: r.unit });
+        r.pick = { id: made.id, label: made.label }; r.sure = true;
+        persist();
+      }
+    }
+    status.textContent = "Saving the setup…";
+    const setup = {
+      name: draft.name, label: draft.label.trim(),
+      cookingDuration: Math.round(draft.cookingDuration), heatingDuration: Math.round(draft.heatingDuration),
+      capacity: draft.capacity === null ? null : Math.round(draft.capacity),
+      isPublic: draft.isPublic, tagNames: draft.tagNames,
+      ingredients: draft.ingredients.map((r) => ({ ingredientId: r.pick.id, quantity: r.quantity, unit: r.unit })),
+      blocks: draft.blocks.filter((b) => b.title.trim() || b.body.trim()).map((b) => ({ kind: "text", title: b.title.trim(), body: b.body.trim() })),
+    };
+    const res = await call("create_setup", { setup });
+    const url = String(res.url ?? "");
+    status.className = "status ok";
+    status.innerHTML = url.startsWith("https://") ? `Saved. <a href="${esc(url)}" target="_blank" rel="noopener">Open it in Linlin</a>` : "Saved.";
+    store.set("linlin-import-draft", null);
+    $("saveBtn").textContent = "Saved";
+    return;
+  } catch (e) {
+    status.className = "status err"; status.textContent = errorText(e, true);
+    render(); $("saveStatus").className = "status err"; $("saveStatus").textContent = errorText(e, true);
+  } finally { saving = false; const b = $("saveBtn"); if (b && b.textContent !== "Saved") b.disabled = false; }
+};
+
+/* ---------- boot ---------- */
+draft = store.get("linlin-import-draft");
+if (draft) $("url").value = draft.source;
+render();
+(async () => {
+  try { mcp = await window.claude?.use("mcp"); } catch { mcp = null; }
+  if (!mcp) {
+    $("readStatus").className = "status err";
+    $("readStatus").textContent = `This page saves through the ${SERVER} connector. Open it in Claude to use it.`;
+    $("readBtn").disabled = true;
+    return;
+  }
+  try {
+    const { servers } = await mcp.listTools(SERVER);
+    if (!servers.length) showHelp();
+    else if (servers[0].authStatus === "needs_reauth") { $("readStatus").className = "status err"; $("readStatus").textContent = errorText({ code: "needs_reauth" }); }
+  } catch {}
+  if (draft) loadTags();
+})();
+}
+</script>
+</body>
+</html>
