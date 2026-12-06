@@ -1,8 +1,5 @@
-import {
-    ingredientUsageQueryOptions
-    
-} from "@/api/ingredients";
-import type {IngredientWithTagsAndUsage} from "@/api/ingredients";
+import type { IngredientWithTagsAndUsage } from "@/api/ingredients";
+import { ingredientUsageQueryOptions } from "@/api/ingredients";
 import { tagsQueryOptions } from "@/api/setups";
 import { IngredientDialog } from "@/blocks/components/ingredient-dialog";
 import { useDeleteIngredient } from "@/hooks/use-catalog-mutations";
