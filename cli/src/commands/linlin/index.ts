@@ -4,6 +4,7 @@ import { migrationApply, migrationNew } from "./migration";
 import {
     remoteLogin,
     remoteLogout,
+    remotePhoto,
     remotePush,
     remoteRecipe,
 } from "./remote/commands";
@@ -21,5 +22,6 @@ export const linlin: CommandGroup = {
         remoteLogout,
         remoteRecipe,
         remotePush,
+        remotePhoto,
     ],
 };

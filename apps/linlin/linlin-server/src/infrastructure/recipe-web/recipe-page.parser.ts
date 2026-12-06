@@ -28,6 +28,7 @@ export const parseRecipePage = (html: string, url: string): Recipe | null => {
         prepMinutes: isoMinutes(node.prepTime),
         cookMinutes: isoMinutes(node.cookTime),
         keywords: keywords(node),
+        imageUrls: imageUrls(node.image),
         ingredients: wprmLines.length > 0 ? wprmLines : jsonLines,
         method: methodSections(node.recipeInstructions),
     };
@@ -164,6 +165,20 @@ const keywords = (node: JsonObject): string[] => {
         .map((value) => value.trim().toLowerCase())
         .filter((value) => value.length > 0);
     return [...new Set(all)];
+};
+
+/**
+ * The recipe's photos, largest first as pages list them: `image` is a URL,
+ * an `ImageObject`, or a list of either. Only https URLs are kept.
+ */
+const imageUrls = (value: unknown): string[] => {
+    const urls = (Array.isArray(value) ? value : [value]).flatMap((item) => {
+        const url = isObject(item) ? (item.url ?? item.contentUrl) : item;
+        return typeof url === "string" && url.startsWith("https://")
+            ? [decodeEntities(url)]
+            : [];
+    });
+    return [...new Set(urls)];
 };
 
 const methodSections = (value: unknown): RecipeStepSection[] => {

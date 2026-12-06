@@ -34,6 +34,8 @@ export interface Recipe {
     /** Time on the heat, in minutes. */
     cookMinutes: number | null;
     keywords: string[];
+    /** The page's photos of the dish (https), the largest first. */
+    imageUrls: string[];
     ingredients: RecipeIngredientLine[];
     method: RecipeStepSection[];
 }
