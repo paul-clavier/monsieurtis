@@ -44,6 +44,22 @@ is diffed from an empty schema.
 
 `Ctrl+C` stops the client and the compose services (the Postgres volume is kept).
 
+### Linlin in production
+
+These talk to `https://linlin.monsieurtis.com` (set `LINLIN_URL` to change it)
+through its MCP endpoint, `/api/mcp`, as you.
+
+| Command                   | What it does                                                                                                                                                   |
+| ------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `tis linlin login`        | Signs you in through the browser (Hydra client `linlin-cli`) and keeps the token in `~/.config/monsieurtis/linlin-token.json`.                                 |
+| `tis linlin logout`       | Deletes that token.                                                                                                                                            |
+| `tis linlin recipe <url>` | Reads a julescooking.com recipe, its ingredients matched to the catalog, and copies it for the "Import a recipe" artifact (`--print` prints it instead).       |
+| `tis linlin push [file]`  | Saves a setup drafted in that artifact: the artifact gives the whole command, with the setup as JSON on stdin. New ingredients are added to the catalog first. |
+
+The token refreshes itself; run `login` again only when a command says so.
+Login listens on `http://127.0.0.1:53682/callback`, the redirect registered
+on the `linlin-cli` client in `infra/identity/variables.tf`.
+
 ## Adding a command
 
 1. Create `src/commands/<app>/<command>.ts` exporting a `Command`.
