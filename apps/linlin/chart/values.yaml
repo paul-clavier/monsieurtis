@@ -26,9 +26,12 @@ server:
     port: 8000
     env:
         ENV: production
-        # Bucket `<app>-<name>` from infra/cloud `apps`; endpoint, region and
-        # keys come from the `platform-object-store` Secret.
-        S3_BUCKET: linlin-photos
+        # The app's bucket from infra/cloud `apps` (named after the app);
+        # endpoint, region and keys come from the `platform-object-store`
+        # Secret. Photos live under `photos/`, database backups under
+        # `dbBackup/` (see `postgres.backup`).
+        S3_BUCKET: linlin
+        S3_PHOTOS_PREFIX: photos/
         S3_FORCE_PATH_STYLE: "true"
         # Auth: the API validates Hydra access tokens issued to the `linlin`
         # client (JWKS fetched from <issuer>/.well-known/jwks.json).
@@ -60,6 +63,15 @@ postgres:
     resources:
         requests: { cpu: 50m, memory: 128Mi }
         limits: { cpu: 300m, memory: 256Mi }
+    # Backups to the `dbBackup/` folder of the app's bucket, with the
+    # `platform-object-store` keys.
+    backup:
+        enabled: true
+        destinationPath: s3://linlin/dbBackup
+        endpointURL: https://objectstore.fra1.civo.com
+        # Daily at 03:00 UTC (seconds first).
+        schedule: "0 0 3 * * *"
+        retention: 3d
 
 ingress:
     entryPoints: [web]

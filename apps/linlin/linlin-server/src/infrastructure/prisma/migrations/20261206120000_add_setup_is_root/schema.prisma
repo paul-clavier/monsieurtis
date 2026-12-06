@@ -1,0 +1,176 @@
+// This is your Prisma schema file,
+// learn more about it in the docs: https://pris.ly/d/prisma-schema
+
+// Get a free hosted Postgres database in seconds: `npx create-db`
+
+generator client {
+  provider = "prisma-client"
+  output   = "./generated"
+}
+
+datasource db {
+  provider = "postgresql"
+}
+
+model Ingredient {
+  id          String            @id @default(uuid()) @db.Uuid
+  name        String            @unique
+  label       String
+  /// French name, shown when the site is in French (falls back to `label`).
+  labelFr     String?
+  /// Unit pre-filled when the ingredient is added to a setup.
+  defaultUnit String?
+  setups      SetupIngredient[]
+  tags        Tag[]
+}
+
+model Setup {
+  id              String            @id @default(uuid()) @db.Uuid
+  name            String            @unique
+  label           String
+  /// Hands-on duration, in minutes.
+  cookingDuration Int
+  /// Duration on the heat (oven, stove…), in minutes.
+  heatingDuration Int               @default(0)
+  capacity        Int?
+  /// Kratos identity ID of the author. Only the owner can edit or delete.
+  ownerId         String
+  /// Readable by everyone, including anonymous visitors. Invariant (enforced
+  /// by DB triggers, see migration add_setup_ownership): every sub-setup of a
+  /// public setup is public.
+  isPublic        Boolean           @default(false)
+  /// A dish of its own ("Plat"), as opposed to a component only meant to go
+  /// into other setups. Chosen by the author, independent of the sub-setup
+  /// graph.
+  isRoot          Boolean           @default(false)
+  subSetups       Setup[]           @relation("SetupSubSetups")
+  parentSetups    Setup[]           @relation("SetupSubSetups")
+  ingredients     SetupIngredient[]
+  blocks          SetupBlock[]      @relation("SetupBlocks")
+  /// Blocks of other setups that show this one.
+  shownIn         SetupBlock[]      @relation("SetupBlockSubSetup")
+  tags            Tag[]
+  photos          SetupPhoto[]
+  tambouilles     TambouilleSetup[]
+
+  @@index([ownerId])
+  @@index([isPublic])
+  @@index([isRoot])
+}
+
+model SetupIngredient {
+  setupId      String     @db.Uuid
+  setup        Setup      @relation(fields: [setupId], references: [id])
+  ingredientId String     @db.Uuid
+  ingredient   Ingredient @relation(fields: [ingredientId], references: [id])
+  quantity     Float
+  unit         String
+  /// Order in the setup's ingredient list, from 0.
+  position     Int        @default(0)
+
+  @@id([setupId, ingredientId])
+}
+
+/// A section of a setup's write-up, in reading order. `kind` "text": a
+/// `title` (empty for none) and a `body`. `kind` "setup": shows `subSetup`,
+/// one of the setup's sub-setups (`_SetupSubSetups` stays the source of the
+/// sub-setup graph).
+model SetupBlock {
+  id         String  @id @default(uuid()) @db.Uuid
+  setupId    String  @db.Uuid
+  setup      Setup   @relation("SetupBlocks", fields: [setupId], references: [id], onDelete: Cascade)
+  /// Order in the setup's write-up, from 0.
+  position   Int
+  kind       String
+  title      String?
+  body       String?
+  subSetupId String? @db.Uuid
+  subSetup   Setup?  @relation("SetupBlockSubSetup", fields: [subSetupId], references: [id], onDelete: Cascade)
+
+  @@index([setupId])
+  @@index([subSetupId])
+}
+
+model SetupPhoto {
+  id          String   @id @default(uuid()) @db.Uuid
+  setupId     String   @db.Uuid
+  setup       Setup    @relation(fields: [setupId], references: [id], onDelete: Cascade)
+  key         String   @unique
+  contentType String
+  createdAt   DateTime @default(now())
+
+  @@index([setupId])
+}
+
+/// Lays out the children of a tag (or the top-level tags when `parentName`
+/// is null) in named sections, e.g. "Saison" under "logpose". A layout
+/// label only: groups are never put on setups. Created on the fly when a tag
+/// names a new group, deleted once empty.
+model TagGroup {
+  id         String @id @default(uuid()) @db.Uuid
+  name       String
+  parentName String?
+  parent     Tag?   @relation("TagGroupParent", fields: [parentName], references: [name], onUpdate: Cascade, onDelete: Cascade)
+  /// Order among the groups of the same parent, from 0.
+  position   Int    @default(0)
+  tags       Tag[]  @relation("TagGroupTags")
+
+  @@unique([parentName, name])
+}
+
+/// Tags nest without depth limit. A setup or ingredient stores the tags that
+/// were picked; their ancestors are implied (see `tag-tree.ts`). Invariants
+/// (DB trigger, see migration nest_tags): no cycle, and a tag's group belongs
+/// to the tag's parent.
+model Tag {
+  name        String       @id
+  parentName  String?
+  parent      Tag?         @relation("TagChildren", fields: [parentName], references: [name], onUpdate: Cascade, onDelete: Restrict)
+  children    Tag[]        @relation("TagChildren")
+  groupId     String?      @db.Uuid
+  group       TagGroup?    @relation("TagGroupTags", fields: [groupId], references: [id], onDelete: SetNull)
+  groups      TagGroup[]   @relation("TagGroupParent")
+  ingredients Ingredient[]
+  setups      Setup[]
+
+  @@index([parentName])
+  @@index([groupId])
+}
+
+model SetupView {
+  id        String   @id @default(uuid()) @db.Uuid
+  ownerId   String
+  name      String
+  query     String?
+  tagNames  String[]
+  match     String   @default("any")
+  scope     String   @default("all")
+  createdAt DateTime @default(now())
+
+  @@index([ownerId])
+}
+
+/// A cook-up: setups picked for one day of cooking. Personal to its owner.
+model Tambouille {
+  id        String            @id @default(uuid()) @db.Uuid
+  /// Kratos identity ID of the author.
+  ownerId   String
+  name      String
+  date      DateTime          @db.Date
+  setups    TambouilleSetup[]
+  createdAt DateTime          @default(now())
+
+  @@index([ownerId, date])
+}
+
+model TambouilleSetup {
+  tambouilleId String     @db.Uuid
+  tambouille   Tambouille @relation(fields: [tambouilleId], references: [id], onDelete: Cascade)
+  setupId      String     @db.Uuid
+  setup        Setup      @relation(fields: [setupId], references: [id], onDelete: Cascade)
+  /// Order in the cook-up's selection, from 0.
+  position     Int
+
+  @@id([tambouilleId, setupId])
+  @@index([setupId])
+}

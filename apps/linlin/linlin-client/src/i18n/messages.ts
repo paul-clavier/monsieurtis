@@ -96,7 +96,14 @@ export const en = {
     },
     card: {
         root: "Root",
-        rootTitle: "Not part of another setup",
+        rootTitle: "A dish of its own",
+    },
+    rootToggle: {
+        label: "Dish of its own",
+        dish: "Dish",
+        component: "Component",
+        dishTitle: "A dish of its own: listed under Roots",
+        componentTitle: "A component, made to go into other setups",
     },
     visibility: {
         privateTagTitle: "Only you can see this setup",
@@ -450,7 +457,14 @@ const fr: Messages = {
     },
     card: {
         root: "Plat",
-        rootTitle: "Ne fait partie d’aucune autre recette",
+        rootTitle: "Un plat à part entière",
+    },
+    rootToggle: {
+        label: "Plat à part entière",
+        dish: "Plat",
+        component: "Composant",
+        dishTitle: "Un plat à part entière : listé parmi les plats",
+        componentTitle: "Un composant, fait pour entrer dans d’autres recettes",
     },
     visibility: {
         privateTagTitle: "Vous seul voyez cette recette",

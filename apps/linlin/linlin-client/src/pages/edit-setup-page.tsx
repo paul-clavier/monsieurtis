@@ -36,6 +36,7 @@ const toFormValues = (setup: Setup & SetupRelations): SetupCreateInput => ({
     heatingDuration: setup.heatingDuration,
     capacity: setup.capacity,
     isPublic: setup.isPublic,
+    isRoot: setup.isRoot,
     tagNames: setup.tags.map((tag) => tag.name),
     ingredients: setup.ingredients.map((item) => ({
         ingredientId: item.ingredientId,
