@@ -49,12 +49,13 @@ is diffed from an empty schema.
 These talk to `https://linlin.monsieurtis.com` (set `LINLIN_URL` to change it)
 through its MCP endpoint, `/api/mcp`, as you.
 
-| Command                   | What it does                                                                                                                                                   |
-| ------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `tis linlin login`        | Signs you in through the browser (Hydra client `linlin-cli`) and keeps the token in `~/.config/monsieurtis/linlin-token.json`.                                 |
-| `tis linlin logout`       | Deletes that token.                                                                                                                                            |
-| `tis linlin recipe <url>` | Reads a julescooking.com recipe, its ingredients matched to the catalog, and copies it for the "Import a recipe" artifact (`--print` prints it instead).       |
-| `tis linlin push [file]`  | Saves a setup drafted in that artifact: the artifact gives the whole command, with the setup as JSON on stdin. New ingredients are added to the catalog first. |
+| Command                                | What it does                                                                                                                                                   |
+| -------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `tis linlin login`                     | Signs you in through the browser (Hydra client `linlin-cli`) and keeps the token in `~/.config/monsieurtis/linlin-token.json`.                                 |
+| `tis linlin logout`                    | Deletes that token.                                                                                                                                            |
+| `tis linlin recipe <url>`              | Reads a julescooking.com recipe, its ingredients matched to the catalog, and copies it for the "Import a recipe" artifact (`--print` prints it instead).       |
+| `tis linlin push [file]`               | Saves a setup drafted in that artifact: the artifact gives the whole command, with the setup as JSON on stdin. New ingredients are added to the catalog first. |
+| `tis linlin photo <setup> <image url>` | Adds a photo from the web to a saved setup (its id or link). `push` does it for the recipe's photo.                                                            |
 
 The token refreshes itself; run `login` again only when a command says so.
 Login listens on `http://127.0.0.1:53682/callback`, the redirect registered

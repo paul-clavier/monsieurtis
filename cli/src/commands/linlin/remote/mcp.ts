@@ -5,7 +5,7 @@ import { accessToken, NotSignedInError, refresh } from "./auth";
  * with JSON responses) as the signed-in user.
  */
 
-const LINLIN_URL = (
+export const LINLIN_URL = (
     process.env.LINLIN_URL ?? "https://linlin.monsieurtis.com"
 ).replace(/\/+$/, "");
 
