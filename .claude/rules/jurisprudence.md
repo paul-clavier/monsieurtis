@@ -13,5 +13,5 @@ This file states all technical decisions that have been made inside the repo. Th
    Example: `apps/linlin/chart`, `.github/workflows/linlin-cd.yml`
 
 3. App landing zones: infra provisions, apps consume through `platform-*` Secrets
-   Each app gets a landing zone in `infra/cloud` (`var.apps`): its namespace and any cloud resources Kubernetes cannot create (Civo buckets `<app>-<name>`). Infra-created credentials are written by OpenTofu as `platform-*` Secrets in the app namespace and mounted by the chart by name. They never go through GitHub secrets or Helm values. Infra applies before the app's first deploy, and app CD does not use `--create-namespace`. Full rules, resource map and new-app checklist: `infra/APPS.md`.
+   Each app gets a landing zone in `infra/cloud` (`var.apps`): its namespace and any cloud resources Kubernetes cannot create (one Civo bucket named `<app>`, with a top-level prefix per use). Infra-created credentials are written by OpenTofu as `platform-*` Secrets in the app namespace and mounted by the chart by name. They never go through GitHub secrets or Helm values. Infra applies before the app's first deploy, and app CD does not use `--create-namespace`. Full rules, resource map and new-app checklist: `infra/APPS.md`.
    Example: `infra/cloud/apps.tf`, `apps/linlin/chart/templates/server.yaml`

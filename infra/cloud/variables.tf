@@ -127,29 +127,20 @@ variable "chart_versions" {
 variable "apps" {
   description = <<-EOT
     App landing zones (see infra/APPS.md). The key is the app id: it names the
-    namespace, the Helm release and the bucket prefix.
+    namespace, the Helm release and the bucket.
 
-    - `buckets` Object Store buckets to create, named `<app>-<name>`. They
-                share one credential, delivered as the `platform-object-store`
-                Secret in the app namespace.
-    - `db_backup` Give the app a `<app>/` prefix in the shared database backup
-                bucket, delivered as the `platform-db-backup` Secret.
+    - `bucket` Create an Object Store bucket named `<app>`, with its own
+               credential delivered as the `platform-object-store` Secret in
+               the app namespace. The app uses top-level prefixes inside it.
   EOT
   type = map(object({
-    buckets   = optional(list(string), [])
-    db_backup = optional(bool, false)
+    bucket = optional(bool, false)
   }))
   default = {
-    linlin = { buckets = ["photos"], db_backup = true }
+    linlin = { bucket = true }
   }
   validation {
     condition     = alltrue([for app in keys(var.apps) : can(regex("^[a-z][a-z0-9-]{1,30}$", app))])
     error_message = "App ids must match ^[a-z][a-z0-9-]{1,30}$ (they become namespace and bucket names)."
   }
-}
-
-variable "db_backup_bucket" {
-  description = "Object Store bucket holding every app's CNPG backups (one `<app>/` prefix each). Must be unique within the region."
-  type        = string
-  default     = "monsieurtis-db-backups"
 }
