@@ -47,6 +47,7 @@ class FakeSetupRepository {
             capacity: null,
             isPublic: false,
             isRoot: false,
+            sourceUrl: null,
             ...setup,
         };
         this.setups.set(row.id, row);
@@ -148,6 +149,7 @@ class FakeSetupRepository {
                 "ownerId",
                 "isPublic",
                 "isRoot",
+                "sourceUrl",
                 "tagNames",
                 "ingredients",
                 "blocks",
@@ -702,6 +704,33 @@ describe("SetupUseCases", () => {
                 publishDescendants: false,
             });
             expect(repo.setups.get(id)?.isRoot).toBe(true);
+        });
+
+        it("stores where a setup comes from, keeps it when omitted, clears it with null", async () => {
+            const url = "https://julescooking.com/?recipes=ras-el-hanout-oil";
+            const id = await useCases.create(alice, {
+                ...dto("Ras el hanout oil", { sourceUrl: url }),
+                publishDescendants: false,
+            });
+            expect(repo.setups.get(id)?.sourceUrl).toBe(url);
+            await useCases.update(alice, id, {
+                label: "Spiced oil",
+                publishDescendants: false,
+            });
+            expect(repo.setups.get(id)?.sourceUrl).toBe(url);
+            await useCases.update(alice, id, {
+                sourceUrl: null,
+                publishDescendants: false,
+            });
+            expect(repo.setups.get(id)?.sourceUrl).toBeNull();
+        });
+
+        it("has no source unless given one", async () => {
+            const id = await useCases.create(alice, {
+                ...dto("Pesto"),
+                publishDescendants: false,
+            });
+            expect(repo.setups.get(id)?.sourceUrl).toBeNull();
         });
 
         it("replaces linked sub-setups", async () => {

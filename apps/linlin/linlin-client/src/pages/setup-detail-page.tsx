@@ -5,17 +5,41 @@ import { TagChips } from "@/blocks/components/tag-chips";
 import { VisibilityBadge } from "@/blocks/components/visibility-badge";
 import { PhotoGallery } from "@/blocks/photo-gallery";
 import { VisibilityControl } from "@/blocks/visibility-control";
-import { ingredientLabel, unitLabel, useI18n } from "@/i18n/i18n";
+import { useDeleteSetup } from "@/hooks/use-setup-mutations";
+import {
+    apiErrorMessage,
+    ingredientLabel,
+    unitLabel,
+    useI18n,
+} from "@/i18n/i18n";
 import type {
     Setup,
     SetupRelations,
 } from "@monsieurtis/linlin-interfaces/domain/setup.entity";
 import { useAuth } from "@monsieurtis/ory-react";
+import {
+    AlertDialog,
+    AlertDialogAction,
+    AlertDialogCancel,
+    AlertDialogContent,
+    AlertDialogDescription,
+    AlertDialogFooter,
+    AlertDialogHeader,
+    AlertDialogTitle,
+} from "@monsieurtis/ui/components/alert-dialog";
 import { Button } from "@monsieurtis/ui/components/button";
 import { useSuspenseQuery } from "@tanstack/react-query";
-import { getRouteApi, Link } from "@tanstack/react-router";
-import { ArrowLeftIcon, PencilIcon } from "lucide-react";
+import { getRouteApi, Link, useNavigate } from "@tanstack/react-router";
+import {
+    ArrowLeftIcon,
+    ExternalLinkIcon,
+    Loader2Icon,
+    PencilIcon,
+    Trash2Icon,
+} from "lucide-react";
 import type { ReactNode } from "react";
+import { useState } from "react";
+import { toast } from "sonner";
 
 const route = getRouteApi("/setups/$setupId");
 
@@ -158,12 +182,38 @@ const BookBody = ({
     );
 };
 
+/** "julescooking.com" for a link there; `null` for anything not http(s). */
+const sourceHost = (url: string | null): string | null => {
+    if (!url) return null;
+    try {
+        const parsed = new URL(url);
+        if (parsed.protocol !== "https:" && parsed.protocol !== "http:") {
+            return null;
+        }
+        return parsed.hostname.replace(/^www\./, "");
+    } catch {
+        return null;
+    }
+};
+
 export const SetupDetailPage = () => {
     const { setupId } = route.useParams();
     const { data: setup } = useSuspenseQuery(setupQueryOptions(setupId));
     const { user } = useAuth();
     const isOwner = user?.sub === setup.ownerId;
     const { t } = useI18n();
+    const source = sourceHost(setup.sourceUrl);
+    const navigate = useNavigate();
+    const remove = useDeleteSetup();
+    const [deleting, setDeleting] = useState(false);
+    const confirmDelete = () =>
+        remove.mutate(setup.id, {
+            onSuccess: () => {
+                toast.success(t.detail.deleted(setup.label));
+                void navigate({ to: "/" });
+            },
+            onError: (error) => toast.error(apiErrorMessage(error, t)),
+        });
 
     return (
         <div className="flex flex-col gap-6">
@@ -197,11 +247,32 @@ export const SetupDetailPage = () => {
                                 </Link>
                             </Button>
                         )}
+                        {isOwner && (
+                            <Button
+                                size="sm"
+                                variant="ghost"
+                                onClick={() => setDeleting(true)}
+                            >
+                                <Trash2Icon />
+                                {t.detail.delete}
+                            </Button>
+                        )}
                     </div>
                     <h1 className="heading">{setup.label}</h1>
                     <p className="font-mono text-xs text-muted-foreground">
                         {setup.name}
                     </p>
+                    {source && setup.sourceUrl && (
+                        <a
+                            href={setup.sourceUrl}
+                            target="_blank"
+                            rel="noopener noreferrer"
+                            className="inline-flex items-center gap-1 text-sm text-muted-foreground underline-offset-4 hover:underline"
+                        >
+                            {t.detail.sourceFrom(source)}
+                            <ExternalLinkIcon className="size-3.5" />
+                        </a>
+                    )}
                     <SetupMeta
                         setup={setup}
                         componentCount={setup.subSetups.length}
@@ -240,6 +311,44 @@ export const SetupDetailPage = () => {
                     </section>
                 )}
             </article>
+            <AlertDialog
+                open={deleting}
+                onOpenChange={(open) => !remove.isPending && setDeleting(open)}
+            >
+                <AlertDialogContent>
+                    <AlertDialogHeader>
+                        <AlertDialogTitle>
+                            {t.detail.deleteTitle(setup.label)}
+                        </AlertDialogTitle>
+                        <AlertDialogDescription>
+                            {t.detail.deleteDescription}
+                            {setup.parentSetups.length > 0 &&
+                                ` ${t.detail.deleteUsedIn(
+                                    setup.parentSetups
+                                        .map((parent) => parent.label)
+                                        .join(", "),
+                                )}`}
+                        </AlertDialogDescription>
+                    </AlertDialogHeader>
+                    <AlertDialogFooter>
+                        <AlertDialogCancel disabled={remove.isPending}>
+                            {t.common.cancel}
+                        </AlertDialogCancel>
+                        <AlertDialogAction
+                            disabled={remove.isPending}
+                            onClick={(event) => {
+                                event.preventDefault();
+                                confirmDelete();
+                            }}
+                        >
+                            {remove.isPending && (
+                                <Loader2Icon className="animate-spin" />
+                            )}
+                            {t.detail.delete}
+                        </AlertDialogAction>
+                    </AlertDialogFooter>
+                </AlertDialogContent>
+            </AlertDialog>
         </div>
     );
 };
