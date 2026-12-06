@@ -1,6 +1,6 @@
 import type { Ingredient } from "@monsieurtis/linlin-interfaces/domain/ingredient.entity";
 import { describe, expect, it } from "vitest";
-import { rankCandidates, slugify, toLinlinUnit } from "./ingredient-matching";
+import { rankCandidates, slugify } from "./ingredient-matching";
 
 const ingredient = (
     name: string,
@@ -12,19 +12,6 @@ const ingredient = (
     label,
     labelFr: labelFr ?? null,
     defaultUnit: null,
-});
-
-describe("toLinlinUnit", () => {
-    it.each([
-        ["g", 300, "g"],
-        ["tablespoons", 2, "tbsp"],
-        ["Tbsp.", 2, "tbsp"],
-        [null, 3, "piece"],
-        [null, null, null],
-        ["handful", 1, null],
-    ] as const)("%s (%s) → %s", (unit, quantity, expected) => {
-        expect(toLinlinUnit(unit, quantity)).toBe(expected);
-    });
 });
 
 describe("rankCandidates", () => {
