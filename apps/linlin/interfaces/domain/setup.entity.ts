@@ -23,6 +23,8 @@ export interface Setup extends Entity {
      * into other setups. Set by the author, independent of sub-setup links.
      */
     isRoot: boolean;
+    /** Where the recipe comes from (an http(s) URL), if anywhere. */
+    sourceUrl: string | null;
 }
 
 /** `public`: setups anyone can read. `private`: the viewer's own private setups. */

@@ -145,6 +145,13 @@ variable "registered_apps" {
         "https://claude.com/api/mcp/auth_callback",
       ]
     }
+    # `tis linlin login` (cli/): a native app signing in through the
+    # browser, with PKCE and a loopback redirect (RFC 8252). The CLI calls
+    # linlin's MCP endpoint with the token it gets.
+    linlin-cli = {
+      type          = "public"
+      redirect_uris = ["http://127.0.0.1:53682/callback"]
+    }
   }
   validation {
     condition     = alltrue([for c in var.registered_apps : contains(["public", "confidential"], c.type)])
@@ -172,7 +179,7 @@ variable "user_groups" {
   }))
   default = {
     monsieurtis_friends = { apps = ["*"] }
-    linlin_user         = { apps = ["linlin", "linlin-claude"] }
+    linlin_user         = { apps = ["linlin", "linlin-claude", "linlin-cli"] }
   }
   validation {
     condition     = alltrue([for name in keys(var.user_groups) : can(regex("^[a-z0-9_-]+$", name))])
