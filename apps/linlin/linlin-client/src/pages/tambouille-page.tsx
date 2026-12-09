@@ -1,9 +1,12 @@
 import { tambouilleQueryOptions } from "@/api/tambouilles";
 import { CookingSteps } from "@/blocks/cooking-steps";
 import { ShoppingList } from "@/blocks/shopping-list";
+import { useChecklist } from "@/hooks/use-checklist";
+import { useStoredOrder } from "@/hooks/use-stored-order";
 import { useDeleteTambouille } from "@/hooks/use-tambouille-mutations";
 import { apiErrorMessage, useI18n } from "@/i18n/i18n";
 import { formatDay, formatDuration } from "@/utils/format";
+import type { CookingStep } from "@monsieurtis/linlin-interfaces/domain/tambouille.entity";
 import {
     AlertDialog,
     AlertDialogAction,
@@ -26,10 +29,15 @@ import {
     PrinterIcon,
     Trash2Icon,
 } from "lucide-react";
-import { useState } from "react";
+import { useMemo, useState } from "react";
 import { toast } from "sonner";
 
 const route = getRouteApi("/commis/$tambouilleId");
+
+const sumDurations = (
+    steps: CookingStep[],
+    field: "cookingDuration" | "heatingDuration",
+): number => steps.reduce((sum, step) => sum + step.setup[field], 0);
 
 export const TambouillePage = () => {
     const { tambouilleId } = route.useParams();
@@ -41,14 +49,27 @@ export const TambouillePage = () => {
     const remove = useDeleteTambouille();
     const [deleting, setDeleting] = useState(false);
     const { plan } = tambouille;
-    const handsOn = plan.cooking.reduce(
-        (sum, step) => sum + step.setup.cookingDuration,
-        0,
+    const { checked, toggle } = useChecklist(
+        `linlin.tambouille.${tambouille.id}.cooking`,
     );
-    const onHeat = plan.cooking.reduce(
-        (sum, step) => sum + step.setup.heatingDuration,
-        0,
+    const setupIds = useMemo(
+        () => plan.cooking.map((step) => step.setup.id),
+        [plan.cooking],
     );
+    const { order, move } = useStoredOrder(
+        `linlin.tambouille.${tambouille.id}.order`,
+        setupIds,
+    );
+    const stepsById = new Map(
+        plan.cooking.map((step) => [step.setup.id, step]),
+    );
+    const steps = order.flatMap((id) => stepsById.get(id) ?? []);
+    const handsOn = sumDurations(steps, "cookingDuration");
+    const onHeat = sumDurations(steps, "heatingDuration");
+    const toDo = steps.filter((step) => !checked.has(step.setup.id));
+    const anyDone = toDo.length < steps.length;
+    const handsOnLeft = sumDurations(toDo, "cookingDuration");
+    const onHeatLeft = sumDurations(toDo, "heatingDuration");
 
     const confirmDelete = () =>
         remove.mutate(tambouille.id, {
@@ -105,6 +126,39 @@ export const TambouillePage = () => {
                                         plan.cooking.length,
                                     )}
                                 </dd>
+                            </div>
+                        </dl>
+                    )}
+                    {anyDone && (
+                        <dl
+                            className="setup-meta tambouille-left justify-center"
+                            aria-live="polite"
+                        >
+                            <div>
+                                <dt>{t.tambouille.left}</dt>
+                            </div>
+                            <div title={t.meta.cookingDuration}>
+                                <dt className="sr-only">
+                                    {t.meta.cookingDuration}
+                                </dt>
+                                <dd>
+                                    <ClockIcon />
+                                    {formatDuration(handsOnLeft)}
+                                </dd>
+                            </div>
+                            {onHeat > 0 && (
+                                <div title={t.meta.heatingDuration}>
+                                    <dt className="sr-only">
+                                        {t.meta.heatingDuration}
+                                    </dt>
+                                    <dd>
+                                        <FlameIcon />
+                                        {formatDuration(onHeatLeft)}
+                                    </dd>
+                                </div>
+                            )}
+                            <div>
+                                <dd>{t.tambouille.stepCount(toDo.length)}</dd>
                             </div>
                         </dl>
                     )}
@@ -168,8 +222,10 @@ export const TambouillePage = () => {
                             />
                         </aside>
                         <CookingSteps
-                            tambouilleId={tambouille.id}
-                            steps={plan.cooking}
+                            steps={steps}
+                            checked={checked}
+                            toggle={toggle}
+                            move={move}
                         />
                     </div>
                 )}

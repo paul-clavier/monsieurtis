@@ -461,6 +461,17 @@ h1.heading {
     opacity: 0.75;
 }
 
+/* What is left of a cook-up once steps are ticked. */
+.tambouille-left {
+    color: var(--foreground);
+}
+
+.tambouille-left dt:not(.sr-only) {
+    font-weight: 600;
+    letter-spacing: 0.04em;
+    text-transform: uppercase;
+}
+
 .tag-chips {
     display: flex;
     flex-wrap: wrap;
@@ -1855,6 +1866,28 @@ input.title-input {
 
 .cooking-step[data-done] {
     opacity: 0.55;
+}
+
+.cooking-step[data-dragging] {
+    background: var(--accent);
+    border-color: var(--ring);
+}
+
+/* Room for the grip on the left of the summary. */
+.cooking-step summary .cooking-step-grip {
+    flex: none;
+    height: 1.75rem;
+    margin: 0 -0.4rem 0 -0.5rem;
+}
+
+.cooking-step[data-dragging] .cooking-step-grip {
+    cursor: grabbing;
+}
+
+@media print {
+    .cooking-step-grip {
+        display: none;
+    }
 }
 
 .cooking-step summary {
