@@ -1,11 +1,15 @@
-import { useChecklist } from "@/hooks/use-checklist";
+import { useSortableRows } from "@/hooks/use-sortable-rows";
 import { ingredientLabel, unitLabel, useI18n } from "@/i18n/i18n";
 import type { Setup } from "@monsieurtis/linlin-interfaces/domain/setup.entity";
 import type { CookingStep } from "@monsieurtis/linlin-interfaces/domain/tambouille.entity";
 import { Checkbox } from "@monsieurtis/ui/components/checkbox";
 import { cn } from "@monsieurtis/ui/lib/utils";
 import { Link } from "@tanstack/react-router";
-import { ChevronDownIcon, ExternalLinkIcon } from "lucide-react";
+import {
+    ChevronDownIcon,
+    ExternalLinkIcon,
+    GripVerticalIcon,
+} from "lucide-react";
 import { SetupMeta } from "./components/setup-meta";
 
 const stepAnchor = (setupId: string) => `step-${setupId}`;
@@ -31,17 +35,27 @@ const StepLinks = ({
         </p>
     );
 
-/** Every setup to prepare, components first, each with its details. */
+/**
+ * Every setup to prepare, each with its details, in the order the cook chose
+ * (components first by default).
+ */
 export const CookingSteps = ({
-    tambouilleId,
     steps,
+    checked,
+    toggle,
+    move,
 }: {
-    tambouilleId: string;
     steps: CookingStep[];
+    /** Setup IDs of the steps done. */
+    checked: Set<string>;
+    toggle: (setupId: string, on: boolean) => void;
+    /** Moves a step from one index to another. */
+    move: (from: number, to: number) => void;
 }) => {
     const { t, lang } = useI18n();
-    const { checked, toggle } = useChecklist(
-        `linlin.tambouille.${tambouilleId}.cooking`,
+    const { rowProps, gripProps } = useSortableRows(
+        steps.map((step) => step.setup.id),
+        move,
     );
     const numbers = new Map(
         steps.map((step, index) => [step.setup.id, index + 1]),
@@ -60,9 +74,25 @@ export const CookingSteps = ({
                             id={stepAnchor(setup.id)}
                             className="cooking-step"
                             data-done={done || undefined}
+                            {...rowProps(index)}
                         >
                             <details>
                                 <summary>
+                                    <button
+                                        className="ingredient-grip cooking-step-grip"
+                                        aria-label={t.tambouille.reorder(
+                                            setup.label,
+                                        )}
+                                        title={t.tambouille.reorder(
+                                            setup.label,
+                                        )}
+                                        onClick={(event) =>
+                                            event.preventDefault()
+                                        }
+                                        {...gripProps(index)}
+                                    >
+                                        <GripVerticalIcon />
+                                    </button>
                                     <Checkbox
                                         checked={done}
                                         onClick={(event) =>

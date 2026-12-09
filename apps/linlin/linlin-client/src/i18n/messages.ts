@@ -361,6 +361,8 @@ export const en = {
         for: "For",
         openSetup: "Open the setup",
         markDone: (label: string) => `${label} is done`,
+        reorder: (label: string) => `Move ${label}`,
+        left: "Left to do",
         noSetups: "None of its setups can be read anymore.",
     },
     errorPage: {
@@ -757,6 +759,8 @@ const fr: Messages = {
         for: "Pour",
         openSetup: "Ouvrir la recette",
         markDone: (label: string) => `${label} est prête`,
+        reorder: (label: string) => `Déplacer ${label}`,
+        left: "Reste à faire",
         noSetups: "Aucune de ses recettes n’est plus lisible.",
     },
     errorPage: {
