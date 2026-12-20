@@ -7,11 +7,26 @@ export const formatDuration = (minutes: number): string => {
         : `${hours} h ${String(rest).padStart(2, "0")}`;
 };
 
-/** Cooking plus heating, in minutes: for compact lists. */
-export const totalDuration = (setup: {
+export interface Durations {
     cookingDuration: number;
     heatingDuration: number;
-}): number => setup.cookingDuration + setup.heatingDuration;
+    restDuration: number;
+}
+
+/** Cooking plus heating plus rest, in minutes: for compact lists. */
+export const totalDuration = (setup: Durations): number =>
+    setup.cookingDuration + setup.heatingDuration + setup.restDuration;
+
+/** Each duration added up over `setups`. */
+export const sumDurations = (setups: Durations[]): Durations =>
+    setups.reduce<Durations>(
+        (sum, setup) => ({
+            cookingDuration: sum.cookingDuration + setup.cookingDuration,
+            heatingDuration: sum.heatingDuration + setup.heatingDuration,
+            restDuration: sum.restDuration + setup.restDuration,
+        }),
+        { cookingDuration: 0, heatingDuration: 0, restDuration: 0 },
+    );
 
 export const slugify = (value: string): string =>
     value

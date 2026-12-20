@@ -29,7 +29,7 @@ import {
 import type { Path } from "react-hook-form";
 import { useFieldArray, useFormContext, useWatch } from "react-hook-form";
 import { IngredientsField } from "./ingredients-field";
-import { MinutesInput } from "./number-inputs";
+import { durationLabel, MinutesInput } from "./number-inputs";
 import { RootToggle } from "./root-toggle";
 import { SetupPicker } from "./setup-picker";
 import { TagMultiSelect } from "./tag-multi-select";
@@ -58,6 +58,7 @@ const newRecipeBlock = (t: Messages): SetupBlockInput => ({
         label: "",
         cookingDuration: 15,
         heatingDuration: 0,
+        restDuration: 0,
         capacity: null,
         // isPublic omitted: a new sub-setup inherits its parent's visibility.
         isRoot: false,
@@ -406,36 +407,36 @@ const NewRecipeFields = ({
                     </FormItem>
                 )}
             />
-            <div className="duration-grid grid grid-cols-3 gap-3 sm:gap-4">
-                {(["cookingDuration", "heatingDuration"] as const).map(
-                    (key) => (
-                        <FormField
-                            key={key}
-                            control={form.control}
-                            name={at(key)}
-                            render={({ field: input, fieldState }) => (
-                                <FormItem>
-                                    <FormLabel>
-                                        {key === "cookingDuration"
-                                            ? t.form.cookingShort
-                                            : t.form.heatingShort}
-                                    </FormLabel>
-                                    <FormControl>
-                                        <MinutesInput
-                                            name={input.name}
-                                            ref={input.ref}
-                                            onBlur={input.onBlur}
-                                            value={input.value}
-                                            onChange={input.onChange}
-                                            aria-invalid={!!fieldState.error}
-                                        />
-                                    </FormControl>
-                                    <FormMessage />
-                                </FormItem>
-                            )}
-                        />
-                    ),
-                )}
+            <div className="duration-grid grid grid-cols-2 gap-3 sm:grid-cols-4 sm:gap-4">
+                {(
+                    [
+                        "cookingDuration",
+                        "heatingDuration",
+                        "restDuration",
+                    ] as const
+                ).map((key) => (
+                    <FormField
+                        key={key}
+                        control={form.control}
+                        name={at(key)}
+                        render={({ field: input, fieldState }) => (
+                            <FormItem>
+                                <FormLabel>{durationLabel(key, t)}</FormLabel>
+                                <FormControl>
+                                    <MinutesInput
+                                        name={input.name}
+                                        ref={input.ref}
+                                        onBlur={input.onBlur}
+                                        value={input.value ?? 0}
+                                        onChange={input.onChange}
+                                        aria-invalid={!!fieldState.error}
+                                    />
+                                </FormControl>
+                                <FormMessage />
+                            </FormItem>
+                        )}
+                    />
+                ))}
                 <FormField
                     control={form.control}
                     name={at("capacity")}

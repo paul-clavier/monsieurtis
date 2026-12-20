@@ -37,6 +37,7 @@ export const mapSetup = (row: SetupRow): Setup => ({
     label: row.label,
     cookingDuration: row.cookingDuration,
     heatingDuration: row.heatingDuration,
+    restDuration: row.restDuration,
     capacity: row.capacity,
     ownerId: row.ownerId,
     isPublic: row.isPublic,
