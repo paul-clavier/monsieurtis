@@ -1,4 +1,5 @@
 import { useI18n } from "@/i18n/i18n";
+import type { Messages } from "@/i18n/messages";
 import {
     InputGroup,
     InputGroupAddon,
@@ -47,3 +48,14 @@ export const MinutesInput = ({
         </InputGroup>
     );
 };
+
+/** The short label of a setup's duration field. */
+export const durationLabel = (
+    field: "cookingDuration" | "heatingDuration" | "restDuration",
+    t: Messages,
+): string =>
+    ({
+        cookingDuration: t.form.cookingShort,
+        heatingDuration: t.form.heatingShort,
+        restDuration: t.form.restShort,
+    })[field];

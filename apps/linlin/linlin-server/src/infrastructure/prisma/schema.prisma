@@ -32,6 +32,8 @@ model Setup {
   cookingDuration Int
   /// Duration on the heat (oven, stove…), in minutes.
   heatingDuration Int               @default(0)
+  /// Waiting time (resting, chilling, rising…), in minutes. 0 for none.
+  restDuration    Int               @default(0)
   capacity        Int?
   /// Kratos identity ID of the author. Only the owner can edit or delete.
   ownerId         String

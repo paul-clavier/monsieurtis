@@ -1,12 +1,13 @@
 import { tambouilleQueryOptions } from "@/api/tambouilles";
+import { SetupMeta } from "@/blocks/components/setup-meta";
 import { CookingSteps } from "@/blocks/cooking-steps";
 import { ShoppingList } from "@/blocks/shopping-list";
 import { useChecklist } from "@/hooks/use-checklist";
 import { useStoredOrder } from "@/hooks/use-stored-order";
 import { useDeleteTambouille } from "@/hooks/use-tambouille-mutations";
 import { apiErrorMessage, useI18n } from "@/i18n/i18n";
-import { formatDay, formatDuration } from "@/utils/format";
-import type { CookingStep } from "@monsieurtis/linlin-interfaces/domain/tambouille.entity";
+import { formatDay, sumDurations } from "@/utils/format";
+import { tambouilleText } from "@/utils/tambouille-text";
 import {
     AlertDialog,
     AlertDialogAction,
@@ -22,8 +23,7 @@ import { useSuspenseQuery } from "@tanstack/react-query";
 import { getRouteApi, Link, useNavigate } from "@tanstack/react-router";
 import {
     ArrowLeftIcon,
-    ClockIcon,
-    FlameIcon,
+    CopyIcon,
     Loader2Icon,
     PencilIcon,
     PrinterIcon,
@@ -33,11 +33,6 @@ import { useMemo, useState } from "react";
 import { toast } from "sonner";
 
 const route = getRouteApi("/commis/$tambouilleId");
-
-const sumDurations = (
-    steps: CookingStep[],
-    field: "cookingDuration" | "heatingDuration",
-): number => steps.reduce((sum, step) => sum + step.setup[field], 0);
 
 export const TambouillePage = () => {
     const { tambouilleId } = route.useParams();
@@ -64,12 +59,26 @@ export const TambouillePage = () => {
         plan.cooking.map((step) => [step.setup.id, step]),
     );
     const steps = order.flatMap((id) => stepsById.get(id) ?? []);
-    const handsOn = sumDurations(steps, "cookingDuration");
-    const onHeat = sumDurations(steps, "heatingDuration");
+    const total = sumDurations(steps.map((step) => step.setup));
     const toDo = steps.filter((step) => !checked.has(step.setup.id));
     const anyDone = toDo.length < steps.length;
-    const handsOnLeft = sumDurations(toDo, "cookingDuration");
-    const onHeatLeft = sumDurations(toDo, "heatingDuration");
+    const left = sumDurations(toDo.map((step) => step.setup));
+
+    const copyText = () =>
+        navigator.clipboard
+            .writeText(
+                tambouilleText({
+                    tambouille,
+                    steps,
+                    t,
+                    lang,
+                    origin: window.location.origin,
+                }),
+            )
+            .then(
+                () => toast.success(t.tambouille.copied),
+                () => toast.error(t.tambouille.copyFailed),
+            );
 
     const confirmDelete = () =>
         remove.mutate(tambouille.id, {
@@ -99,27 +108,10 @@ export const TambouillePage = () => {
                     </p>
                     <h1 className="heading">{tambouille.name}</h1>
                     {plan.cooking.length > 0 && (
-                        <dl className="setup-meta justify-center">
-                            <div title={t.meta.cookingDuration}>
-                                <dt className="sr-only">
-                                    {t.meta.cookingDuration}
-                                </dt>
-                                <dd>
-                                    <ClockIcon />
-                                    {formatDuration(handsOn)}
-                                </dd>
-                            </div>
-                            {onHeat > 0 && (
-                                <div title={t.meta.heatingDuration}>
-                                    <dt className="sr-only">
-                                        {t.meta.heatingDuration}
-                                    </dt>
-                                    <dd>
-                                        <FlameIcon />
-                                        {formatDuration(onHeat)}
-                                    </dd>
-                                </div>
-                            )}
+                        <SetupMeta
+                            setup={{ ...total, capacity: null }}
+                            className="justify-center"
+                        >
                             <div>
                                 <dd>
                                     {t.tambouille.stepCount(
@@ -127,40 +119,23 @@ export const TambouillePage = () => {
                                     )}
                                 </dd>
                             </div>
-                        </dl>
+                        </SetupMeta>
                     )}
                     {anyDone && (
-                        <dl
-                            className="setup-meta tambouille-left justify-center"
+                        <SetupMeta
+                            setup={{ ...left, capacity: null }}
+                            className="tambouille-left justify-center"
                             aria-live="polite"
-                        >
-                            <div>
-                                <dt>{t.tambouille.left}</dt>
-                            </div>
-                            <div title={t.meta.cookingDuration}>
-                                <dt className="sr-only">
-                                    {t.meta.cookingDuration}
-                                </dt>
-                                <dd>
-                                    <ClockIcon />
-                                    {formatDuration(handsOnLeft)}
-                                </dd>
-                            </div>
-                            {onHeat > 0 && (
-                                <div title={t.meta.heatingDuration}>
-                                    <dt className="sr-only">
-                                        {t.meta.heatingDuration}
-                                    </dt>
-                                    <dd>
-                                        <FlameIcon />
-                                        {formatDuration(onHeatLeft)}
-                                    </dd>
+                            lead={
+                                <div>
+                                    <dt>{t.tambouille.left}</dt>
                                 </div>
-                            )}
+                            }
+                        >
                             <div>
                                 <dd>{t.tambouille.stepCount(toDo.length)}</dd>
                             </div>
-                        </dl>
+                        </SetupMeta>
                     )}
                     <div className="flex flex-wrap justify-center gap-2 print:hidden">
                         <Button size="sm" variant="outline" asChild>
@@ -189,6 +164,10 @@ export const TambouillePage = () => {
                         >
                             <PrinterIcon />
                             {t.tambouille.print}
+                        </Button>
+                        <Button size="sm" variant="outline" onClick={copyText}>
+                            <CopyIcon />
+                            {t.tambouille.copyText}
                         </Button>
                         <Button
                             size="sm"
