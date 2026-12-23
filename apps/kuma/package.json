@@ -1,0 +1,61 @@
+{
+    "name": "kuma",
+    "productName": "Kuma",
+    "version": "0.1.0",
+    "private": true,
+    "type": "module",
+    "description": "Kuma: a desktop app to run daily-life agents locally, on Pi.",
+    "main": "./dist/main/index.js",
+    "imports": {
+        "#shared/*": "./src/shared/*.ts",
+        "#/*": [
+            "./src/renderer/src/*.ts",
+            "./src/renderer/src/*.tsx"
+        ]
+    },
+    "scripts": {
+        "dev": "electron-vite dev",
+        "dev:no-auth": "KUMA_NO_AUTH=1 electron-vite dev",
+        "build": "electron-vite build",
+        "start": "electron-vite preview",
+        "typecheck": "tsc --noEmit",
+        "lint": "eslint .",
+        "test": "vitest run --passWithNoTests",
+        "format": "prettier --write . --ignore-path ../../.gitignore --ignore-path ../../.prettierignore && eslint --fix .",
+        "check": "prettier --check . --ignore-path ../../.gitignore --ignore-path ../../.prettierignore"
+    },
+    "dependencies": {
+        "@earendil-works/pi-ai": "1.11.0",
+        "@earendil-works/pi-coding-agent": "1.11.0",
+        "@modelcontextprotocol/sdk": "catalog:mcp",
+        "@monsieurtis/ory": "workspace:*",
+        "@monsieurtis/ui": "workspace:*",
+        "@tanstack/react-query": "catalog:tanstack",
+        "croner": "^9",
+        "lucide-react": "catalog:react",
+        "playwright-core": "1.66.1",
+        "react": "catalog:react",
+        "react-dom": "catalog:react",
+        "react-markdown": "^10",
+        "remark-gfm": "^4",
+        "sonner": "catalog:react",
+        "zod": "catalog:zod"
+    },
+    "devDependencies": {
+        "@monsieurtis/eslint-config": "workspace:*",
+        "@monsieurtis/tsconfig": "workspace:*",
+        "@tailwindcss/vite": "catalog:tailwind",
+        "@types/node": "catalog:tooling",
+        "@types/react": "catalog:react",
+        "@types/react-dom": "catalog:react",
+        "@vitejs/plugin-react": "catalog:build",
+        "electron": "45.8.2",
+        "electron-vite": "6.0.0",
+        "eslint": "catalog:tooling",
+        "prettier": "catalog:tooling",
+        "tailwindcss": "catalog:tailwind",
+        "typescript": "catalog:tooling",
+        "vite": "catalog:build",
+        "vitest": "catalog:build"
+    }
+}

@@ -6,6 +6,7 @@
             "cli",
             "apps/crocus",
             "apps/harley",
+            "apps/kuma",
             "apps/linlin/interfaces",
             "apps/linlin/linlin-server",
             "apps/linlin/linlin-client",
@@ -75,6 +76,9 @@
             },
             "zod": {
                 "zod": "4.4.2"
+            },
+            "mcp": {
+                "@modelcontextprotocol/sdk": "1.32.2"
             },
             "tooling": {
                 "eslint": "10.2.0",
