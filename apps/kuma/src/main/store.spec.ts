@@ -1,4 +1,6 @@
 import { mkdtempSync, readFileSync } from "node:fs";
+import { createServer } from "node:http";
+import type { AddressInfo } from "node:net";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { DatabaseSync } from "node:sqlite";
@@ -49,6 +51,7 @@ describe("Store", () => {
             profileId: "default",
             enabled: true,
             cron: null,
+            timeZone: null,
             nextRunAt: null,
             lastRunAt: null,
             secret: "hook-visible",
@@ -140,7 +143,7 @@ describe("Triggers", () => {
     beforeEach(() => {
         start.mockClear();
         running.mockReturnValue(false);
-        triggers = new Triggers(store, 0, start, running, () => undefined);
+        triggers = new Triggers(store, start, running, () => undefined);
     });
     const routine = () =>
         triggers.save({
@@ -176,5 +179,93 @@ describe("Triggers", () => {
         triggers.tick(Date.now() + 7 * 86_400_000);
         expect(start).not.toHaveBeenCalled();
         expect(() => nextRun("every day")).toThrow("Invalid schedule");
+    });
+
+    it("runs on the user's time, wherever the server is", () => {
+        const next = nextRun(
+            "0 9 * * *",
+            new Date("2026-12-24T00:00:00Z"),
+            "Europe/Paris",
+        );
+        expect(new Date(next).toISOString()).toBe("2026-12-24T08:00:00.000Z");
+    });
+
+    it("takes a name once, whatever its case, for each kind", () => {
+        const id = routine();
+        expect(routine).toThrow('Another routine is named "Brief"');
+        const { name, ...saved } = store.triggers()[0]!;
+        expect(() =>
+            triggers.save({ ...saved, id: undefined, name: " bRIEF " }),
+        ).toThrow("Another routine");
+        // Itself isn't another one.
+        triggers.save({ ...saved, id, name: "brief" });
+        expect(store.triggers()[0]!.name).toBe("brief");
+    });
+
+    describe("webhooks", () => {
+        const webhook = (on: Triggers) =>
+            on.save({
+                kind: "webhook",
+                name: "Deploys",
+                prompt: "Read this",
+                folder: null,
+                profileId: "default",
+                enabled: true,
+                cron: null,
+            });
+
+        it("only exist on the server", () => {
+            expect(() => webhook(triggers)).toThrow("run remotely");
+        });
+
+        it("start one session for a call that comes twice, none when off", async () => {
+            const onServer = new Triggers(
+                store,
+                start,
+                running,
+                () => undefined,
+                "http://server.test",
+            );
+            const id = webhook(onServer);
+            const server = createServer((request, response) =>
+                onServer.answer(request, response),
+            );
+            await new Promise<void>((done) => server.listen(0, done));
+            const { port } = server.address() as AddressInfo;
+            const [{ url } = { url: null }] = onServer.list();
+            const call = async (delivery: string) =>
+                (
+                    await fetch(
+                        url!.replace(
+                            "http://server.test",
+                            `http://127.0.0.1:${port}`,
+                        ),
+                        {
+                            method: "POST",
+                            headers: { "X-Kuma-Delivery": delivery },
+                            body: "hello",
+                        },
+                    )
+                ).status;
+            try {
+                expect(await call("a")).toBe(202);
+                expect(await call("a")).toBe(202);
+                expect(start).toHaveBeenCalledTimes(1);
+                expect(start).toHaveBeenCalledWith(
+                    expect.objectContaining({ id }),
+                    expect.stringContaining("hello"),
+                );
+                expect(await call("b")).toBe(202);
+                expect(start).toHaveBeenCalledTimes(2);
+                onServer.save({
+                    ...store.triggers()[0]!,
+                    enabled: false,
+                });
+                expect(await call("c")).toBe(404);
+                expect(start).toHaveBeenCalledTimes(2);
+            } finally {
+                server.close();
+            }
+        });
     });
 });

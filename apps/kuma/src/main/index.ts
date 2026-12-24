@@ -28,7 +28,6 @@ import { createFolders, loadShellPath, paths } from "./paths";
 import { thisComputer } from "./place";
 import { Remote } from "./remote";
 import { Terminals } from "./terminal";
-import { WEBHOOK_PORT } from "./triggers";
 
 /** Read only when running from the sources, never by the packaged app. */
 const dev = app.isPackaged ? {} : process.env;
@@ -50,7 +49,13 @@ let window: BrowserWindow | null = null;
 
 const push = (message: PushMessage) =>
     window?.webContents.send("push", message);
-const changed = (...topics: Topic[]) => push({ type: "changed", topics });
+/** Told when what the server is given may have changed. */
+let setupChanged = () => {};
+const changed = (...topics: Topic[]) => {
+    push({ type: "changed", topics });
+    if (topics.some((t) => ["profiles", "skills", "state"].includes(t)))
+        setupChanged();
+};
 
 /** Pages of the browser panel are the web's: they get nothing of Kuma. */
 const guardBrowserPanel = ({ webContents }: BrowserWindow) => {
@@ -198,7 +203,6 @@ const start = async () => {
                     extension: join(import.meta.dirname, "pi-extension.js"),
                     ...parts,
                 }),
-            webhooks: { port: Number(dev.KUMA_WEBHOOK_PORT ?? WEBHOOK_PORT) },
         });
 
     const terminals = new Terminals((sessionId, data) =>
@@ -220,7 +224,7 @@ const start = async () => {
                 return;
             }
             openWindow();
-            void triggers.listen().then(() => changed("state"));
+            triggers.watch();
             void remote.connect();
         },
     );
@@ -245,6 +249,8 @@ const start = async () => {
             if (!dev.KUMA_REMOTE) await deleteServer(remoteFolder);
         },
     });
+
+    setupChanged = () => remote.setupChanged();
 
     const local = createApi({
         store,
@@ -298,6 +304,8 @@ const start = async () => {
     });
     openWindow();
     app.on("activate", openWindow);
+    // Webhooks and routines may have run there in the meantime.
+    app.on("browser-window-focus", () => remote.look());
     app.on("second-instance", openWindow);
 
     hub.cli.refreshAccounts();
@@ -306,7 +314,7 @@ const start = async () => {
     void accounts.claude.check();
     // Triggers act for the user: they wait for a sign-in, like the window.
     if (noAuth || auth.user()) {
-        await triggers.listen();
+        triggers.watch();
         void remote.connect();
     }
     changed("state");

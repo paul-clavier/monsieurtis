@@ -11,7 +11,7 @@ export type View =
     | { page: "home" }
     | { page: "session"; id: string }
     | { page: "artefacts"; id?: string }
-    | { page: "triggers" }
+    | { page: "triggers"; id?: string }
     | { page: "profiles"; id?: string }
     | { page: "connectors" }
     | { page: "skills" }

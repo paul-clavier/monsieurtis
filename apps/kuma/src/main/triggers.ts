@@ -1,20 +1,30 @@
 import type { Trigger, TriggerInput } from "#shared/types";
+import { webhookUrl } from "#shared/webhook";
 import { Cron } from "croner";
 import { randomBytes } from "node:crypto";
-import type { IncomingMessage, Server, ServerResponse } from "node:http";
-import { createServer } from "node:http";
+import type { IncomingMessage, ServerResponse } from "node:http";
 import { readBody } from "./bridge";
 import type { Store, StoredTrigger } from "./store";
 
-export const WEBHOOK_PORT = 47615;
 const MAX_PAYLOAD = 256 * 1024;
 const TICK_MS = 15_000;
+/** Calls remembered, to start one that comes again only once. */
+const MAX_DELIVERIES = 500;
 
-/** The next time of a schedule, or an error the user can read. */
-export const nextRun = (cron: string, after = new Date()): number => {
+/**
+ * The next time of a schedule, or an error the user can read. The server's
+ * clock isn't on the user's time: `timeZone` says which one the schedule is in.
+ */
+export const nextRun = (
+    cron: string,
+    after = new Date(),
+    timeZone: string | null = null,
+): number => {
     let next: Date | null;
     try {
-        next = new Cron(cron).nextRun(after);
+        next = new Cron(cron, timeZone ? { timezone: timeZone } : {}).nextRun(
+            after,
+        );
     } catch {
         throw new Error("Invalid schedule");
     }
@@ -22,22 +32,34 @@ export const nextRun = (cron: string, after = new Date()): number => {
     return next.getTime();
 };
 
+const onlyIf = <T>(condition: boolean, value: T) => (condition ? value : null);
+
+/** Its sessions are grouped under its name: no other of its kind has it. */
+export const checkName = (
+    { id, kind, name }: Pick<TriggerInput, "id" | "kind" | "name">,
+    others: Pick<Trigger, "id" | "kind" | "name">[],
+) => {
+    const same = (other: string) =>
+        other.trim().toLowerCase() === name.trim().toLowerCase();
+    if (others.some((t) => t.kind === kind && t.id !== id && same(t.name)))
+        throw new Error(`Another ${kind} is named "${name.trim()}"`);
+};
+
 export class Triggers {
-    webhookError: string | null = null;
-    private server: Server | null = null;
     private timer: NodeJS.Timeout | null = null;
+    /** The session that each call to a webhook started. */
+    private readonly deliveries = new Map<string, string>();
 
     constructor(
         private readonly store: Store,
-        private readonly port: number,
         private readonly start: (
             trigger: StoredTrigger,
             prompt: string,
         ) => string,
         private readonly isRunning: (triggerId: string) => boolean,
         private readonly changed: () => void,
-        /** Where webhooks are called. */
-        private readonly url = `http://127.0.0.1:${port}`,
+        /** Where webhooks are called: only on the server. */
+        private readonly url: string | null = null,
     ) {}
 
     /** Runs the routines from now on. */
@@ -45,22 +67,6 @@ export class Triggers {
         if (this.timer) return;
         this.timer = setInterval(() => this.tick(), TICK_MS);
         this.tick();
-    }
-
-    async listen() {
-        if (this.timer) return;
-        this.watch();
-        const server = createServer((request, response) =>
-            this.answer(request, response),
-        );
-        await new Promise<void>((resolve) => {
-            server.once("error", (error) => {
-                this.webhookError = error.message;
-                resolve();
-            });
-            server.listen(this.port, "127.0.0.1", resolve);
-        });
-        this.server = server;
     }
 
     /** Answers a call to a webhook. */
@@ -71,7 +77,9 @@ export class Triggers {
             });
             response.end(JSON.stringify(body));
         };
-        const secret = /^\/hooks\/([\w-]+)$/.exec(request.url ?? "")?.[1];
+        const secret = /^\/(?:web)?hooks\/([\w-]+)$/.exec(
+            request.url ?? "",
+        )?.[1];
         const trigger = this.store
             .triggers()
             .find(
@@ -79,10 +87,15 @@ export class Triggers {
             );
         if (!secret || !trigger) return reply(404, { error: "Not found" });
         if (request.method !== "POST") return reply(405, { error: "Use POST" });
+        const delivery = request.headers["x-kuma-delivery"];
         readBody(request, MAX_PAYLOAD).then(
             (body) =>
                 reply(202, {
-                    session: this.fire(trigger, body.toString("utf8")),
+                    session: this.fireOnce(
+                        trigger,
+                        body.toString("utf8"),
+                        typeof delivery === "string" ? delivery : null,
+                    ),
                 }),
             () => reply(413, { error: "Too large" }),
         );
@@ -91,25 +104,40 @@ export class Triggers {
     close() {
         if (this.timer) clearInterval(this.timer);
         this.timer = null;
-        this.server?.close();
-        this.server?.closeAllConnections();
-        this.server = null;
     }
 
     list(): Trigger[] {
         return this.store.triggers().map(({ secret, ...trigger }) => ({
             ...trigger,
-            url: secret ? `${this.url}/hooks/${secret}` : null,
+            url: secret && this.url ? webhookUrl(this.url, secret) : null,
         }));
     }
 
     save({ id, ...input }: TriggerInput): string {
         const routine = input.kind === "routine";
+        if (!routine && !this.url)
+            throw new Error("Webhooks run remotely: set up Remote in Settings");
+        const name = input.name.trim();
+        if (!name) throw new Error("Give it a name");
+        checkName({ ...input, id, name }, this.store.triggers());
+        const timeZone = (routine && input.timeZone) || null;
         if (routine && !input.cron) throw new Error("Choose a schedule");
         const change = {
-            ...input,
+            kind: input.kind,
+            name,
+            prompt: input.prompt,
+            folder: input.folder,
+            profileId: input.profileId,
+            enabled: input.enabled,
             cron: routine ? input.cron : null,
-            nextRunAt: routine && input.enabled ? nextRun(input.cron!) : null,
+            timeZone,
+            // One that is off has to have a right schedule too.
+            nextRunAt: routine
+                ? onlyIf(
+                      input.enabled,
+                      nextRun(input.cron!, new Date(), timeZone),
+                  )
+                : null,
         };
         if (id) this.store.updateTrigger(id, change);
         const saved =
@@ -140,11 +168,31 @@ export class Triggers {
             if (trigger.nextRunAt > now) continue;
             // First, so that a failure can't run it again at every tick.
             this.store.updateTrigger(trigger.id, {
-                nextRunAt: nextRun(trigger.cron, new Date(now)),
+                nextRunAt: nextRun(
+                    trigger.cron,
+                    new Date(now),
+                    trigger.timeZone,
+                ),
             });
             if (this.isRunning(trigger.id)) this.changed();
             else this.fire(trigger, null);
         }
+    }
+
+    /** A call is sent again when its answer didn't arrive. */
+    private fireOnce(
+        trigger: StoredTrigger,
+        payload: string,
+        delivery: string | null,
+    ): string {
+        const key = `${trigger.id} ${delivery}`;
+        const earlier = delivery && this.deliveries.get(key);
+        if (earlier) return earlier;
+        const session = this.fire(trigger, payload);
+        if (delivery) this.deliveries.set(key, session);
+        if (this.deliveries.size > MAX_DELIVERIES)
+            this.deliveries.delete(this.deliveries.keys().next().value!);
+        return session;
     }
 
     private fire(trigger: StoredTrigger, payload: string | null): string {

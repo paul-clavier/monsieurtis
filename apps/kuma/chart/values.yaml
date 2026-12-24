@@ -1,0 +1,31 @@
+# Defaults for the production deploy. CI (.github/workflows/kuma-cd.yml)
+# overrides `image.tag`.
+
+domain: monsieurtis.com
+
+# A 1-level subdomain of `domain`, exposed through the Cloudflare tunnel
+# (infra/cloud `subdomains`).
+host: kuma
+
+image:
+    registry: ghcr.io/paul-clavier
+    # Immutable tag set by CI to the commit SHA.
+    tag: latest
+    pullPolicy: IfNotPresent
+
+# Needed only if the ghcr packages are private.
+imagePullSecrets: []
+
+webhooks:
+    replicas: 1
+    port: 8000
+    resources:
+        requests: { cpu: 10m, memory: 96Mi }
+        limits: { cpu: 200m, memory: 256Mi }
+
+ingress:
+    entryPoints: [web]
+    # Shared Traefik middleware from infra/cloud; empty list to disable.
+    middlewares:
+        - name: ratelimit
+          namespace: traefik

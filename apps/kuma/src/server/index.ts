@@ -161,7 +161,7 @@ const main = async () => {
         onAttention: () => undefined,
         keepWarmMs: KEEP_WARM_MS,
         parkMs: Number(process.env.KUMA_PARK_MS ?? PARK_MS),
-        webhooks: { port: 0, url: publicUrl },
+        webhooks: publicUrl,
         place: ({ bridgeUrl, piFiles }) => {
             sandboxes = new Sandboxes({
                 machines,
@@ -215,7 +215,7 @@ const main = async () => {
         response: ServerResponse,
     ) => {
         const { pathname } = new URL(request.url ?? "/", publicUrl);
-        if (pathname.startsWith("/hooks/"))
+        if (/^\/(web)?hooks\//.test(pathname))
             return core.triggers.answer(request, response);
         if (!isUser(request) || request.method !== "POST")
             return json(response, 404, { error: "Not found" });

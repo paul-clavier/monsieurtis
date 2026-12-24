@@ -25,7 +25,6 @@ kept in `~/.kuma`; `KUMA_HOME` moves it, to try things apart. Read only when run
 | `KUMA_ISSUER_URL`     | Another identity server           |
 | `KUMA_OPENROUTER_URL` | Another server than OpenRouter    |
 | `KUMA_CHATGPT_URL`    | Another server than OpenAI's      |
-| `KUMA_WEBHOOK_PORT`   | Another port for webhooks (47615) |
 | `KUMA_REMOTE`         | A server already running, as JSON |
 
 The sign-in uses the `kuma` client of `infra/identity/variables.tf`. The app is
@@ -165,6 +164,28 @@ A session on this computer has three panels, opened from its top bar or the View
 - **Browser**: a page for the user, with cookies of its own. It gets nothing of Kuma
   (`guardBrowserPanel` in `index.ts`), and isn't the Chromium that agents use.
 
+## Routines and webhooks
+
+A routine starts a session on a schedule, in the user's time zone: remotely by default,
+or on this computer. A
+webhook starts one for each call, always remotely, with what was sent added to its
+prompt. Each has a name of its own among its kind, and the session list groups its
+sessions under it (`trigger-tree.tsx`).
+
+```
+caller ── kuma.monsieurtis.com/webhooks/<token> ── the user's own Kuma server ── sandbox
+```
+
+- **`services/webhooks`** answers at that address, for every user of Kuma. It keeps
+  nothing: the token is `<server>.<secret>` in base64url, written by
+  `shared/webhook.ts`, and it only ever calls a Kuma server at Modal.
+- **A sleeping server gets the call when it is up**: it is sent again for two minutes,
+  under the same id, which the server runs once (`triggers.ts`). The caller has an
+  answer within 8 seconds, `started` or `pending`.
+- **`chart/`** deploys it, on a push to `app_kuma_main`, once `infra/cloud` has the
+  `kuma` namespace and address.
+
 Limits: Claude Code keeps its own copy of its conversations in `~/.claude`, which
-deleting a session in Kuma leaves there. Routines run while Kuma is open (one missed runs once at the next
-start), and webhooks only answer on this computer.
+deleting a session in Kuma leaves there. A routine of this computer runs while Kuma is open (one missed
+runs once at the next start). A webhook that is called while the public service restarts
+after a crash is lost.

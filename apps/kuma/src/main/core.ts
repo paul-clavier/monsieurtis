@@ -46,7 +46,8 @@ export interface CoreOptions {
     }) => Place;
     keepWarmMs?: number;
     parkMs?: number;
-    webhooks: { port: number; url?: string };
+    /** Where webhooks are called, when they are. */
+    webhooks?: string;
 }
 
 export const createCore = async (options: CoreOptions) => {
@@ -183,7 +184,6 @@ export const createCore = async (options: CoreOptions) => {
 
     const triggers = new Triggers(
         store,
-        options.webhooks.port,
         (trigger, prompt) => {
             const { id } = store.addSession({
                 kind: trigger.kind,
@@ -206,7 +206,7 @@ export const createCore = async (options: CoreOptions) => {
                         ["running", "waiting"].includes(sessions.status(s.id)),
                 ),
         () => changed("triggers"),
-        options.webhooks.url,
+        options.webhooks,
     );
 
     return { store, skills, sessions, hub, accounts, defaultModel, triggers };

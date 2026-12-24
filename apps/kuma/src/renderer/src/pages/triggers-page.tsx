@@ -13,12 +13,12 @@ import {
     Section,
     Status,
 } from "#/blocks/rows";
-import { ScheduleField } from "#/blocks/schedule-field";
+import { nextTime, ScheduleField } from "#/blocks/schedule-field";
 import { useNavigation } from "#/hooks/navigation";
 import { Page } from "#/layouts/page";
 import { dateTime, describeCron } from "#/utils/format";
+import { copyAddress, inputOf } from "#/utils/triggers";
 import type { Trigger, TriggerInput } from "#shared/types";
-import { Alert, AlertDescription } from "@monsieurtis/ui/components/alert";
 import { Button } from "@monsieurtis/ui/components/button";
 import {
     Dialog,
@@ -29,6 +29,7 @@ import {
 } from "@monsieurtis/ui/components/dialog";
 import {
     Field,
+    FieldDescription,
     FieldGroup,
     FieldLabel,
 } from "@monsieurtis/ui/components/field";
@@ -37,61 +38,89 @@ import { Switch } from "@monsieurtis/ui/components/switch";
 import { Textarea } from "@monsieurtis/ui/components/textarea";
 import { CopyIcon, PencilIcon, PlayIcon } from "lucide-react";
 import { useState } from "react";
-import { toast } from "sonner";
 
-const newTrigger = (kind: Trigger["kind"]): TriggerInput => ({
+/** Remotely when it can be: it then runs with this computer off. */
+const newTrigger = (kind: Trigger["kind"], remote: boolean): TriggerInput => ({
     kind,
     name: "",
     prompt: "",
     folder: null,
     profileId: "default",
     enabled: true,
+    remote,
     cron: kind === "routine" ? "0 9 * * *" : null,
 });
 
-const inputOf = (trigger: Trigger): TriggerInput => ({
-    id: trigger.id,
-    kind: trigger.kind,
-    name: trigger.name,
-    prompt: trigger.prompt,
-    folder: trigger.folder,
-    profileId: trigger.profileId,
-    enabled: trigger.enabled,
-    cron: trigger.cron,
-    remote: trigger.remote,
-});
-
-export const TriggersPage = () => {
+/** `id`: the one to edit. */
+export const TriggersPage = ({ id }: { id?: string }) => {
     const { go } = useNavigation();
     const { data: triggers } = useApi("listTriggers");
     const { data: state } = useApi("getState");
-    const [editing, setEditing] = useState<TriggerInput | null>(null);
+    const [chosen, setChosen] = useState<TriggerInput | null>(null);
+    const linked = triggers?.find((t) => t.id === id);
+    const editing = chosen ?? (linked ? inputOf(linked) : null);
+    const done = () => {
+        setChosen(null);
+        if (id) go({ page: "triggers" });
+    };
     const [deletion, setDeletion] = useState<Deletion | null>(null);
 
-    const run = async (id: string) => {
-        const started = await act("runTrigger", id);
+    const run = async (trigger: Trigger) => {
+        const started = await act("runTrigger", trigger.id);
         if (started.ok) go({ page: "session", id: started.value });
     };
-    const copy = async (url: string) => {
-        await navigator.clipboard.writeText(url);
-        toast.success("Address copied");
-    };
+    const hasServer = state !== undefined && state.remote.status !== "none";
 
     const section = (title: string, kind: Trigger["kind"]) => (
         <Section
             title={title}
             action={
-                <AddButton onClick={() => setEditing(newTrigger(kind))}>
-                    New {kind}
-                </AddButton>
+                (kind === "routine" || hasServer) && (
+                    <AddButton
+                        onClick={() => setChosen(newTrigger(kind, hasServer))}
+                    >
+                        New {kind}
+                    </AddButton>
+                )
             }
         >
-            {kind === "webhook" && state?.webhookError && (
-                <Alert variant="destructive">
-                    <AlertDescription>{state.webhookError}</AlertDescription>
-                </Alert>
+            {kind === "webhook" && state?.remote.outdated && (
+                <Rows>
+                    <Row
+                        name="Remote needs an update"
+                        detail="Webhooks get their monsieurtis.com address then"
+                    >
+                        <Button
+                            size="sm"
+                            onClick={() => go({ page: "settings" })}
+                        >
+                            Open Settings
+                        </Button>
+                    </Row>
+                </Rows>
             )}
-            <Rows empty={triggers && `No ${kind}s yet`}>
+            {kind === "webhook" && state && !hasServer && (
+                <Rows>
+                    <Row
+                        name="Webhooks run remotely"
+                        detail="They answer with this computer off"
+                    >
+                        <Button
+                            size="sm"
+                            onClick={() => go({ page: "settings" })}
+                        >
+                            Set up Remote
+                        </Button>
+                    </Row>
+                </Rows>
+            )}
+            <Rows
+                empty={
+                    triggers && (kind === "routine" || hasServer)
+                        ? `No ${kind}s yet`
+                        : undefined
+                }
+            >
                 {triggers
                     ?.filter((t) => t.kind === kind)
                     .map((trigger) => (
@@ -100,7 +129,9 @@ export const TriggersPage = () => {
                             name={trigger.name}
                             status={
                                 <>
-                                    {trigger.remote && <RemoteMark />}
+                                    {trigger.remote && kind === "routine" && (
+                                        <RemoteMark />
+                                    )}
                                     {!trigger.enabled && (
                                         <Status tone="off">Off</Status>
                                     )}
@@ -110,29 +141,33 @@ export const TriggersPage = () => {
                                 <>
                                     {trigger.cron
                                         ? describeCron(trigger.cron)
-                                        : trigger.url}
+                                        : trigger.lastRunAt
+                                          ? `Last call ${dateTime(trigger.lastRunAt)}`
+                                          : "Not called yet"}
                                     {trigger.nextRunAt &&
                                         `, next ${dateTime(trigger.nextRunAt)}`}
                                 </>
                             }
-                            onOpen={() => setEditing(inputOf(trigger))}
+                            onOpen={() => setChosen(inputOf(trigger))}
                         >
                             {trigger.url && (
                                 <RowAction
                                     label="Copy address"
                                     icon={CopyIcon}
-                                    onClick={() => void copy(trigger.url!)}
+                                    onClick={() =>
+                                        void copyAddress(trigger.url!)
+                                    }
                                 />
                             )}
                             <RowAction
                                 label="Run now"
                                 icon={PlayIcon}
-                                onClick={() => void run(trigger.id)}
+                                onClick={() => void run(trigger)}
                             />
                             <RowAction
                                 label="Edit"
                                 icon={PencilIcon}
-                                onClick={() => setEditing(inputOf(trigger))}
+                                onClick={() => setChosen(inputOf(trigger))}
                             />
                             <Switch
                                 className="mx-2"
@@ -168,7 +203,7 @@ export const TriggersPage = () => {
             {section("Webhooks", "webhook")}
             <Dialog
                 open={editing !== null}
-                onOpenChange={(open) => !open && setEditing(null)}
+                onOpenChange={(open) => !open && done()}
             >
                 <DialogContent
                     aria-describedby={undefined}
@@ -177,7 +212,14 @@ export const TriggersPage = () => {
                     {editing && (
                         <TriggerForm
                             initial={editing}
-                            onDone={() => setEditing(null)}
+                            url={
+                                triggers?.find((t) => t.id === editing.id)
+                                    ?.url ?? null
+                            }
+                            onDone={done}
+                            onCreated={(created) =>
+                                setChosen({ ...created, remote: true })
+                            }
                         />
                     )}
                 </DialogContent>
@@ -192,16 +234,27 @@ export const TriggersPage = () => {
 
 const TriggerForm = ({
     initial,
+    url,
     onDone,
+    onCreated,
 }: {
     initial: TriggerInput;
+    /** A webhook's address, once it has one. */
+    url: string | null;
     onDone: () => void;
+    /** A webhook stays open: its address is what comes next. */
+    onCreated: (input: TriggerInput) => void;
 }) => {
     const [input, setInput] = useState(initial);
     const update = (change: Partial<TriggerInput>) =>
         setInput((current) => ({ ...current, ...change }));
     const save = async () => {
-        if ((await act("saveTrigger", input)).ok) onDone();
+        const saved = await act("saveTrigger", input);
+        if (!saved.ok) return;
+        if (input.id || input.kind === "routine") return onDone();
+        const created = { ...input, id: saved.value };
+        setInput(created);
+        onCreated(created);
     };
     return (
         <form
@@ -223,6 +276,31 @@ const TriggerForm = ({
                         onChange={(e) => update({ name: e.target.value })}
                     />
                 </Field>
+                {url && (
+                    <Field>
+                        <FieldLabel htmlFor="trigger-url">Address</FieldLabel>
+                        <div className="flex gap-2">
+                            <Input
+                                id="trigger-url"
+                                readOnly
+                                className="font-mono text-xs"
+                                value={url}
+                                onFocus={(e) => e.target.select()}
+                            />
+                            <Button
+                                type="button"
+                                variant="outline"
+                                onClick={() => void copyAddress(url)}
+                            >
+                                <CopyIcon /> Copy
+                            </Button>
+                        </div>
+                        <FieldDescription>
+                            Call it with POST. Whoever has it can start this
+                            webhook.
+                        </FieldDescription>
+                    </Field>
+                )}
                 {input.kind === "routine" && (
                     <Field>
                         <FieldLabel>Schedule</FieldLabel>
@@ -233,16 +311,21 @@ const TriggerForm = ({
                     </Field>
                 )}
                 <Field>
-                    <FieldLabel htmlFor="trigger-prompt">Message</FieldLabel>
+                    <FieldLabel htmlFor="trigger-prompt">Prompt</FieldLabel>
                     <Textarea
                         id="trigger-prompt"
                         className="max-h-80 min-h-32"
                         value={input.prompt}
                         onChange={(e) => update({ prompt: e.target.value })}
                     />
+                    {input.kind === "webhook" && (
+                        <FieldDescription>
+                            The agent gets what was sent after it.
+                        </FieldDescription>
+                    )}
                 </Field>
                 <div className="flex flex-wrap gap-2">
-                    {!initial.id && (
+                    {!initial.id && input.kind === "routine" && (
                         <PlaceSelect
                             remote={input.remote ?? false}
                             onChange={(remote) =>
@@ -250,7 +333,7 @@ const TriggerForm = ({
                             }
                         />
                     )}
-                    {!input.remote && (
+                    {!input.remote && input.kind === "routine" && (
                         <FolderField
                             folder={input.folder}
                             onChange={(folder) => update({ folder })}
@@ -268,7 +351,12 @@ const TriggerForm = ({
                 </Button>
                 <Button
                     type="submit"
-                    disabled={!input.name.trim() || !input.prompt.trim()}
+                    disabled={
+                        !input.name.trim() ||
+                        !input.prompt.trim() ||
+                        (input.kind === "routine" &&
+                            !nextTime(input.cron ?? ""))
+                    }
                 >
                     {initial.id ? "Save" : "Create"}
                 </Button>

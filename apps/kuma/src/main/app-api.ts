@@ -6,6 +6,7 @@ import {
 } from "#shared/local-tools";
 import type { Provider } from "#shared/models";
 import { PROVIDERS } from "#shared/models";
+import { REMOTE_VERSION } from "#shared/remote";
 import type { RemoteState, Topic } from "#shared/types";
 import { existsSync, readFileSync, writeFileSync } from "node:fs";
 import { readFile, stat } from "node:fs/promises";
@@ -102,9 +103,9 @@ export const createApi = (app: {
             welcomeChatGpt:
                 accounts.chatgpt.state().status === "ready" &&
                 !store.setting(WELCOMED),
-            webhookError: triggers.webhookError,
             remote: app.remote?.() ?? { status: "none", error: null },
             home: homedir(),
+            version: REMOTE_VERSION,
         }),
         signIn: () => auth.signIn(),
         signOut: () => auth.signOut(),
