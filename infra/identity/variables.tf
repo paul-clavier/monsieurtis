@@ -148,6 +148,12 @@ variable "registered_apps" {
         "http://localhost:54217/callback",
       ]
     }
+    # Kuma, the desktop app: the sign-in runs in the user's browser and comes
+    # back to a port of their computer (RFC 8252).
+    kuma = {
+      type          = "public"
+      redirect_uris = ["http://localhost:54218/auth/callback"]
+    }
   }
   validation {
     condition     = alltrue([for c in var.registered_apps : contains(["public", "confidential"], c.type)])
