@@ -4,92 +4,134 @@ import {
     removeLocalTool,
     writeLocalTool,
 } from "#shared/local-tools";
-import type { Model, Topic } from "#shared/types";
-import { GROQ_MODELS } from "@earendil-works/pi-ai/providers/groq.models";
-import type { BrowserWindow } from "electron";
-import { dialog, shell } from "electron";
+import type { Provider } from "#shared/models";
+import { PROVIDERS } from "#shared/models";
+import type { RemoteState, Topic } from "#shared/types";
+import { existsSync, readFileSync, writeFileSync } from "node:fs";
+import { readFile, stat } from "node:fs/promises";
 import { homedir } from "node:os";
+import { join, resolve } from "node:path";
 import type { Auth } from "./auth";
+import { readDiff, readWorkspace } from "./changes";
 import type { ConnectorHub } from "./connectors/hub";
 import { MCP_CATALOG } from "./connectors/mcp";
 import { paths } from "./paths";
+import type { ModelAccount } from "./provider-account";
 import type { Sessions } from "./sessions";
 import type { Skills } from "./skills";
 import type { Store } from "./store";
 import type { Triggers } from "./triggers";
 
-export const DEFAULT_MODEL = "openai/gpt-oss-120b";
 const MAX_STATE = 5 * 1024 * 1024;
+
+/** Where a folder's instructions may be: the first one there is read. */
+const INSTRUCTIONS = ["AGENTS.md", "CLAUDE.md"];
+
+const instructionsOf = (folder: string) =>
+    INSTRUCTIONS.find((name) => existsSync(join(folder, name)));
 
 const titleOf = (prompt: string) =>
     (prompt.trim().split("\n")[0] ?? "").slice(0, 80) || "New session";
 
+/** "You're using your ChatGPT plan" is said once. */
+const WELCOMED = "chatgpt-welcomed";
+
+export interface Desktop {
+    pick: (options: {
+        properties: (
+            | "openFile"
+            | "openDirectory"
+            | "createDirectory"
+            | "multiSelections"
+            | "showHiddenFiles"
+        )[];
+    }) => Promise<string[]>;
+    openExternal: (url: string) => Promise<void>;
+    trash: (path: string) => Promise<void>;
+    /** Selects a file in its folder. */
+    reveal?: (path: string) => void;
+    terminals?: {
+        open: (
+            id: string,
+            folder: string,
+            columns: number,
+            rows: number,
+        ) => string;
+        write: (id: string, data: string) => void;
+        resize: (id: string, columns: number, rows: number) => void;
+        close: (id: string) => void;
+    };
+}
+
 export const createApi = (app: {
     store: Store;
-    auth: Auth;
+    auth: Pick<Auth, "user" | "error" | "signIn" | "signOut">;
     noAuth: boolean;
     skills: Skills;
     sessions: Sessions;
     hub: ConnectorHub;
     triggers: Triggers;
-    groqUrl: string;
-    window: () => BrowserWindow | null;
+    accounts: Record<Provider, ModelAccount>;
+    defaultModel: () => string;
+    remote?: () => RemoteState;
+    /** What only an app with a window can do. */
+    desktop: Desktop;
     changed: (...topics: Topic[]) => void;
 }): KumaApi => {
-    const { store, auth, skills, sessions, hub, triggers, changed } = app;
+    const { accounts, store, auth, skills, sessions, hub, triggers, changed } =
+        app;
 
-    /** Groq's answer is also how a key is checked. */
-    const groqModels = async (key: string): Promise<Model[]> => {
-        const response = await fetch(`${app.groqUrl}/models`, {
-            headers: { Authorization: `Bearer ${key}` },
-        });
-        if (response.status === 401) throw new Error("Groq refused this key");
-        if (!response.ok)
-            throw new Error(`Groq didn't answer (${response.status})`);
-        const { data } = (await response.json()) as { data: { id: string }[] };
-        const offered = new Set(data.map((model) => model.id));
-        // Only the ones Pi can drive: the rest are for speech or moderation.
-        return Object.values(GROQ_MODELS)
-            .filter((m) => offered.has(m.id) && !m.id.includes("safeguard"))
-            .map(({ id, name }) => ({ id, name }));
-    };
+    const { pick } = app.desktop;
 
-    const pick = async (options: Electron.OpenDialogOptions) => {
-        const window = app.window();
-        const { filePaths } = window
-            ? await dialog.showOpenDialog(window, options)
-            : await dialog.showOpenDialog(options);
-        return filePaths;
+    const folderOf = (id: string): string => {
+        const session = store.session(id);
+        if (!session) throw new Error("This session isn't on this computer");
+        return sessions.folder(session);
     };
 
     return {
         getState: () => ({
             user: app.noAuth ? { email: null, name: "Local" } : auth.user(),
             authError: auth.error,
-            hasGroqKey: store.secret("groq") !== null,
-            model: store.setting("model") ?? DEFAULT_MODEL,
+            accounts: {
+                openrouter: accounts.openrouter.state(),
+                chatgpt: accounts.chatgpt.state(),
+                claude: accounts.claude.state(),
+            },
+            model: app.defaultModel(),
+            welcomeChatGpt:
+                accounts.chatgpt.state().status === "ready" &&
+                !store.setting(WELCOMED),
             webhookError: triggers.webhookError,
+            remote: app.remote?.() ?? { status: "none", error: null },
             home: homedir(),
         }),
         signIn: () => auth.signIn(),
         signOut: () => auth.signOut(),
-        setGroqKey: async (key) => {
-            await groqModels(key.trim());
-            store.setSecret("groq", key.trim());
-            changed("state");
-        },
-        removeGroqKey: () => {
-            store.setSecret("groq", null);
+        signInTo: (provider) => accounts[provider].signIn(),
+        cancelSignInTo: (provider) => accounts[provider].cancel(),
+        signOutOf: (provider) => accounts[provider].signOut(),
+        chatGptWelcomed: () => {
+            store.setSetting(WELCOMED, "1");
             changed("state");
         },
         setModel: (model) => {
             store.setSetting("model", model);
             changed("state");
         },
-        listModels: async () => {
-            const key = store.secret("groq");
-            return key ? groqModels(key) : [];
-        },
+        // The app on a computer answers these (`remote.ts`).
+        deployRemote: () => Promise.reject(new Error("Not available")),
+        deleteRemote: () => Promise.reject(new Error("Not available")),
+        listModels: async () =>
+            (
+                await Promise.all(
+                    PROVIDERS.map((provider) =>
+                        accounts[provider].state().status === "ready"
+                            ? accounts[provider].models()
+                            : [],
+                    ),
+                )
+            ).flat(),
 
         pickFolder: async () =>
             (
@@ -97,7 +139,8 @@ export const createApi = (app: {
             )[0] ?? null,
         pickFiles: () => pick({ properties: ["openFile", "multiSelections"] }),
         openExternal: async (url) => {
-            if (/^(https?|mailto):/i.test(url)) await shell.openExternal(url);
+            if (/^(https?|mailto):/i.test(url))
+                await app.desktop.openExternal(url);
         },
 
         listSessions: () => sessions.list(),
@@ -117,6 +160,7 @@ export const createApi = (app: {
             // Listed one by one: the window doesn't get to set anything else.
             const { title, favorite, groupId, profileId, model, unread } =
                 change;
+            if (model) sessions.checkModel(id, model);
             store.updateSession(id, {
                 title,
                 favorite,
@@ -129,6 +173,7 @@ export const createApi = (app: {
         },
         deleteSession: async (id) => {
             hub.browser.close(id);
+            app.desktop.terminals?.close(id);
             sessions.remove(id);
             changed("sessions", "artefacts");
         },
@@ -152,6 +197,51 @@ export const createApi = (app: {
                             : null,
                 };
             }),
+
+        readWorkspace: async (id) => {
+            const folder = folderOf(id);
+            // An empty folder of its own has nothing to compare.
+            const own = store.session(id)?.folder === null;
+            const name = own ? undefined : instructionsOf(folder);
+            return {
+                ...(own
+                    ? { branch: null, files: null }
+                    : await readWorkspace(hub.cli.look, folder)),
+                instructions: name
+                    ? {
+                          name,
+                          content: readFileSync(join(folder, name), "utf8"),
+                      }
+                    : null,
+            };
+        },
+        readDiff: (id, path) => readDiff(hub.cli.look, folderOf(id), path),
+        saveInstructions: (id, content) => {
+            const folder = folderOf(id);
+            writeFileSync(
+                join(folder, instructionsOf(folder) ?? INSTRUCTIONS[0]!),
+                content,
+            );
+        },
+        reveal: (id, path = ".") =>
+            app.desktop.reveal?.(resolve(folderOf(id), path)),
+
+        openSideChat: (id) => sessions.openSideChat(id),
+        clearSideChat: (id) => sessions.clearSideChat(id),
+        openTerminal: (id, columns, rows) => {
+            const session = store.session(id);
+            if (!session || !app.desktop.terminals)
+                throw new Error("This session has no terminal here");
+            return app.desktop.terminals.open(
+                id,
+                sessions.folder(session),
+                columns,
+                rows,
+            );
+        },
+        writeTerminal: (id, data) => app.desktop.terminals?.write(id, data),
+        resizeTerminal: (id, columns, rows) =>
+            app.desktop.terminals?.resize(id, columns, rows),
 
         listGroups: () => store.groups(),
         createGroup: (name, parentId) => {
@@ -195,19 +285,28 @@ export const createApi = (app: {
             }
             return hub.mcp.add(input);
         },
-        addCliConnector: ({ name, binary, credentialPaths }) => {
-            if (!/^[\w.-]+$/.test(binary))
-                throw new Error("Enter the command's name, without a path");
-            const id = store.addConnector({
-                type: "cli",
-                name,
-                config: { binary, credentialPaths },
+        hasGoogleClient: () => hub.mcp.hasGoogleClient(),
+        listRepositories: (id) => hub.cli.repositories(id),
+        addCliConnector: (input) => hub.cli.addCustom(input),
+        startGithubSignIn: () => hub.cli.startGithub(),
+        finishGithubSignIn: () => hub.cli.finishGithub(),
+        cancelGithubSignIn: () => hub.cli.cancelGithub(),
+        pickKubeconfig: async () => {
+            const [file] = await pick({
+                properties: ["openFile", "showHiddenFiles"],
             });
-            changed("connectors");
-            return id;
+            if (!file) return null;
+            if ((await stat(file)).size > 1024 * 1024)
+                throw new Error("This isn't a kubeconfig");
+            return readFile(file, "utf8");
         },
-        connectConnector: (id) =>
-            id === "browser" ? hub.browser.install() : hub.mcp.reconnect(id),
+        listKubeContexts: (kubeconfig) => hub.cli.listContexts(kubeconfig),
+        addKubernetesConnector: (input) => hub.cli.addKubernetes(input),
+        connectConnector: (id) => {
+            if (id === "browser") void hub.browser.install();
+            else hub.mcp.reconnect(id);
+        },
+        cancelConnect: (id) => hub.mcp.cancelSignIn(id),
         removeConnector: (id) => hub.remove(id),
 
         listLocalTools: () => readLocalTools(paths.tools),
@@ -226,7 +325,7 @@ export const createApi = (app: {
             changed("skills");
         },
         deleteSkill: async (name) => {
-            await shell.trashItem(skills.path(name));
+            await app.desktop.trash(skills.path(name));
             changed("skills");
         },
         importSkills: async () => {
@@ -239,7 +338,7 @@ export const createApi = (app: {
 
         listArtefacts: () => store.artefacts(),
         renameArtefact: (id, title) => {
-            store.updateArtefact(id, { title });
+            store.updateArtefact(id, { title, renamed: 1 });
             changed("artefacts");
         },
         deleteArtefact: (id) => {
@@ -251,6 +350,24 @@ export const createApi = (app: {
             if (state.length > MAX_STATE) throw new Error("Too much data");
             JSON.parse(state);
             store.updateArtefact(id, { state });
+        },
+        listArtefactGroups: () => store.artefactGroups(),
+        createArtefactGroup: (name) => {
+            const id = store.addArtefactGroup(name);
+            changed("artefacts");
+            return id;
+        },
+        updateArtefactGroup: (id, { name, collapsed }) => {
+            store.updateArtefactGroup(id, { name, collapsed });
+            changed("artefacts");
+        },
+        deleteArtefactGroup: (id) => {
+            store.deleteArtefactGroup(id);
+            changed("artefacts");
+        },
+        moveArtefact: (id, groupId) => {
+            store.moveArtefact(id, groupId);
+            changed("artefacts");
         },
 
         listTriggers: () => triggers.list(),

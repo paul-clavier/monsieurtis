@@ -1,87 +1,71 @@
 import { act, useApi } from "#/api";
+import { AccountRow } from "#/blocks/account-row";
+import { Appearance } from "#/blocks/appearance";
+import { ChatGptLogo } from "#/blocks/chatgpt";
+import { RemoteSection } from "#/blocks/place";
 import { ModelSelect } from "#/blocks/profile-select";
+import { Row, Rows, Section } from "#/blocks/rows";
 import { Page } from "#/layouts/page";
-import { Badge } from "@monsieurtis/ui/components/badge";
 import { Button } from "@monsieurtis/ui/components/button";
-import {
-    Field,
-    FieldGroup,
-    FieldLabel,
-} from "@monsieurtis/ui/components/field";
-import { Input } from "@monsieurtis/ui/components/input";
-import { useState } from "react";
 
 export const SettingsPage = () => {
     const { data: state } = useApi("getState");
-    const [key, setKey] = useState("");
-    const [saving, setSaving] = useState(false);
     if (!state) return null;
-
-    const save = async () => {
-        setSaving(true);
-        const saved = await act("setGroqKey", key);
-        setSaving(false);
-        if (saved.ok) setKey("");
-    };
 
     return (
         <Page title="Settings">
-            <FieldGroup>
-                <Field>
-                    <FieldLabel htmlFor="groq">
-                        Groq key
-                        {state.hasGroqKey && (
-                            <Badge variant="secondary">Saved</Badge>
-                        )}
-                    </FieldLabel>
-                    <form
-                        className="flex gap-2"
-                        onSubmit={(e) => {
-                            e.preventDefault();
-                            void save();
-                        }}
-                    >
-                        <Input
-                            id="groq"
-                            type="password"
-                            autoComplete="off"
-                            placeholder={state.hasGroqKey ? "Replace" : "gsk_…"}
-                            value={key}
-                            onChange={(e) => setKey(e.target.value)}
-                        />
-                        <Button type="submit" disabled={!key.trim() || saving}>
-                            Save
-                        </Button>
-                        {state.hasGroqKey && (
-                            <Button
-                                type="button"
-                                variant="destructive"
-                                onClick={() => void act("removeGroqKey")}
-                            >
-                                Remove
-                            </Button>
-                        )}
-                    </form>
-                </Field>
-                <Field orientation="horizontal">
-                    <FieldLabel>Default model</FieldLabel>
-                    <ModelSelect
-                        value={state.model}
-                        onChange={(model) => void act("setModel", model)}
+            <Section title="Model">
+                <Rows>
+                    <AccountRow
+                        provider="openrouter"
+                        detail="Free models"
+                        account={state.accounts.openrouter}
                     />
-                </Field>
-                <Field orientation="horizontal">
-                    <FieldLabel>
-                        {state.user?.email ?? state.user?.name ?? "Account"}
-                    </FieldLabel>
-                    <Button
-                        variant="outline"
-                        onClick={() => void act("signOut")}
+                    <AccountRow
+                        provider="chatgpt"
+                        detail="Use your ChatGPT plan"
+                        account={state.accounts.chatgpt}
+                        signIn={
+                            <>
+                                <ChatGptLogo /> Continue with ChatGPT
+                            </>
+                        }
+                    />
+                    <AccountRow
+                        provider="claude"
+                        detail="Use your Claude plan, through Claude Code on this computer"
+                        account={state.accounts.claude}
+                        signIn="Use Claude Code"
+                        signOut="Stop using"
+                    />
+                    <Row name="Default model">
+                        <ModelSelect
+                            value={state.model}
+                            onChange={(model) => void act("setModel", model)}
+                        />
+                    </Row>
+                </Rows>
+            </Section>
+            <RemoteSection />
+            <Appearance />
+            <Section title="Account">
+                <Rows>
+                    <Row
+                        name={
+                            state.user?.name ?? state.user?.email ?? "Account"
+                        }
+                        detail={state.user?.name && state.user.email}
                     >
-                        Sign out
-                    </Button>
-                </Field>
-            </FieldGroup>
+                        <Button
+                            size="sm"
+                            variant="outline"
+                            onClick={() => void act("signOut")}
+                        >
+                            Sign out
+                        </Button>
+                    </Row>
+                </Rows>
+            </Section>
         </Page>
     );
 };

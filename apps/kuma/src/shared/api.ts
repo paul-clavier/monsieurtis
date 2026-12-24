@@ -1,15 +1,19 @@
 /** The calls the window may make to the main process, and what comes back. */
 import type { Conversation, ConversationEvent } from "./conversation";
+import type { Provider } from "./models";
 import type {
     AppState,
     Artefact,
+    ArtefactGroup,
     CatalogEntry,
     Connector,
     Group,
+    KubeContext,
     LocalTool,
     Memory,
     Model,
     NewCliConnector,
+    NewKubernetesConnector,
     NewMcpConnector,
     NewSession,
     Profile,
@@ -20,15 +24,22 @@ import type {
     Topic,
     Trigger,
     TriggerInput,
+    Workspace,
 } from "./types";
 
 export interface KumaApi {
     getState: () => AppState;
     signIn: () => Promise<void>;
     signOut: () => Promise<void>;
-    setGroqKey: (key: string) => Promise<void>;
-    removeGroqKey: () => void;
+    signInTo: (provider: Provider) => Promise<void>;
+    cancelSignInTo: (provider: Provider) => void;
+    signOutOf: (provider: Provider) => void;
+    chatGptWelcomed: () => void;
     setModel: (model: string) => void;
+    /** Puts Kuma's server on the user's Modal account, or updates it. */
+    deployRemote: () => Promise<void>;
+    /** Deletes the server, its sessions and their files. */
+    deleteRemote: () => Promise<void>;
     listModels: () => Promise<Model[]>;
 
     pickFolder: () => Promise<string | null>;
@@ -59,6 +70,22 @@ export interface KumaApi {
     answerApproval: (id: string, answer: "once" | "session" | "deny") => void;
     search: (query: string) => SearchHit[];
 
+    readWorkspace: (sessionId: string) => Promise<Workspace>;
+    readDiff: (sessionId: string, path: string) => Promise<string>;
+    /** The instructions of the session's folder. */
+    saveInstructions: (sessionId: string, content: string) => void;
+    /** Shows the folder, or a file, in the Finder. */
+    reveal: (sessionId: string, path?: string) => void;
+
+    /** A session's side chat, made the first time. Returns its id. */
+    openSideChat: (sessionId: string) => string;
+    /** Deletes what was said on the side, and starts again. */
+    clearSideChat: (sessionId: string) => string;
+    /** Returns what the terminal has printed so far. */
+    openTerminal: (sessionId: string, columns: number, rows: number) => string;
+    writeTerminal: (sessionId: string, data: string) => void;
+    resizeTerminal: (sessionId: string, columns: number, rows: number) => void;
+
     listGroups: () => Group[];
     createGroup: (name: string, parentId: string | null) => string;
     updateGroup: (
@@ -75,9 +102,22 @@ export interface KumaApi {
 
     listConnectors: () => Promise<Connector[]>;
     listCatalog: () => CatalogEntry[];
-    addMcpConnector: (input: NewMcpConnector) => Promise<string>;
+    /** Signs in in the background: the connector's status says how it goes. */
+    addMcpConnector: (input: NewMcpConnector) => string;
+    hasGoogleClient: () => boolean;
+    /** `owner/name` of what a GitHub account reaches. */
+    listRepositories: (connectorId: string) => Promise<string[]>;
     addCliConnector: (input: NewCliConnector) => string;
-    connectConnector: (id: string) => Promise<void>;
+    /** Returns the one-time code to enter on GitHub's page. */
+    startGithubSignIn: () => Promise<string>;
+    /** Resolves once the user is through, with the connector's id. */
+    finishGithubSignIn: () => Promise<string>;
+    cancelGithubSignIn: () => void;
+    pickKubeconfig: () => Promise<string | null>;
+    listKubeContexts: (kubeconfig: string) => Promise<KubeContext[]>;
+    addKubernetesConnector: (input: NewKubernetesConnector) => Promise<string>;
+    cancelConnect: (id: string) => void;
+    connectConnector: (id: string) => void;
     removeConnector: (id: string) => Promise<void>;
 
     listLocalTools: () => LocalTool[];
@@ -94,6 +134,15 @@ export interface KumaApi {
     deleteArtefact: (id: string) => void;
     getArtefactState: (id: string) => string | null;
     setArtefactState: (id: string, state: string) => void;
+    listArtefactGroups: () => ArtefactGroup[];
+    createArtefactGroup: (name: string) => string;
+    updateArtefactGroup: (
+        id: string,
+        change: Partial<Pick<ArtefactGroup, "name" | "collapsed">>,
+    ) => void;
+    deleteArtefactGroup: (id: string) => void;
+    /** `null`: out of its group. */
+    moveArtefact: (id: string, groupId: string | null) => void;
 
     listTriggers: () => Trigger[];
     saveTrigger: (input: TriggerInput) => string;
@@ -102,6 +151,12 @@ export interface KumaApi {
 }
 
 export type ApiMethod = keyof KumaApi;
+
+/** What opens beside a session. */
+export type PanelName = "environment" | "side-chat" | "terminal" | "browser";
+
+/** The browser panel's cookies and sign-ins, apart from Kuma's own window. */
+export const BROWSER_PARTITION = "persist:browser";
 
 /** What each menu item or shortcut asks the window to do. */
 export type Command =
@@ -112,12 +167,15 @@ export type Command =
     | "back"
     | "forward"
     | "next-session"
-    | "previous-session";
+    | "previous-session"
+    | `toggle-${PanelName}`;
 
 export type PushMessage =
     | { type: "changed"; topics: Topic[] }
     | { type: "conversation"; sessionId: string; event: ConversationEvent }
     | { type: "command"; command: Command }
+    /** `data` is null once the shell has ended. */
+    | { type: "terminal"; sessionId: string; data: string | null }
     | { type: "open-session"; sessionId: string };
 
 export interface KumaBridge {

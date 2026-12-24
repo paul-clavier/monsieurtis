@@ -8,14 +8,22 @@ import {
     CardHeader,
     CardTitle,
 } from "@monsieurtis/ui/components/card";
+import { HandIcon } from "lucide-react";
 
 export const ApprovalCard = ({ approval }: { approval: Approval }) => {
     const answer = (value: "once" | "session" | "deny") =>
         void act("answerApproval", approval.id, value);
     return (
-        <Card className="gap-3 border-amber-500/50 py-4">
+        <Card className="gap-3 border-attention/60 py-4 shadow-none">
             <CardHeader className="px-4">
-                <CardTitle>{approval.title}</CardTitle>
+                <CardTitle className="flex items-center gap-2 text-sm">
+                    <HandIcon
+                        role="img"
+                        aria-label="Needs you"
+                        className="size-4 shrink-0 text-attention"
+                    />
+                    {approval.title}
+                </CardTitle>
             </CardHeader>
             {approval.detail && (
                 <CardContent className="px-4">

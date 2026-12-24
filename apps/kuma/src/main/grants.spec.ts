@@ -2,70 +2,7 @@ import { mkdtempSync, symlinkSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
-import {
-    decideFile,
-    hasSkill,
-    isInside,
-    modeOf,
-    realPath,
-    terminalMayRun,
-} from "./grants";
-
-const git = {
-    id: "cli-git",
-    tools: [
-        {
-            name: "read",
-            label: "",
-            description: "",
-            defaultMode: "on" as const,
-        },
-        {
-            name: "change",
-            label: "",
-            description: "",
-            defaultMode: "ask" as const,
-        },
-    ],
-};
-
-describe("modeOf", () => {
-    it("gives a connector nobody chose only to a profile that includes all", () => {
-        expect(modeOf({ includeAll: true, connectors: {} }, git, "read")).toBe(
-            "on",
-        );
-        expect(modeOf({ includeAll: false, connectors: {} }, git, "read")).toBe(
-            "off",
-        );
-    });
-
-    it("lets the profile's choice win over the default", () => {
-        const profile = {
-            includeAll: true,
-            connectors: {
-                "cli-git": { enabled: true, tools: { change: "off" as const } },
-            },
-        };
-        expect(modeOf(profile, git, "change")).toBe("off");
-        expect(modeOf(profile, git, "read")).toBe("on");
-    });
-
-    it("turns every tool off with its connector", () => {
-        const profile = {
-            includeAll: true,
-            connectors: {
-                "cli-git": { enabled: false, tools: { read: "on" as const } },
-            },
-        };
-        expect(modeOf(profile, git, "read")).toBe("off");
-    });
-
-    it("refuses a tool the connector doesn't have", () => {
-        expect(modeOf({ includeAll: true, connectors: {} }, git, "x")).toBe(
-            "off",
-        );
-    });
-});
+import { decideFile, hasSkill, isInside, realPath } from "./grants";
 
 it("hasSkill follows the profile, then includeAll", () => {
     expect(hasSkill({ includeAll: true, skills: { a: false } }, "a")).toBe(
@@ -73,14 +10,6 @@ it("hasSkill follows the profile, then includeAll", () => {
     );
     expect(hasSkill({ includeAll: true, skills: {} }, "a")).toBe(true);
     expect(hasSkill({ includeAll: false, skills: {} }, "a")).toBe(false);
-});
-
-it("terminalMayRun never widens what a CLI is granted", () => {
-    expect(terminalMayRun("ask", ["on", "ask"])).toBe(true);
-    expect(terminalMayRun("on", ["on", "ask"])).toBe(false);
-    expect(terminalMayRun("on", ["on", "on"])).toBe(true);
-    expect(terminalMayRun("ask", ["on", "off"])).toBe(false);
-    expect(terminalMayRun("off", ["on"])).toBe(false);
 });
 
 describe("decideFile", () => {

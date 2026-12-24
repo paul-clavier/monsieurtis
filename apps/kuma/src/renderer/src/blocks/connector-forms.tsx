@@ -1,5 +1,6 @@
 import { act } from "#/api";
 import type { CatalogEntry, LocalTool, NewMcpConnector } from "#shared/types";
+import { MCP_REDIRECT_URL } from "#shared/types";
 import { Button } from "@monsieurtis/ui/components/button";
 import {
     DialogFooter,
@@ -14,11 +15,13 @@ import {
 import { Input } from "@monsieurtis/ui/components/input";
 import { Tabs, TabsList, TabsTrigger } from "@monsieurtis/ui/components/tabs";
 import { Textarea } from "@monsieurtis/ui/components/textarea";
-import { PlusIcon, XIcon } from "lucide-react";
+import { cn } from "@monsieurtis/ui/lib/utils";
+import { ExternalLinkIcon, PlusIcon, XIcon } from "lucide-react";
 import type { ReactNode } from "react";
 import { useState } from "react";
+import { toast } from "sonner";
 
-const Form = ({
+export const Form = ({
     title,
     action,
     ready,
@@ -64,7 +67,7 @@ const Form = ({
     );
 };
 
-const TextField = ({
+export const TextField = ({
     label,
     value,
     onChange,
@@ -107,17 +110,117 @@ const splitWords = (line: string): string[] =>
         (m) => m[1] ?? m[2] ?? m[3] ?? "",
     );
 
-export const AddMcpForm = ({
-    initial,
+const toClient = (id: string, secret: string) =>
+    id.trim()
+        ? { id: id.trim(), secret: secret.trim() || undefined }
+        : undefined;
+
+/** What to give the server where Kuma is registered with it. */
+const RedirectUrl = () => (
+    <Field>
+        <FieldLabel htmlFor="redirect-url">Redirect URL</FieldLabel>
+        <CopyField id="redirect-url" value={MCP_REDIRECT_URL} />
+    </Field>
+);
+
+export const CopyField = ({
+    id,
+    value,
+    large = false,
+}: {
+    id: string;
+    value: string;
+    large?: boolean;
+}) => (
+    <div className="flex gap-2">
+        <Input
+            id={id}
+            readOnly
+            value={value}
+            className={cn(
+                "font-mono text-xs",
+                large && "h-12 text-center text-xl tracking-widest md:text-xl",
+            )}
+        />
+        <Button
+            type="button"
+            variant="outline"
+            className={cn(large && "h-12")}
+            onClick={() => {
+                void navigator.clipboard.writeText(value);
+                toast.success("Copied");
+            }}
+        >
+            Copy
+        </Button>
+    </div>
+);
+
+/** Google only lets in apps registered in someone's Google Cloud project. */
+export const GoogleClientForm = ({
+    entry,
     onDone,
 }: {
-    initial?: CatalogEntry;
+    entry: CatalogEntry;
     onDone: () => void;
 }) => {
+    const [id, setId] = useState("");
+    const [secret, setSecret] = useState("");
+    return (
+        <Form
+            title={`Connect ${entry.name}`}
+            action="Sign in with Google"
+            ready={id.trim() !== "" && secret.trim() !== ""}
+            onSave={() =>
+                act("addMcpConnector", {
+                    name: entry.name,
+                    config: { transport: "http", url: entry.url },
+                    client: toClient(id, secret),
+                })
+            }
+            onDone={onDone}
+        >
+            <p className="text-sm text-muted-foreground">
+                Google asks each person to create their own client, once for
+                Gmail, Drive and Calendar. Pick “Desktop app”, then paste its ID
+                and secret here.
+            </p>
+            <Button
+                type="button"
+                variant="outline"
+                className="self-start"
+                onClick={() =>
+                    void act(
+                        "openExternal",
+                        "https://console.cloud.google.com/auth/overview/personal?apis=ws,wsmcp&clientType=desktop&isAgent=true",
+                    )
+                }
+            >
+                <ExternalLinkIcon /> Create a client at Google
+            </Button>
+            <TextField
+                label="Client ID"
+                placeholder="….apps.googleusercontent.com"
+                value={id}
+                onChange={setId}
+            />
+            <TextField
+                label="Client secret"
+                type="password"
+                value={secret}
+                onChange={setSecret}
+            />
+        </Form>
+    );
+};
+
+export const AddMcpForm = ({ onDone }: { onDone: () => void }) => {
     const [transport, setTransport] = useState("http");
-    const [name, setName] = useState(initial?.name ?? "");
-    const [url, setUrl] = useState(initial?.url ?? "");
+    const [name, setName] = useState("");
+    const [url, setUrl] = useState("");
     const [token, setToken] = useState("");
+    const [clientId, setClientId] = useState("");
+    const [clientSecret, setClientSecret] = useState("");
     const [command, setCommand] = useState("");
     const [env, setEnv] = useState("");
 
@@ -129,6 +232,7 @@ export const AddMcpForm = ({
                       name: name.trim(),
                       config: { transport: "http", url: url.trim() },
                       token: token.trim() || undefined,
+                      client: toClient(clientId, clientSecret),
                   }
                 : {
                       name: name.trim(),
@@ -139,7 +243,7 @@ export const AddMcpForm = ({
     };
     return (
         <Form
-            title={initial ? `Connect ${initial.name}` : "Add MCP server"}
+            title="Add MCP server"
             action="Connect"
             ready={
                 name.trim() !== "" &&
@@ -164,11 +268,27 @@ export const AddMcpForm = ({
                         onChange={setUrl}
                     />
                     <TextField
-                        label={initial ? "Token" : "Token (optional)"}
+                        label="Token (optional)"
                         type="password"
                         value={token}
                         onChange={setToken}
                     />
+                    <TextField
+                        label="Client ID (optional)"
+                        value={clientId}
+                        onChange={setClientId}
+                    />
+                    {clientId.trim() !== "" && (
+                        <>
+                            <TextField
+                                label="Client secret (optional)"
+                                type="password"
+                                value={clientSecret}
+                                onChange={setClientSecret}
+                            />
+                            <RedirectUrl />
+                        </>
+                    )}
                 </>
             ) : (
                 <>
@@ -190,50 +310,6 @@ export const AddMcpForm = ({
                     </Field>
                 </>
             )}
-        </Form>
-    );
-};
-
-export const AddCliForm = ({ onDone }: { onDone: () => void }) => {
-    const [name, setName] = useState("");
-    const [binary, setBinary] = useState("");
-    const [credentials, setCredentials] = useState("");
-    return (
-        <Form
-            title="Add CLI"
-            action="Add"
-            ready={name.trim() !== "" && binary.trim() !== ""}
-            onSave={() =>
-                act("addCliConnector", {
-                    name: name.trim(),
-                    binary: binary.trim(),
-                    credentialPaths: credentials
-                        .split("\n")
-                        .map((line) => line.trim())
-                        .filter(Boolean),
-                })
-            }
-            onDone={onDone}
-        >
-            <TextField label="Name" value={name} onChange={setName} />
-            <TextField
-                label="Command"
-                placeholder="terraform"
-                value={binary}
-                onChange={setBinary}
-            />
-            <Field>
-                <FieldLabel htmlFor="cli-credentials">
-                    Where its login is kept
-                </FieldLabel>
-                <Textarea
-                    id="cli-credentials"
-                    className="font-mono text-xs"
-                    placeholder="~/.terraform.d"
-                    value={credentials}
-                    onChange={(e) => setCredentials(e.target.value)}
-                />
-            </Field>
         </Form>
     );
 };

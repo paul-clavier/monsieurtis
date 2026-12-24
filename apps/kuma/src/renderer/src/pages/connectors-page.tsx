@@ -1,41 +1,71 @@
 import { act, useApi } from "#/api";
+import type { CliPreset } from "#/blocks/access-forms";
+import {
+    CLI_PRESETS,
+    CliForm,
+    GithubForm,
+    KubernetesForm,
+} from "#/blocks/access-forms";
 import type { Deletion } from "#/blocks/confirm-delete";
 import { ConfirmDelete } from "#/blocks/confirm-delete";
 import {
-    AddCliForm,
     AddMcpForm,
+    GoogleClientForm,
     LocalToolForm,
     NEW_TOOL,
 } from "#/blocks/connector-forms";
+import {
+    AddButton,
+    Catalogue,
+    CatalogueTile,
+    Mark,
+    Row,
+    RowAction,
+    RowDelete,
+    Rows,
+    Section,
+    Status,
+} from "#/blocks/rows";
 import { Page } from "#/layouts/page";
 import type { CatalogEntry, Connector, LocalTool } from "#shared/types";
-import { Badge } from "@monsieurtis/ui/components/badge";
 import { Button } from "@monsieurtis/ui/components/button";
 import { Dialog, DialogContent } from "@monsieurtis/ui/components/dialog";
-import {
-    Item,
-    ItemActions,
-    ItemContent,
-    ItemDescription,
-    ItemGroup,
-    ItemTitle,
-} from "@monsieurtis/ui/components/item";
-import { Spinner } from "@monsieurtis/ui/components/spinner";
 import { Switch } from "@monsieurtis/ui/components/switch";
-import { PencilIcon, PlusIcon, Trash2Icon } from "lucide-react";
-import type { ReactNode } from "react";
+import type { LucideIcon } from "lucide-react";
+import {
+    AppWindowIcon,
+    CalendarIcon,
+    FolderIcon,
+    GitBranchIcon,
+    MailIcon,
+    PencilIcon,
+    ShipWheelIcon,
+    SquareTerminalIcon,
+    WrenchIcon,
+} from "lucide-react";
 import { useState } from "react";
+
+/** For names that start with the same letter. */
+const APP_ICONS: Record<string, LucideIcon> = {
+    Gmail: MailIcon,
+    "Google Drive": FolderIcon,
+    "Google Calendar": CalendarIcon,
+};
 
 type Form =
     | "mcp"
-    | { token: CatalogEntry }
+    | { google: CatalogEntry }
+    | "github"
+    | "kubernetes"
     | "cli"
+    | { preset: CliPreset }
     | { tool: LocalTool; isNew: boolean };
 
 export const ConnectorsPage = () => {
     const { data: connectors = [] } = useApi("listConnectors");
     const { data: tools = [] } = useApi("listLocalTools");
     const { data: catalog = [] } = useApi("listCatalog");
+    const { data: hasGoogleClient = false } = useApi("hasGoogleClient");
     const [form, setForm] = useState<Form | null>(null);
     const [deletion, setDeletion] = useState<Deletion | null>(null);
     const [adding, setAdding] = useState<string | null>(null);
@@ -57,17 +87,18 @@ export const ConnectorsPage = () => {
     };
 
     const list = (types: Connector["type"][]) => (
-        <ItemGroup className="gap-2">
+        <Rows>
             {connectors
                 .filter((c) => types.includes(c.type))
                 .map((connector) => (
                     <ConnectorRow
                         key={connector.id}
                         connector={connector}
+                        onSignIn={() => setForm("github")}
                         onRemove={() => remove(connector)}
                     />
                 ))}
-        </ItemGroup>
+        </Rows>
     );
     const available = catalog.filter(
         (entry) =>
@@ -79,155 +110,130 @@ export const ConnectorsPage = () => {
             <Section
                 title="Apps"
                 action={
-                    <Button
-                        size="sm"
-                        variant="outline"
-                        onClick={() => setForm("mcp")}
-                    >
-                        <PlusIcon /> Add MCP server
-                    </Button>
+                    <AddButton onClick={() => setForm("mcp")}>
+                        Add MCP server
+                    </AddButton>
                 }
             >
                 {list(["mcp"])}
-                {(["Workspace", "Coding"] as const).map((category) => (
-                    <div key={category} className="flex flex-col gap-2">
-                        <h3 className="text-xs text-muted-foreground">
-                            {category}
-                        </h3>
-                        <div className="grid grid-cols-2 gap-2">
+                {(["Google", "Workspace", "Coding"] as const).map(
+                    (category) => (
+                        <Catalogue key={category} title={category}>
                             {available
                                 .filter((e) => e.category === category)
                                 .map((entry) => (
-                                    <Item
+                                    <CatalogueTile
                                         key={entry.name}
-                                        variant="muted"
-                                        size="sm"
-                                    >
-                                        <ItemContent>
-                                            <ItemTitle>{entry.name}</ItemTitle>
-                                            <ItemDescription>
-                                                {entry.description}
-                                            </ItemDescription>
-                                        </ItemContent>
-                                        <ItemActions>
-                                            <Button
-                                                size="sm"
-                                                variant="outline"
-                                                disabled={adding !== null}
-                                                onClick={() =>
-                                                    entry.needsToken
-                                                        ? setForm({
-                                                              token: entry,
-                                                          })
-                                                        : void addFromCatalog(
-                                                              entry.name,
-                                                              entry.url,
-                                                          )
-                                                }
-                                            >
-                                                {adding === entry.name && (
-                                                    <Spinner />
-                                                )}
-                                                Connect
-                                            </Button>
-                                        </ItemActions>
-                                    </Item>
+                                        name={entry.name}
+                                        description={entry.description}
+                                        icon={APP_ICONS[entry.name]}
+                                        busy={adding === entry.name}
+                                        disabled={adding !== null}
+                                        onConnect={() =>
+                                            entry.needsClient &&
+                                            !hasGoogleClient
+                                                ? setForm({ google: entry })
+                                                : void addFromCatalog(
+                                                      entry.name,
+                                                      entry.url,
+                                                  )
+                                        }
+                                    />
                                 ))}
-                        </div>
-                    </div>
-                ))}
+                        </Catalogue>
+                    ),
+                )}
             </Section>
 
             <Section
-                title="CLIs"
+                title="Accounts and CLIs"
                 action={
-                    <Button
-                        size="sm"
-                        variant="outline"
-                        onClick={() => setForm("cli")}
-                    >
-                        <PlusIcon /> Add CLI
-                    </Button>
+                    <AddButton onClick={() => setForm("cli")}>
+                        Add CLI
+                    </AddButton>
                 }
             >
                 {list(["cli"])}
+                <Catalogue title="Connect">
+                    <CatalogueTile
+                        name="GitHub"
+                        icon={GitBranchIcon}
+                        description="Repositories, with gh and git"
+                        onConnect={() => setForm("github")}
+                    />
+                    <CatalogueTile
+                        name="Kubernetes"
+                        icon={ShipWheelIcon}
+                        description="A cluster, with kubectl"
+                        onConnect={() => setForm("kubernetes")}
+                    />
+                    {CLI_PRESETS.map((preset) => (
+                        <CatalogueTile
+                            key={preset.binary}
+                            name={preset.name}
+                            description={preset.description}
+                            onConnect={() => setForm({ preset })}
+                        />
+                    ))}
+                </Catalogue>
             </Section>
 
             <Section
                 title="Kuma CLI"
                 action={
-                    <Button
-                        size="sm"
-                        variant="outline"
+                    <AddButton
                         onClick={() => setForm({ tool: NEW_TOOL, isNew: true })}
                     >
-                        <PlusIcon /> New tool
-                    </Button>
+                        New tool
+                    </AddButton>
                 }
             >
-                <ItemGroup className="gap-2">
+                <Rows empty="No tools yet">
                     {tools.map((tool) => (
-                        <Item key={tool.name} variant="outline" size="sm">
-                            <ItemContent>
-                                <ItemTitle>
-                                    {tool.name}
-                                    {tool.author === "agent" &&
-                                        !tool.enabled && (
-                                            <Badge variant="secondary">
-                                                To review
-                                            </Badge>
-                                        )}
-                                </ItemTitle>
-                                <ItemDescription>
-                                    {tool.description}
-                                </ItemDescription>
-                            </ItemContent>
-                            <ItemActions>
-                                <Switch
-                                    aria-label={`${tool.name} on`}
-                                    checked={tool.enabled}
-                                    onCheckedChange={(enabled) =>
-                                        // Turning it on means having read it.
-                                        enabled && tool.author === "agent"
-                                            ? setForm({ tool, isNew: false })
-                                            : void act("saveLocalTool", {
-                                                  ...tool,
-                                                  enabled,
-                                              })
-                                    }
-                                />
-                                <Button
-                                    size="icon-sm"
-                                    variant="ghost"
-                                    aria-label={`Edit ${tool.name}`}
-                                    onClick={() =>
-                                        setForm({ tool, isNew: false })
-                                    }
-                                >
-                                    <PencilIcon />
-                                </Button>
-                                <Button
-                                    size="icon-sm"
-                                    variant="ghost"
-                                    className="text-destructive"
-                                    aria-label={`Delete ${tool.name}`}
-                                    onClick={() =>
-                                        setDeletion({
-                                            title: `Delete "${tool.name}"?`,
-                                            run: () =>
-                                                act(
-                                                    "deleteLocalTool",
-                                                    tool.name,
-                                                ),
-                                        })
-                                    }
-                                >
-                                    <Trash2Icon />
-                                </Button>
-                            </ItemActions>
-                        </Item>
+                        <Row
+                            key={tool.name}
+                            icon={<Mark name={tool.name} icon={WrenchIcon} />}
+                            name={tool.name}
+                            status={
+                                tool.author === "agent" &&
+                                !tool.enabled && (
+                                    <Status tone="attention">To review</Status>
+                                )
+                            }
+                            detail={tool.description}
+                        >
+                            <RowAction
+                                label={`Edit ${tool.name}`}
+                                icon={PencilIcon}
+                                onClick={() => setForm({ tool, isNew: false })}
+                            />
+                            <Switch
+                                className="mx-2"
+                                aria-label={`${tool.name} on`}
+                                checked={tool.enabled}
+                                onCheckedChange={(enabled) =>
+                                    // Turning it on means having read it.
+                                    enabled && tool.author === "agent"
+                                        ? setForm({ tool, isNew: false })
+                                        : void act("saveLocalTool", {
+                                              ...tool,
+                                              enabled,
+                                          })
+                                }
+                            />
+                            <RowDelete
+                                label={`Delete ${tool.name}`}
+                                onClick={() =>
+                                    setDeletion({
+                                        title: `Delete "${tool.name}"?`,
+                                        run: () =>
+                                            act("deleteLocalTool", tool.name),
+                                    })
+                                }
+                            />
+                        </Row>
                     ))}
-                </ItemGroup>
+                </Rows>
                 <code className="selectable text-xs text-muted-foreground">
                     ~/.kuma/bin/kuma run &lt;tool&gt;
                 </code>
@@ -246,14 +252,26 @@ export const ConnectorsPage = () => {
                     {form === "mcp" && (
                         <AddMcpForm onDone={() => setForm(null)} />
                     )}
-                    {form === "cli" && (
-                        <AddCliForm onDone={() => setForm(null)} />
+                    {form === "cli" && <CliForm onDone={() => setForm(null)} />}
+                    {form === "github" && (
+                        <GithubForm onDone={() => setForm(null)} />
+                    )}
+                    {form === "kubernetes" && (
+                        <KubernetesForm onDone={() => setForm(null)} />
                     )}
                     {form !== null &&
                         typeof form === "object" &&
-                        "token" in form && (
-                            <AddMcpForm
-                                initial={form.token}
+                        "preset" in form && (
+                            <CliForm
+                                preset={form.preset}
+                                onDone={() => setForm(null)}
+                            />
+                        )}
+                    {form !== null &&
+                        typeof form === "object" &&
+                        "google" in form && (
+                            <GoogleClientForm
+                                entry={form.google}
                                 onDone={() => setForm(null)}
                             />
                         )}
@@ -276,96 +294,91 @@ export const ConnectorsPage = () => {
     );
 };
 
-const Section = ({
-    title,
-    action,
-    children,
-}: {
-    title: string;
-    action?: ReactNode;
-    children: ReactNode;
-}) => (
-    <section className="flex flex-col gap-3">
-        <div className="flex min-h-8 items-center justify-between">
-            <h2 className="font-medium">{title}</h2>
-            {action}
-        </div>
-        {children}
-    </section>
-);
+const STATUS: Record<
+    Connector["status"],
+    { tone: "ready" | "busy" | "attention" | "off" | "error"; label: string }
+> = {
+    ready: { tone: "ready", label: "Ready" },
+    connecting: { tone: "busy", label: "Connecting" },
+    waiting: { tone: "attention", label: "Waiting for sign-in" },
+    "sign-in": { tone: "attention", label: "Signed out" },
+    missing: { tone: "off", label: "Not installed" },
+    error: { tone: "error", label: "Not connected" },
+};
 
-const STATUS: Record<Connector["status"], string> = {
-    ready: "Ready",
-    connecting: "Connecting",
-    "sign-in": "Signed out",
-    missing: "Not installed",
-    error: "Not connected",
+const ICONS: Record<Connector["type"], LucideIcon | undefined> = {
+    mcp: undefined,
+    cli: SquareTerminalIcon,
+    local: WrenchIcon,
+    builtin: AppWindowIcon,
 };
 
 const ConnectorRow = ({
     connector,
+    onSignIn,
     onRemove,
 }: {
     connector: Connector;
+    onSignIn: () => void;
     onRemove: () => void;
-}) => (
-    <Item variant="outline" size="sm">
-        <ItemContent className="min-w-0">
-            <ItemTitle>
-                {connector.name}
-                {(connector.type !== "builtin" ||
+}) => {
+    const { tone, label } = STATUS[connector.status];
+    const action =
+        connector.status === "missing"
+            ? "Install"
+            : connector.type !== "mcp"
+              ? null
+              : connector.status === "sign-in"
+                ? "Sign in"
+                : connector.status === "error"
+                  ? "Try again"
+                  : null;
+    return (
+        <Row
+            icon={
+                <Mark
+                    name={connector.name}
+                    icon={APP_ICONS[connector.name] ?? ICONS[connector.type]}
+                />
+            }
+            name={connector.name}
+            status={
+                (connector.type !== "builtin" ||
                     connector.status !== "ready") && (
-                    <Badge
-                        variant={
-                            connector.status === "error"
-                                ? "destructive"
-                                : "secondary"
-                        }
-                    >
-                        {STATUS[connector.status]}
-                    </Badge>
-                )}
-            </ItemTitle>
-            <ItemDescription className="truncate">
-                {connector.detail ?? connector.description}
-            </ItemDescription>
-        </ItemContent>
-        <ItemActions>
-            {connector.status === "missing" && (
+                    <Status tone={tone}>{label}</Status>
+                )
+            }
+            detail={connector.detail ?? connector.description}
+        >
+            {connector.kind === "github" && connector.status === "sign-in" && (
+                <Button size="sm" variant="outline" onClick={onSignIn}>
+                    Sign in
+                </Button>
+            )}
+            {action && (
                 <Button
                     size="sm"
                     variant="outline"
                     onClick={() => void act("connectConnector", connector.id)}
                 >
-                    Install
+                    {action}
                 </Button>
             )}
-            {connector.type === "mcp" &&
-                (connector.status === "sign-in" ||
-                    connector.status === "error") && (
-                    <Button
-                        size="sm"
-                        variant="outline"
-                        onClick={() =>
-                            void act("connectConnector", connector.id)
-                        }
-                    >
-                        {connector.status === "sign-in"
-                            ? "Sign in"
-                            : "Reconnect"}
-                    </Button>
-                )}
-            {connector.removable && (
+            {connector.status === "waiting" && (
                 <Button
-                    size="icon-sm"
-                    variant="ghost"
-                    className="text-destructive"
-                    aria-label={`Remove ${connector.name}`}
-                    onClick={onRemove}
+                    size="sm"
+                    variant="outline"
+                    onClick={() => void act("cancelConnect", connector.id)}
                 >
-                    <Trash2Icon />
+                    Cancel
                 </Button>
             )}
-        </ItemActions>
-    </Item>
-);
+            {connector.removable && (
+                <RowDelete
+                    label={`Remove ${connector.name}`}
+                    onClick={onRemove}
+                />
+            )}
+        </Row>
+    );
+};

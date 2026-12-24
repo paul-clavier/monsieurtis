@@ -3,9 +3,15 @@ import type {
     Connector,
     McpConfig,
     NewMcpConnector,
+    OAuthClient,
+    ToolAccess,
 } from "#shared/types";
+import { MCP_REDIRECT_URL } from "#shared/types";
 import type { OAuthClientProvider } from "@modelcontextprotocol/sdk/client/auth.js";
-import { UnauthorizedError } from "@modelcontextprotocol/sdk/client/auth.js";
+import {
+    auth,
+    UnauthorizedError,
+} from "@modelcontextprotocol/sdk/client/auth.js";
 import { Client } from "@modelcontextprotocol/sdk/client/index.js";
 import {
     getDefaultEnvironment,
@@ -17,61 +23,108 @@ import type {
     OAuthTokens,
 } from "@modelcontextprotocol/sdk/shared/auth.js";
 import type { Tool } from "@modelcontextprotocol/sdk/types.js";
-import { shell } from "electron";
 import { randomBytes } from "node:crypto";
-import { listenForRedirect } from "../loopback";
+import { listenForRedirect, SignInCancelled } from "../loopback";
 import { expandHome } from "../paths";
 import type { Store, StoredConnector } from "../store";
+import { KUMA_AT_GOOGLE } from "./google-client";
 import type { HostedConnector } from "./types";
 
-const OAUTH_PORT = 47616;
-const REDIRECT_URL = `http://localhost:${OAUTH_PORT}/mcp/callback`;
+const REDIRECT = new URL(MCP_REDIRECT_URL);
 const MAX_RESULT = 40_000;
 
+// Google's `/mcp/v1self` is for apps that don't show its own approval forms: here
+// the profile and the approval cards decide.
 export const MCP_CATALOG: CatalogEntry[] = [
+    {
+        name: "Gmail",
+        url: "https://gmailmcp.googleapis.com/mcp/v1self",
+        description: "Mail",
+        category: "Google",
+        needsClient: true,
+    },
+    {
+        name: "Google Drive",
+        url: "https://drivemcp.googleapis.com/mcp/v1self",
+        description: "Files and folders",
+        category: "Google",
+        needsClient: true,
+    },
+    {
+        name: "Google Calendar",
+        url: "https://calendarmcp.googleapis.com/mcp/v1self",
+        description: "Events",
+        category: "Google",
+        needsClient: true,
+    },
     {
         name: "Linear",
         url: "https://mcp.linear.app/mcp",
         description: "Issues and projects",
         category: "Workspace",
-        needsToken: false,
+        needsClient: false,
     },
     {
         name: "Notion",
         url: "https://mcp.notion.com/mcp",
         description: "Pages and databases",
         category: "Workspace",
-        needsToken: false,
+        needsClient: false,
     },
     {
         name: "Atlassian",
         url: "https://mcp.atlassian.com/v1/mcp",
         description: "Jira and Confluence",
         category: "Workspace",
-        needsToken: false,
-    },
-    {
-        name: "GitHub",
-        url: "https://api.githubcopilot.com/mcp/",
-        description: "Repositories, issues and pull requests",
-        category: "Coding",
-        needsToken: true,
+        needsClient: false,
     },
     {
         name: "Sentry",
         url: "https://mcp.sentry.dev/mcp",
         description: "Errors and issues",
         category: "Coding",
-        needsToken: false,
+        needsClient: false,
     },
 ];
 
+const isGoogle = (config: McpConfig) =>
+    config.transport === "http" &&
+    new URL(config.url).hostname.endsWith(".googleapis.com");
+
+/**
+ * What Google's documentation asks for each server. Left alone, a sign-in asks
+ * for everything the server could ever use, deleting all mail included.
+ */
+const GOOGLE_SCOPES: Record<string, string[]> = {
+    "gmailmcp.googleapis.com": [
+        "gmail.readonly",
+        "gmail.compose",
+        "gmail.modify",
+        "gmail.settings.basic",
+    ],
+    "drivemcp.googleapis.com": ["drive.readonly", "drive.file"],
+    "calendarmcp.googleapis.com": [
+        "calendar.calendarlist.readonly",
+        "calendar.events.freebusy",
+        "calendar.events.readonly",
+        "calendar.events",
+    ],
+};
+
+const googleScope = (host: string): string | null =>
+    GOOGLE_SCOPES[host]
+        ?.map((scope) => `https://www.googleapis.com/auth/${scope}`)
+        .join(" ") ?? null;
+
+/** One registration serves all of Google's servers. */
+const GOOGLE_CLIENT = "google:client";
+
 /** Keeps a server's sign-in in the keychain-encrypted secrets. */
 class StoredSignIn implements OAuthClientProvider {
-    readonly redirectUrl = REDIRECT_URL;
+    readonly redirectUrl = MCP_REDIRECT_URL;
     readonly clientMetadata = {
         client_name: "Kuma",
-        redirect_uris: [REDIRECT_URL],
+        redirect_uris: [MCP_REDIRECT_URL],
         grant_types: ["authorization_code", "refresh_token"],
         response_types: ["code"],
         token_endpoint_auth_method: "none",
@@ -84,10 +137,27 @@ class StoredSignIn implements OAuthClientProvider {
         private readonly id: string,
         /** Only a sign-in the user asked for opens the browser. */
         private readonly interactive: boolean,
+        /** Where the registration the user made themself is, if they did. */
+        private readonly ownClient: string,
+        /** What to ask for, instead of what the server lists. */
+        private readonly scope: string | null,
+        private readonly kumaAtGoogle: OAuthClient | null,
+        private readonly browse: (url: string) => Promise<void>,
+        private readonly opened: () => void,
     ) {}
 
     state = () => this.expectedState;
-    clientInformation = () => this.read<OAuthClientInformationMixed>("client");
+    clientInformation = (): OAuthClientInformationMixed | undefined => {
+        const own = this.store.secret(this.ownClient);
+        const client = own
+            ? (JSON.parse(own) as OAuthClient)
+            : this.ownClient === GOOGLE_CLIENT
+              ? this.kumaAtGoogle
+              : null;
+        if (!client) return this.read<OAuthClientInformationMixed>("client");
+        const { id, secret } = client;
+        return { client_id: id, client_secret: secret };
+    };
     saveClientInformation = (info: OAuthClientInformationMixed) =>
         this.write("client", info);
     tokens = () => this.read<OAuthTokens>("tokens");
@@ -98,8 +168,15 @@ class StoredSignIn implements OAuthClientProvider {
     codeVerifier = () => this.verifier;
 
     redirectToAuthorization = async (url: URL) => {
-        if (this.interactive && url.protocol === "https:")
-            await shell.openExternal(url.href);
+        if (!this.interactive || !/^https?:$/.test(url.protocol)) return;
+        if (url.hostname === "accounts.google.com") {
+            // Without these, Google signs the user out after an hour.
+            url.searchParams.set("access_type", "offline");
+            url.searchParams.set("prompt", "consent select_account");
+        }
+        if (this.scope) url.searchParams.set("scope", this.scope);
+        await this.browse(url.href);
+        this.opened();
     };
 
     invalidateCredentials = (
@@ -122,6 +199,19 @@ class StoredSignIn implements OAuthClientProvider {
     }
 }
 
+/** Servers answer with pages or JSON: keeps what a person can read. */
+const explain = (error: Error): string => {
+    const message = error.message.replace(/\s+/g, " ").trim();
+    if (/fetch failed|ENOTFOUND|ECONNREFUSED/.test(message))
+        return "The server can't be reached";
+    if (/ENOENT/.test(message)) return "The command isn't installed";
+    if (/dynamic client registration/i.test(message))
+        return "This server needs a client ID";
+    if (/\b401\b|unauthorized/i.test(message))
+        return "The server refused this sign-in";
+    return message.slice(0, 200);
+};
+
 interface Connection {
     status: Connector["status"];
     error: string | null;
@@ -138,10 +228,15 @@ export const toolPrefix = (name: string): string =>
 
 export class McpConnectors {
     private readonly connections = new Map<string, Connection>();
+    /** The one sign-in under way: they all come back to the same port. */
+    private signingIn: { id: string; cancel: () => Promise<void> } | null =
+        null;
 
     constructor(
         private readonly store: Store,
         private readonly changed: () => void,
+        private readonly browse: (url: string) => Promise<void>,
+        private readonly kumaAtGoogle = KUMA_AT_GOOGLE,
     ) {}
 
     connectAll() {
@@ -149,7 +244,13 @@ export class McpConnectors {
             void this.connect(connector, false);
     }
 
-    async add(input: NewMcpConnector): Promise<string> {
+    hasGoogleClient = () =>
+        this.kumaAtGoogle !== null || this.store.secret(GOOGLE_CLIENT) !== null;
+
+    add(input: NewMcpConnector): string {
+        const google = isGoogle(input.config);
+        if (google && !input.client && !input.token && !this.hasGoogleClient())
+            throw new Error("Enter Google's client ID");
         const id = this.store.addConnector({
             type: "mcp",
             name: input.name,
@@ -158,16 +259,36 @@ export class McpConnectors {
         if (input.token) this.store.setSecret(`${id}:token`, input.token);
         if (input.env && Object.keys(input.env).length > 0)
             this.store.setSecret(`${id}:env`, JSON.stringify(input.env));
-        await this.connect(this.find(id), true);
+        if (input.client)
+            this.store.setSecret(
+                google ? GOOGLE_CLIENT : `${id}:own-client`,
+                JSON.stringify(input.client),
+            );
+        void this.connect(this.find(id), true);
         return id;
     }
 
     /** Connects again, signing in in the browser if the server asks for it. */
-    reconnect(id: string): Promise<void> {
-        return this.connect(this.find(id), true);
+    reconnect(id: string) {
+        void this.connect(this.find(id), true);
+    }
+
+    cancelSignIn(id: string) {
+        if (this.signingIn?.id === id) void this.signingIn.cancel();
     }
 
     async remove(id: string) {
+        this.cancelSignIn(id);
+        await this.disconnect(id);
+        // Asked for again with the next one: it may have been the wrong one.
+        const google = this.stored().filter((c) =>
+            isGoogle(c.config as McpConfig),
+        );
+        if (google.length === 1 && google[0]?.id === id)
+            this.store.setSecret(GOOGLE_CLIENT, null);
+    }
+
+    private async disconnect(id: string) {
         const client = this.connections.get(id)?.client;
         this.connections.delete(id);
         await client?.close().catch(() => undefined);
@@ -175,7 +296,7 @@ export class McpConnectors {
 
     async closeAll() {
         await Promise.all(
-            [...this.connections.keys()].map((id) => this.remove(id)),
+            [...this.connections.keys()].map((id) => this.disconnect(id)),
         );
     }
 
@@ -208,7 +329,10 @@ export class McpConnectors {
         this.connections.set(id, connection);
         this.changed();
         try {
-            const client = await this.open(stored, interactive);
+            const client = await this.open(stored, interactive, () => {
+                connection.status = "waiting";
+                this.changed();
+            });
             const tools: Tool[] = [];
             let cursor: string | undefined;
             do {
@@ -226,11 +350,14 @@ export class McpConnectors {
             Object.assign(connection, { client, tools, status: "ready" });
         } catch (error) {
             connection.status =
-                error instanceof UnauthorizedError ? "sign-in" : "error";
+                error instanceof UnauthorizedError ||
+                error instanceof SignInCancelled
+                    ? "sign-in"
+                    : "error";
             connection.error =
-                error instanceof UnauthorizedError
+                connection.status === "sign-in"
                     ? null
-                    : (error as Error).message;
+                    : explain(error as Error);
         }
         this.changed();
     }
@@ -238,6 +365,7 @@ export class McpConnectors {
     private async open(
         stored: StoredConnector,
         interactive: boolean,
+        waiting: () => void,
     ): Promise<Client> {
         const newClient = () => new Client({ name: "Kuma", version: "0.1.0" });
         const config = stored.config as McpConfig;
@@ -276,20 +404,42 @@ export class McpConnectors {
             return client;
         }
 
-        const signIn = new StoredSignIn(this.store, stored.id, interactive);
+        const google = isGoogle(config);
+        const signIn = new StoredSignIn(
+            this.store,
+            stored.id,
+            interactive,
+            google ? GOOGLE_CLIENT : `${stored.id}:own-client`,
+            googleScope(url.hostname),
+            this.kumaAtGoogle,
+            this.browse,
+            waiting,
+        );
         const transport = () =>
             new StreamableHTTPClientTransport(url, { authProvider: signIn });
+        // The last sign-in asked for wins, wherever the one before got to.
+        if (interactive) await this.signingIn?.cancel();
         const redirect = interactive
             ? await listenForRedirect(
-                  OAUTH_PORT,
-                  "/mcp/callback",
+                  Number(REDIRECT.port),
+                  REDIRECT.pathname,
                   signIn.expectedState,
               )
             : null;
+        const mine = redirect && { id: stored.id, cancel: redirect.cancel };
+        if (mine) this.signingIn = mine;
         try {
             const first = transport();
             const client = newClient();
             try {
+                // Google lists its tools to anyone, and only refuses their calls:
+                // connecting would never ask for the sign-in.
+                if (
+                    google &&
+                    !signIn.tokens() &&
+                    (await auth(signIn, { serverUrl: url })) !== "AUTHORIZED"
+                )
+                    throw new UnauthorizedError();
                 await client.connect(first);
                 return client;
             } catch (error) {
@@ -303,7 +453,8 @@ export class McpConnectors {
             await signedIn.connect(transport());
             return signedIn;
         } finally {
-            redirect?.cancel();
+            if (this.signingIn === mine) this.signingIn = null;
+            await redirect?.cancel();
         }
     }
 
@@ -327,6 +478,7 @@ export class McpConnectors {
                 removable: true,
                 tools: tools.map((tool) => ({
                     name: tool.name,
+                    access: accessOf(tool, stored.name),
                     label: tool.annotations?.title ?? tool.title ?? tool.name,
                     description: tool.description ?? "",
                     defaultMode: tool.annotations?.readOnlyHint ? "on" : "ask",
@@ -349,6 +501,13 @@ export class McpConnectors {
         };
     }
 
+    private signedOut(id: string) {
+        const connection = this.connections.get(id);
+        if (!connection) return;
+        Object.assign(connection, { status: "sign-in", client: null });
+        this.changed();
+    }
+
     private async call(
         id: string,
         name: string,
@@ -359,11 +518,20 @@ export class McpConnectors {
             await this.connect(this.find(id), false);
         const client = this.connections.get(id)?.client;
         if (!client) throw new Error("This connector isn't connected.");
-        const result = await client.callTool(
-            { name, arguments: args },
-            undefined,
-            { signal, timeout: 120_000, resetTimeoutOnProgress: true },
-        );
+        const result = await client
+            .callTool({ name, arguments: args }, undefined, {
+                signal,
+                timeout: 120_000,
+                resetTimeoutOnProgress: true,
+            })
+            .catch((error: unknown) => {
+                if (!(error instanceof UnauthorizedError)) throw error;
+                this.signedOut(id);
+                throw new Error(
+                    "This connector is signed out. The user signs in again in Connectors.",
+                    { cause: error },
+                );
+            });
         const content = (result.content ?? []) as {
             type: string;
             text?: string;
@@ -379,3 +547,19 @@ export class McpConnectors {
         return cut;
     }
 }
+
+/** Names of tools that look, for the servers that don't say which do. */
+const LOOKING =
+    /^(get|list|search|read|fetch|find|query|describe|view|lookup)([-_ A-Z]|$)/;
+
+/** The package of a tool: what its server says, or else what its name does. */
+export const accessOf = (
+    tool: Pick<Tool, "name" | "annotations">,
+    server: string,
+): ToolAccess => {
+    const said = tool.annotations?.readOnlyHint;
+    if (said !== undefined) return said ? "read" : "write";
+    // "notion-search" is a search.
+    const prefix = new RegExp(`^${toolPrefix(server)}[-_]`, "i");
+    return LOOKING.test(tool.name.replace(prefix, "")) ? "read" : "write";
+};

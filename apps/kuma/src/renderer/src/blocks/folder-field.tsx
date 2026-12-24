@@ -1,13 +1,17 @@
 import { act, useApi } from "#/api";
 import { shortPath } from "#/utils/format";
 import { Button } from "@monsieurtis/ui/components/button";
+import { cn } from "@monsieurtis/ui/lib/utils";
 import { FolderIcon, XIcon } from "lucide-react";
 
 /** The folder a session works in. Empty by default. */
 export const FolderField = ({
     folder,
     onChange,
+    quiet = false,
 }: {
+    /** Without a box, for the bar under a message. */
+    quiet?: boolean;
     folder: string | null;
     onChange: (folder: string | null) => void;
 }) => {
@@ -20,9 +24,12 @@ export const FolderField = ({
         <div className="flex min-w-0 items-center">
             <Button
                 type="button"
-                variant="outline"
+                variant={quiet ? "ghost" : "outline"}
                 size="sm"
-                className="min-w-0 shrink"
+                className={cn(
+                    "max-w-52 min-w-0 shrink",
+                    quiet && "px-2 font-normal text-muted-foreground",
+                )}
                 onClick={() => void pick()}
             >
                 <FolderIcon />

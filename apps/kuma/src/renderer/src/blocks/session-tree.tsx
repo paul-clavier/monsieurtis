@@ -21,20 +21,14 @@ import {
     SidebarMenuButton,
     SidebarMenuItem,
 } from "@monsieurtis/ui/components/sidebar";
-import { Spinner } from "@monsieurtis/ui/components/spinner";
 import { cn } from "@monsieurtis/ui/lib/utils";
-import {
-    CalendarClockIcon,
-    ChevronRightIcon,
-    CircleAlertIcon,
-    FolderPlusIcon,
-    HandIcon,
-    WebhookIcon,
-} from "lucide-react";
+import { ChevronRightIcon, FolderPlusIcon } from "lucide-react";
 import type { DragEvent, ReactNode } from "react";
 import { useState } from "react";
 import type { Deletion } from "./confirm-delete";
 import { ConfirmDelete } from "./confirm-delete";
+import { RemoteMark } from "./place";
+import { SessionState } from "./session-state";
 
 const DRAG_TYPE = "application/x-kuma";
 
@@ -141,22 +135,29 @@ export const SessionTree = ({
         <>
             {favorites.length > 0 && (
                 <SidebarGroup>
-                    <SidebarGroupLabel>Favorites</SidebarGroupLabel>
-                    <SidebarMenu>{favorites.map((s) => row(s, 0))}</SidebarMenu>
+                    <SidebarGroupLabel className="h-7 text-muted-foreground">
+                        Favorites
+                    </SidebarGroupLabel>
+                    <SidebarMenu className="gap-px">
+                        {favorites.map((s) => row(s, 0))}
+                    </SidebarMenu>
                 </SidebarGroup>
             )}
             <SidebarGroup
                 {...root.handlers}
                 className={cn("flex-1", root.over && "bg-sidebar-accent/50")}
             >
-                <SidebarGroupLabel>Sessions</SidebarGroupLabel>
+                <SidebarGroupLabel className="h-7 text-muted-foreground">
+                    Sessions
+                </SidebarGroupLabel>
                 <SidebarGroupAction
                     title="New group"
+                    className="top-2.5 text-muted-foreground"
                     onClick={() => void newGroup(null)}
                 >
                     <FolderPlusIcon />
                 </SidebarGroupAction>
-                <SidebarMenu>{level(null, 0)}</SidebarMenu>
+                <SidebarMenu className="gap-px">{level(null, 0)}</SidebarMenu>
             </SidebarGroup>
             <ConfirmDelete
                 deletion={deletion}
@@ -182,7 +183,7 @@ const RenameInput = ({
             autoFocus
             aria-label="Name"
             defaultValue={name}
-            className="h-8"
+            className="h-7 px-2"
             onFocus={(e) => e.target.select()}
             onBlur={(e) => onDone(e.target.value.trim() || null)}
             onKeyDown={(e) => {
@@ -232,8 +233,9 @@ const GroupRow = ({
                                 style={indent(depth)}
                                 aria-expanded={!group.collapsed}
                                 className={cn(
-                                    "text-sidebar-foreground/70",
-                                    over && "bg-sidebar-accent",
+                                    "h-7 text-muted-foreground",
+                                    over &&
+                                        "bg-sidebar-accent text-sidebar-foreground",
                                 )}
                                 onClick={() =>
                                     void act("updateGroup", group.id, {
@@ -281,31 +283,6 @@ const GroupRow = ({
     );
 };
 
-const StatusIcon = ({ session }: { session: Session }) => {
-    if (session.status === "waiting")
-        return <HandIcon aria-label="Needs you" className="text-amber-500" />;
-    if (session.status === "running") return <Spinner aria-label="Running" />;
-    if (session.status === "error")
-        return (
-            <CircleAlertIcon aria-label="Failed" className="text-destructive" />
-        );
-    if (session.unread)
-        return (
-            <span
-                role="img"
-                aria-label="Unread"
-                className="mx-1 size-2 shrink-0 rounded-full bg-sidebar-primary"
-            />
-        );
-    if (session.kind === "routine")
-        return (
-            <CalendarClockIcon aria-label="Routine" className="opacity-50" />
-        );
-    if (session.kind === "webhook")
-        return <WebhookIcon aria-label="Webhook" className="opacity-50" />;
-    return null;
-};
-
 const SessionRow = ({
     session,
     groups,
@@ -323,6 +300,7 @@ const SessionRow = ({
 }) => {
     const { view, go } = useNavigation();
     const active = view.page === "session" && view.id === session.id;
+    const running = session.status === "running";
     const update = (change: Parameters<typeof act<"updateSession">>[2]) =>
         void act("updateSession", session.id, change);
 
@@ -344,13 +322,16 @@ const SessionRow = ({
             <ContextMenu>
                 <ContextMenuTrigger asChild>
                     <SidebarMenuButton
+                        className="h-7"
                         {...drag({ type: "session", id: session.id })}
                         style={indent(depth)}
                         isActive={active}
                         onClick={() => go({ page: "session", id: session.id })}
                         onDoubleClick={() => setRenaming(session.id)}
                     >
-                        <StatusIcon session={session} />
+                        <span className="flex w-4 shrink-0 justify-center">
+                            {!running && <SessionState session={session} />}
+                        </span>
                         <span
                             className={cn(
                                 "flex-1 truncate",
@@ -359,9 +340,14 @@ const SessionRow = ({
                         >
                             {session.title}
                         </span>
-                        <span className="shrink-0 text-xs text-muted-foreground">
-                            {timeAgo(session.updatedAt)}
-                        </span>
+                        {session.remote && <RemoteMark />}
+                        {running ? (
+                            <SessionState session={session} />
+                        ) : (
+                            <span className="shrink-0 text-xs text-muted-foreground tabular-nums">
+                                {timeAgo(session.updatedAt)}
+                            </span>
+                        )}
                     </SidebarMenuButton>
                 </ContextMenuTrigger>
                 <ContextMenuContent>

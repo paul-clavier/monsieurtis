@@ -1,139 +1,90 @@
-import type { Connector, ConnectorTool, NewCliConnector } from "#shared/types";
-import { accessSync, constants } from "node:fs";
-import { delimiter, join } from "node:path";
-import { expandHome } from "../paths";
-import type { StoredConnector } from "../store";
-import { runCommand } from "./run-command";
-import type { HostedConnector } from "./types";
+/**
+ * Accesses run through a CLI: a GitHub account, a cluster, or a CLI with its
+ * keys. The user sets each one up here, and its secrets are given to that CLI
+ * alone, for the time of a call. Nothing comes from this computer's logins.
+ */
+import { repositoryName } from "#shared/access";
+import type {
+    AccessKind,
+    Connector,
+    KubeContext,
+    NewCliConnector,
+    NewKubernetesConnector,
+} from "#shared/types";
+import {
+    accessSync,
+    constants,
+    existsSync,
+    mkdirSync,
+    readFileSync,
+    rmSync,
+    writeFileSync,
+} from "node:fs";
+import { homedir } from "node:os";
+import { delimiter, dirname, join } from "node:path";
+import { realPath } from "../grants";
+import { protectedPaths } from "../laptop-logins";
+import { paths } from "../paths";
+import type { ProgramName } from "../programs";
+import { ensureProgram, programFolder } from "../programs";
+import { sandboxProfile } from "../sandbox";
+import type { Store, StoredConnector } from "../store";
+import type { CommandTool } from "./cli-commands";
+import {
+    commandTool,
+    CUSTOM_TOOLS,
+    GITHUB_TOOLS,
+    KUBERNETES_TOOLS,
+    toolsOf,
+} from "./cli-commands";
+import { GithubSignIn, githubUser } from "./github-sign-in";
+import {
+    keepContext,
+    listContexts,
+    LOGIN_VARIABLE,
+    splitLogin,
+} from "./kubeconfig";
+import type { GitSetting } from "./repositories";
+import { checkGh, checkGit, unsafeSetting } from "./repositories";
+import { NO_OUTPUT, runCommand } from "./run-command";
+import type { HostedConnector, HostedTool, ToolContext } from "./types";
 import { objectSchema } from "./types";
 
-interface CliDefinition {
-    binary: string;
-    name: string;
-    description: string;
-    credentialPaths: string[];
-    /** Commands that only look, as the first words of the arguments. */
-    readOnly: string[];
-    /** Prints the account it is signed in to. */
-    account?: string[];
-}
+type StoredAccess =
+    | { kind: "github"; login: string; userId: number }
+    | { kind: "kubernetes"; context: string; server: string }
+    | { kind: "custom"; binary: string };
 
-export const CLI_CATALOG: CliDefinition[] = [
-    {
-        binary: "git",
-        name: "Git",
-        description: "Repositories, commits and branches",
-        credentialPaths: ["~/.ssh", "~/.git-credentials"],
-        readOnly: [
-            "status",
-            "log",
-            "diff",
-            "show",
-            "blame",
-            "ls-files",
-            "rev-parse",
-            "describe",
-        ],
-    },
-    {
-        binary: "gh",
-        name: "GitHub",
-        description: "Issues, pull requests and workflows",
-        credentialPaths: ["~/.config/gh"],
-        readOnly: [
-            "issue list",
-            "issue view",
-            "issue status",
-            "pr list",
-            "pr view",
-            "pr status",
-            "pr checks",
-            "pr diff",
-            "run list",
-            "run view",
-            "repo list",
-            "repo view",
-            "release list",
-            "release view",
-            "search",
-            "status",
-        ],
-        account: ["api", "user", "--jq", ".login"],
-    },
-    {
-        binary: "kubectl",
-        name: "Kubernetes",
-        description: "Clusters, workloads and logs",
-        credentialPaths: ["~/.kube"],
-        readOnly: [
-            "get",
-            "describe",
-            "logs",
-            "top",
-            "events",
-            "explain",
-            "version",
-            "api-resources",
-            "config current-context",
-            "config get-contexts",
-        ],
-        account: ["config", "current-context"],
-    },
-    {
-        binary: "docker",
-        name: "Docker",
-        description: "Containers and images",
-        credentialPaths: ["~/.docker", "/var/run/docker.sock"],
-        readOnly: ["ps", "images", "logs", "inspect", "version", "info"],
-        account: ["context", "show"],
-    },
-    {
-        binary: "aws",
-        name: "AWS",
-        description: "Amazon Web Services",
-        credentialPaths: ["~/.aws"],
-        readOnly: ["sts get-caller-identity"],
-        account: ["configure", "list-profiles"],
-    },
-    {
-        binary: "gcloud",
-        name: "Google Cloud",
-        description: "Google Cloud projects",
-        credentialPaths: ["~/.config/gcloud"],
-        readOnly: ["projects list", "config list"],
-        account: ["config", "get-value", "account"],
-    },
-    {
-        binary: "op",
-        name: "1Password",
-        description: "Vaults and items",
-        credentialPaths: ["~/.config/op"],
-        readOnly: [],
-    },
-];
-
-/** Options that make a command that looks do something else. */
-const ACTING_OPTION =
-    /^(--output(=|$)|-o.*\/|--ext-diff|--textconv|--raw|--kubeconfig|--web|-w$)/;
-
-/** Whether these arguments only look. Anything unknown counts as a change. */
-export const isReadOnly = (readOnly: string[], args: string[]): boolean => {
-    // `--output=yaml` prints: only a file name after it writes one.
-    const acting = args.some(
-        (arg) =>
-            ACTING_OPTION.test(arg) &&
-            !/^--output=(json|yaml|wide|name)$/.test(arg),
-    );
-    if (acting) return false;
-    // A secret is an account's, not something to look at in passing.
-    if (args.some((arg) => /^secrets?([/.,]|$)|,secrets?([/.,]|$)/i.test(arg)))
-        return false;
-    return readOnly.some((command) =>
-        command.split(" ").every((word, i) => args[i] === word),
-    );
+/** What would hand over the login itself, or run something else with it. */
+const REFUSED: Record<string, string[]> = {
+    gh: ["auth", "config", "extension", "alias"],
+    kubectl: ["config", "plugin", "proxy"],
+    git: ["credential", "config"],
 };
 
-export const findBinary = (name: string): string | null => {
+const TOOLS: Record<AccessKind, CommandTool[]> = {
+    github: GITHUB_TOOLS,
+    kubernetes: KUBERNETES_TOOLS,
+    custom: CUSTOM_TOOLS,
+};
+
+/** The only git commands that need the account. */
+const GIT_REMOTE = ["push", "pull", "fetch", "clone", "ls-remote"];
+
+/** Why a command never runs, whatever the profile grants. */
+export const refusal = (binary: string, args: string[]): string | null => {
+    const refused = REFUSED[binary];
+    if (!refused) return null;
+    const first = args[0] ?? "";
+    // With options first, what the command is can't be told.
+    if (first.startsWith("-") && first !== "--version")
+        return `Put the ${binary} command first, and its options after.`;
+    return refused.some((r) => first === r || first.startsWith(`${r}-`))
+        ? `${binary} ${first} isn't available: Kuma holds this login.`
+        : null;
+};
+
+const findBinary = (name: string): string | null => {
     for (const folder of (process.env.PATH ?? "").split(delimiter)) {
         if (!folder) continue;
         const path = join(folder, name);
@@ -147,139 +98,530 @@ export const findBinary = (name: string): string | null => {
     return null;
 };
 
-const definitionOf = (stored: StoredConnector): CliDefinition => {
-    const config = stored.config as Omit<NewCliConnector, "name">;
-    return {
-        ...config,
-        name: stored.name,
-        description: "",
-        readOnly: [],
-    };
+const slug = (name: string): string =>
+    name
+        .toLowerCase()
+        .replace(/[^a-z0-9]+/g, "_")
+        .replace(/^_+|_+$/g, "")
+        .slice(0, 30);
+
+const argsOf = (args: Record<string, unknown>): string[] =>
+    Array.isArray(args.args) ? args.args.map(String) : [];
+
+type CallContext = Pick<ToolContext, "folder" | "signal" | "grant">;
+
+/** What `git config --list --show-scope -z` prints, without Kuma's own. */
+const parseSettings = (output: string): GitSetting[] => {
+    const parts = output.split("\0");
+    const settings: GitSetting[] = [];
+    for (let i = 0; i + 1 < parts.length; i += 2) {
+        const [key = "", ...value] = parts[i + 1]!.split("\n");
+        if (parts[i] !== "command") settings.push([key, value.join("\n")]);
+    }
+    return settings;
 };
 
-export interface CliConnector extends HostedConnector {
-    binary: string;
-    credentialPaths: string[];
-}
+const BASE_ENV = ["LANG", "TMPDIR", "USER", "LOGNAME"];
 
 export class CliConnectors {
-    private readonly accounts = new Map<string, string | null>();
+    private readonly signIn = new GithubSignIn();
+    /** Why an access stopped working, by connector. */
+    private readonly failures = new Map<string, string>();
 
-    constructor(private readonly changed: () => void) {}
+    constructor(
+        private readonly store: Store,
+        private readonly changed: () => void,
+    ) {}
 
-    /** The known CLIs installed here, then the ones the user added. */
-    list(stored: StoredConnector[]): CliConnector[] {
-        const known = CLI_CATALOG.filter((cli) => findBinary(cli.binary)).map(
-            (cli) => this.build(`cli-${cli.binary}`, cli, false),
-        );
-        const added = stored
-            .filter((c) => c.type === "cli")
-            .map((c) => this.build(c.id, definitionOf(c), true));
-        return [...known, ...added];
+    list(): HostedConnector[] {
+        return this.stored().map((stored) => this.build(stored));
     }
 
-    /** Asks each CLI which account it is signed in to, in the background. */
+    /** Asks GitHub whether each account still works, in the background. */
     refreshAccounts() {
-        for (const cli of CLI_CATALOG) {
-            if (!cli.account || !findBinary(cli.binary)) continue;
-            runCommand(cli.binary, cli.account, {
-                cwd: expandHome("~"),
-                signal: AbortSignal.timeout(10_000),
-            })
-                .then((out) => out.trim().split("\n")[0] || null)
-                .catch(() => null)
-                .then((account) => {
-                    this.accounts.set(cli.binary, account);
+        for (const stored of this.stored()) {
+            if (this.access(stored).kind !== "github") continue;
+            const token = this.store.secret(`${stored.id}:token`);
+            if (!token) continue;
+            githubUser(token).then(
+                () => this.failures.delete(stored.id),
+                (error: Error) => {
+                    // Being offline says nothing about the account.
+                    if (!/HTTP 401/.test(error.message)) return;
+                    this.failures.set(stored.id, "Signed out by GitHub");
                     this.changed();
-                });
+                },
+            );
         }
     }
 
-    private build(
-        id: string,
-        cli: CliDefinition,
-        removable: boolean,
-    ): CliConnector {
-        const installed = findBinary(cli.binary) !== null;
-        const change: ConnectorTool = {
-            name: "change",
-            label: cli.readOnly.length > 0 ? "Everything else" : "Run",
-            description: `Any ${cli.binary} command`,
-            defaultMode: "ask",
-        };
-        const tools: ConnectorTool[] =
-            cli.readOnly.length > 0
-                ? [
-                      {
-                          name: "read",
-                          label: "Read",
-                          description: cli.readOnly.join(", "),
-                          defaultMode: "on",
-                      },
-                      change,
-                  ]
-                : [change];
-        const checked = this.accounts.has(cli.binary);
-        const account = this.accounts.get(cli.binary) ?? null;
-        const info: Connector = {
-            id,
+    // ---- setting up --------------------------------------------------------
+
+    startGithub = () => this.signIn.start();
+    cancelGithub = () => this.signIn.cancel();
+
+    /** Adds the account once the user is through, or renews it. */
+    async finishGithub(): Promise<string> {
+        const { login, userId, token } = await this.signIn.finish();
+        // Both are used together: git's download needn't wait for a first push.
+        void ensureProgram("git").catch(() => undefined);
+        const known = this.stored().find((c) => {
+            const access = this.access(c);
+            return access.kind === "github" && access.userId === userId;
+        });
+        const id =
+            known?.id ??
+            this.store.addConnector({
+                type: "cli",
+                name: `GitHub ${login}`,
+                config: { kind: "github", login, userId },
+            });
+        this.store.setSecret(`${id}:token`, token);
+        this.failures.delete(id);
+        this.changed();
+        return id;
+    }
+
+    listContexts = (kubeconfig: string): Promise<KubeContext[]> =>
+        listContexts(kubeconfig);
+
+    async addKubernetes(input: NewKubernetesConnector): Promise<string> {
+        const { kubeconfig, server } = await keepContext(
+            input.kubeconfig,
+            input.context,
+            input.token?.trim() || undefined,
+        );
+        const id = this.store.addConnector({
             type: "cli",
-            name: cli.name,
-            description: cli.description || cli.binary,
-            tools,
-            status: !installed
-                ? "error"
-                : checked && !account
-                  ? "sign-in"
-                  : "ready",
-            detail: installed ? account : "Not installed",
-            removable,
+            name: input.name.trim() || input.context,
+            config: { kind: "kubernetes", context: input.context, server },
+        });
+        this.store.setSecret(`${id}:kubeconfig`, kubeconfig);
+        try {
+            // Answers only someone the cluster knows.
+            await this.run(this.find(id), "kubectl", ["auth", "whoami"], {
+                folder: this.home(id),
+                signal: AbortSignal.timeout(15_000),
+            });
+        } catch (error) {
+            this.remove(id);
+            this.store.deleteConnector(id);
+            throw new Error(
+                `The cluster didn't let Kuma in: ${(error as Error).message
+                    .replace(/\nExited with code \d+$/, "")
+                    .split("\n")
+                    .at(-1)!
+                    .replace(/^error: /, "")}`,
+                { cause: error },
+            );
+        }
+        this.changed();
+        return id;
+    }
+
+    addCustom({ name, binary, env }: NewCliConnector): string {
+        if (!/^[\w.-]+$/.test(binary))
+            throw new Error("Enter the command's name, without a path");
+        if (["gh", "git", "kubectl"].includes(binary))
+            throw new Error(`Add ${binary} with its own button`);
+        for (const key of Object.keys(env))
+            if (!/^[A-Za-z_]\w*$/.test(key))
+                throw new Error(`${key} isn't a variable's name`);
+        const id = this.store.addConnector({
+            type: "cli",
+            name,
+            config: { kind: "custom", binary },
+        });
+        this.store.setSecret(`${id}:env`, JSON.stringify(env));
+        this.changed();
+        return id;
+    }
+
+    remove(id: string) {
+        rmSync(join(paths.accesses, id), { recursive: true, force: true });
+        this.failures.delete(id);
+    }
+
+    /** Who commits from a session's terminal are by, for this account. */
+    static identity(info: { login: string; userId: number }) {
+        return {
+            name: info.login,
+            email: `${info.userId}+${info.login}@users.noreply.github.com`,
         };
+    }
+
+    /** The repositories an account reaches, the last pushed to first. */
+    async repositories(id: string): Promise<string[]> {
+        const stored = this.find(id);
+        if (this.access(stored).kind !== "github")
+            throw new Error("This isn't a GitHub account");
+        const output = await this.run(
+            stored,
+            "gh",
+            [
+                "api",
+                "user/repos?per_page=100&sort=pushed",
+                "--paginate",
+                "--jq",
+                ".[].full_name",
+            ],
+            { folder: this.home(id), signal: AbortSignal.timeout(30_000) },
+        );
+        return output.split("\n").flatMap((line) => repositoryName(line) ?? []);
+    }
+
+    githubAccount(id: string): { login: string; userId: number } | null {
+        const stored = this.stored().find((c) => c.id === id);
+        const access = stored && this.access(stored);
+        return access?.kind === "github" ? access : null;
+    }
+
+    /**
+     * Git for the window, which only looks. In the sandbox too: a repository's
+     * settings, which a session may have written, can have git run a program.
+     */
+    look = async (folder: string, args: string[]): Promise<string> => {
+        const git = await ensureProgram("git");
+        const home = this.home("look");
+        const output = await runCommand(
+            git,
+            [
+                "-c",
+                "core.fsmonitor=false",
+                "-c",
+                "core.quotePath=false",
+                ...args,
+            ],
+            {
+                cwd: folder,
+                signal: AbortSignal.timeout(20_000),
+                maxOutput: 5_000_000,
+                onlyOutput: true,
+                env: {
+                    HOME: home,
+                    PATH: "/usr/bin:/bin",
+                    ...gitEnv(git, { name: "Kuma", email: "" }),
+                    // Leaves the index to the commands of the session.
+                    GIT_OPTIONAL_LOCKS: "0",
+                },
+                sandboxFile: this.writeSandbox("look", home),
+            },
+        );
+        return output === NO_OUTPUT ? "" : output;
+    };
+
+    // ---- calls -------------------------------------------------------------
+
+    /**
+     * Refuses what the profile keeps this access from. Returns the repository
+     * gh has to work on, when the profile lists some.
+     */
+    private async check(
+        stored: StoredConnector,
+        binary: string,
+        args: string[],
+        { folder, signal, grant }: CallContext,
+    ): Promise<{ limited: boolean; repository?: string }> {
+        const refused = refusal(binary, args);
+        if (refused) throw new Error(refused);
+        const access = this.access(stored);
+        const repositories = grant?.repositories;
+        const limited = repositories !== undefined;
+        if (access.kind !== "github") return { limited };
+        const signsIn = binary === "git" && GIT_REMOTE.includes(args[0] ?? "");
+        if (!signsIn && !(limited && binary === "gh")) return { limited };
+
+        const git = await ensureProgram("git");
+        const settings = parseSettings(
+            await runCommand(git, ["config", "--list", "--show-scope", "-z"], {
+                cwd: folder,
+                signal,
+                env: {
+                    HOME: this.home(stored.id),
+                    ...gitEnv(git, CliConnectors.identity(access)),
+                },
+            }),
+        );
+        if (signsIn) {
+            const unsafe = unsafeSetting(settings);
+            if (unsafe)
+                throw new Error(
+                    `This repository sets ${unsafe}, which could give the login away. The user can remove it.`,
+                );
+            if (repositories) checkGit(repositories, args, settings);
+            return { limited };
+        }
+        const { access: needed } = commandTool(GITHUB_TOOLS, binary, args);
+        return {
+            limited,
+            repository: checkGh(repositories!, args, needed, settings),
+        };
+    }
+
+    private async run(
+        stored: StoredConnector,
+        binary: string,
+        args: string[],
+        context: CallContext,
+    ): Promise<string> {
+        const { limited, repository } = await this.check(
+            stored,
+            binary,
+            args,
+            context,
+        );
+        const access = this.access(stored);
+        const home = this.home(stored.id);
+        const env: NodeJS.ProcessEnv = {
+            HOME: home,
+            PATH: "/usr/bin:/bin:/usr/sbin:/sbin",
+            NO_COLOR: "1",
+        };
+        for (const name of BASE_ENV)
+            if (process.env[name]) env[name] = process.env[name];
+
+        let program: string;
+        let temporary: string | null = null;
+        if (access.kind === "custom") {
+            const found = findBinary(access.binary);
+            if (!found) throw new Error(`${access.binary} isn't installed`);
+            program = found;
+            env.PATH = process.env.PATH;
+            // mise's shims look for their settings in the home folder.
+            env.MISE_CONFIG_DIR = join(homedir(), ".config", "mise");
+            env.MISE_DATA_DIR = join(homedir(), ".local", "share", "mise");
+            Object.assign(
+                env,
+                JSON.parse(this.store.secret(`${stored.id}:env`) ?? "{}"),
+            );
+        } else {
+            program = await ensureProgram(binary as ProgramName);
+            if (access.kind === "kubernetes") {
+                temporary = join(home, `kubeconfig-${crypto.randomUUID()}`);
+                const { file, login } = splitLogin(
+                    this.secret(`${stored.id}:kubeconfig`),
+                );
+                writeFileSync(temporary, file, { mode: 0o600 });
+                env.KUBECONFIG = temporary;
+                env[LOGIN_VARIABLE] = login;
+            } else {
+                const token = this.secret(`${stored.id}:token`);
+                const git = await ensureProgram("git");
+                Object.assign(env, gitEnv(git, CliConnectors.identity(access)));
+                if (binary === "gh")
+                    Object.assign(env, {
+                        PATH: `${dirname(git)}:${env.PATH}`,
+                        GH_TOKEN: token,
+                        GH_PAGER: "cat",
+                        GH_PROMPT_DISABLED: "1",
+                        GH_NO_UPDATE_NOTIFIER: "1",
+                        ...(repository && { GH_REPO: repository }),
+                    });
+                else {
+                    // A repository's hooks may need the user's programs.
+                    env.PATH = `${dirname(git)}:${process.env.PATH ?? ""}`;
+                    if (GIT_REMOTE.includes(args[0] ?? ""))
+                        Object.assign(env, gitAccount(env, token, limited));
+                }
+            }
+        }
+        try {
+            return await runCommand(program, args, {
+                cwd: context.folder,
+                signal: context.signal,
+                env,
+                sandboxFile: this.writeSandbox(stored.id, home),
+            });
+        } finally {
+            if (temporary) rmSync(temporary, { force: true });
+        }
+    }
+
+    /** What a CLI starts is kept from the rest, like a session's terminal. */
+    private writeSandbox(id: string, home: string): string | null {
+        if (process.platform !== "darwin") return null;
+        const file = join(paths.runtime, `${id}.sb`);
+        const profile = sandboxProfile({
+            protectedPaths: protectedPaths().map(realPath),
+            readablePaths: (["gh", "git", "kubectl"] as const).map((name) =>
+                realPath(programFolder(name)),
+            ),
+            allowedPaths: [realPath(home), realPath(paths.workspaces)],
+        });
+        // Another command may be reading it.
+        if (!existsSync(file) || readFileSync(file, "utf8") !== profile)
+            writeFileSync(file, profile);
+        return file;
+    }
+
+    // ---- what is kept ------------------------------------------------------
+
+    private stored(): StoredConnector[] {
+        return this.store.connectors().filter((c) => c.type === "cli");
+    }
+
+    private find(id: string): StoredConnector {
+        const connector = this.stored().find((c) => c.id === id);
+        if (!connector) throw new Error("Unknown connector");
+        return connector;
+    }
+
+    private access(stored: StoredConnector): StoredAccess {
+        const config = stored.config as Partial<StoredAccess>;
+        // Added before Kuma kept accesses of its own.
+        return { kind: "custom", ...config } as StoredAccess;
+    }
+
+    private secret(key: string): string {
+        const value = this.store.secret(key);
+        if (!value) throw new Error("This access has to be set up again.");
+        return value;
+    }
+
+    private home(id: string): string {
+        const folder = join(paths.accesses, id);
+        if (!existsSync(folder))
+            mkdirSync(folder, { recursive: true, mode: 0o700 });
+        return folder;
+    }
+
+    private build(stored: StoredConnector): HostedConnector {
+        const access = this.access(stored);
+        const kind: AccessKind = access.kind;
+        const commands = TOOLS[kind];
+        const missing =
+            access.kind === "custom" && findBinary(access.binary) === null;
+        const failure =
+            this.failures.get(stored.id) ??
+            (missing ? "Not installed on this computer" : null);
+
+        const binaries =
+            access.kind === "github"
+                ? ["gh", "git"]
+                : [access.kind === "kubernetes" ? "kubectl" : access.binary];
+        const suffix = slug(
+            access.kind === "github" ? access.login : stored.name,
+        );
+        const info: Connector = {
+            id: stored.id,
+            type: "cli",
+            kind,
+            name: access.kind === "github" ? "GitHub" : stored.name,
+            description: binaries.join(", "),
+            tools: commands.map(({ commands: _, ...tool }) => tool),
+            status: !failure
+                ? "ready"
+                : access.kind === "github"
+                  ? "sign-in"
+                  : "error",
+            detail:
+                failure ??
+                (access.kind === "github"
+                    ? access.login
+                    : access.kind === "kubernetes"
+                      ? new URL(access.server).host
+                      : access.binary),
+            removable: true,
+        };
+        const about =
+            access.kind === "github"
+                ? ` as ${access.login} on GitHub`
+                : access.kind === "kubernetes"
+                  ? ` on the cluster ${stored.name}`
+                  : ` for ${stored.name}`;
         return {
             info,
-            binary: cli.binary,
-            credentialPaths: cli.credentialPaths.map(expandHome),
-            tools: installed
-                ? [
-                      {
-                          name: cli.binary.replace(/[^a-zA-Z0-9_-]/g, "_"),
-                          label: cli.name,
-                          description: `Run the ${cli.binary} CLI, already signed in. Pass its arguments one by one, without a shell: no pipes, no quotes.`,
+            tools: failure
+                ? []
+                : binaries.map((binary): HostedTool => {
+                      return {
+                          name: `${binary.replace(/[^a-zA-Z0-9_-]/g, "_")}_${suffix}`.slice(
+                              0,
+                              64,
+                          ),
+                          label: `${binary}: ${access.kind === "github" ? access.login : stored.name}`,
+                          description: `Run ${binary}${about}, already signed in. This access only works here, not in a terminal. Pass the arguments one by one, without a shell: no pipes, no quotes.`,
                           parameters: objectSchema(
                               {
                                   args: {
                                       type: "array",
                                       items: { type: "string" },
-                                      description: `Arguments after "${cli.binary}"`,
+                                      description: `Arguments after "${binary}"`,
                                   },
                               },
                               ["args"],
                           ),
-                          grants: tools.map((t) => t.name),
+                          grants: toolsOf(commands, binary).map((t) => t.name),
                           grantFor: (args) =>
-                              isReadOnly(cli.readOnly, argsOf(args))
-                                  ? "read"
-                                  : "change",
+                              commandTool(commands, binary, argsOf(args)).name,
+                          check: (args, context) =>
+                              this.check(stored, binary, argsOf(args), context),
                           describe: (args) =>
-                              [cli.binary, ...argsOf(args)].join(" "),
-                          run: (args, { folder, signal }) =>
-                              runCommand(cli.binary, argsOf(args), {
-                                  cwd: folder,
-                                  signal,
-                                  env: {
-                                      GIT_TERMINAL_PROMPT: "0",
-                                      GIT_PAGER: "cat",
-                                      GH_PAGER: "cat",
-                                      GH_PROMPT_DISABLED: "1",
-                                      NO_COLOR: "1",
-                                  },
-                              }),
-                      },
-                  ]
-                : [],
+                              [binary, ...argsOf(args)].join(" "),
+                          run: (args, context) =>
+                              this.run(stored, binary, argsOf(args), context),
+                      };
+                  }),
         };
     }
 }
 
-const argsOf = (args: Record<string, unknown>): string[] =>
-    Array.isArray(args.args) ? args.args.map(String) : [];
+/** Git with nothing of this computer's settings, and the account's name. */
+const gitEnv = (
+    git: string,
+    identity: { name: string; email: string },
+): NodeJS.ProcessEnv => {
+    const root = join(dirname(git), "..");
+    return {
+        GIT_EXEC_PATH: join(root, "libexec", "git-core"),
+        GIT_TEMPLATE_DIR: join(root, "share", "git-core", "templates"),
+        GIT_CONFIG_NOSYSTEM: "1",
+        GIT_TERMINAL_PROMPT: "0",
+        GIT_PAGER: "cat",
+        GIT_AUTHOR_NAME: identity.name,
+        GIT_AUTHOR_EMAIL: identity.email,
+        GIT_COMMITTER_NAME: identity.name,
+        GIT_COMMITTER_EMAIL: identity.email,
+    };
+};
+
+/** Signs git in to GitHub for one command, and runs none of the hooks. */
+const gitAccount = (
+    env: NodeJS.ProcessEnv,
+    token: string,
+    limited: boolean,
+): NodeJS.ProcessEnv => {
+    const settings = [
+        // Its submodules may be repositories the profile doesn't list.
+        ...(limited
+            ? [
+                  ["fetch.recurseSubmodules", "false"],
+                  ["submodule.recurse", "false"],
+                  ["push.recurseSubmodules", "no"],
+              ]
+            : []),
+        // An empty one forgets those the repository sets.
+        ["credential.helper", ""],
+        ["credential.https://github.com.helper", ""],
+        [
+            "credential.https://github.com.helper",
+            '!f() { test "$1" = get && echo username=x-access-token && echo "password=$KUMA_GITHUB_TOKEN"; }; f',
+        ],
+        ["url.https://github.com/.insteadOf", "git@github.com:"],
+        ["url.https://github.com/.insteadOf", "ssh://git@github.com/"],
+        ["core.hooksPath", "/dev/null"],
+        ["core.fsmonitor", "false"],
+    ];
+    return {
+        ...env,
+        GIT_ALLOW_PROTOCOL: "https",
+        KUMA_GITHUB_TOKEN: token,
+        GIT_CONFIG_COUNT: String(settings.length),
+        ...Object.fromEntries(
+            settings.flatMap(([key, value], i) => [
+                [`GIT_CONFIG_KEY_${i}`, key],
+                [`GIT_CONFIG_VALUE_${i}`, value],
+            ]),
+        ),
+    };
+};

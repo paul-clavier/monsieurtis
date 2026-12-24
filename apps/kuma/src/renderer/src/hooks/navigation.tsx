@@ -12,7 +12,7 @@ export type View =
     | { page: "session"; id: string }
     | { page: "artefacts"; id?: string }
     | { page: "triggers" }
-    | { page: "profiles" }
+    | { page: "profiles"; id?: string }
     | { page: "connectors" }
     | { page: "skills" }
     | { page: "settings" };

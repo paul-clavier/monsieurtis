@@ -1,6 +1,7 @@
 import { act, useApi } from "#/api";
 import type { Deletion } from "#/blocks/confirm-delete";
 import { ConfirmDelete } from "#/blocks/confirm-delete";
+import { Row, RowAction, RowDelete, Rows } from "#/blocks/rows";
 import { Page } from "#/layouts/page";
 import type { Skill } from "#shared/types";
 import { Button } from "@monsieurtis/ui/components/button";
@@ -23,21 +24,12 @@ import {
     FieldLabel,
 } from "@monsieurtis/ui/components/field";
 import { Input } from "@monsieurtis/ui/components/input";
-import {
-    Item,
-    ItemActions,
-    ItemContent,
-    ItemDescription,
-    ItemGroup,
-    ItemTitle,
-} from "@monsieurtis/ui/components/item";
 import { Textarea } from "@monsieurtis/ui/components/textarea";
 import {
     FolderInputIcon,
     PencilIcon,
     PlusIcon,
     SparklesIcon,
-    Trash2Icon,
 } from "lucide-react";
 import { useState } from "react";
 import { toast } from "sonner";
@@ -45,7 +37,7 @@ import { toast } from "sonner";
 const NEW: Skill = { name: "", description: "", content: "" };
 
 export const SkillsPage = () => {
-    const { data: skills = [] } = useApi("listSkills");
+    const { data: skills } = useApi("listSkills");
     const [editing, setEditing] = useState<Skill | null>(null);
     const [deletion, setDeletion] = useState<Deletion | null>(null);
 
@@ -73,7 +65,7 @@ export const SkillsPage = () => {
                 </>
             }
         >
-            {skills.length === 0 && (
+            {skills?.length === 0 && (
                 <Empty>
                     <EmptyHeader>
                         <EmptyMedia variant="icon">
@@ -83,44 +75,32 @@ export const SkillsPage = () => {
                     </EmptyHeader>
                 </Empty>
             )}
-            <ItemGroup className="gap-2">
-                {skills.map((skill) => (
-                    <Item key={skill.name} variant="outline" size="sm">
-                        <ItemContent>
-                            <ItemTitle>{skill.name}</ItemTitle>
-                            <ItemDescription>
-                                {skill.description}
-                            </ItemDescription>
-                        </ItemContent>
-                        <ItemActions>
-                            <Button
-                                size="icon-sm"
-                                variant="ghost"
-                                aria-label={`Edit ${skill.name}`}
-                                onClick={() => setEditing(skill)}
-                            >
-                                <PencilIcon />
-                            </Button>
-                            <Button
-                                size="icon-sm"
-                                variant="ghost"
-                                className="text-destructive"
-                                aria-label={`Delete ${skill.name}`}
-                                onClick={() =>
-                                    setDeletion({
-                                        title: `Delete "${skill.name}"?`,
-                                        detail: "It goes to the Trash.",
-                                        run: () =>
-                                            act("deleteSkill", skill.name),
-                                    })
-                                }
-                            >
-                                <Trash2Icon />
-                            </Button>
-                        </ItemActions>
-                    </Item>
+            <Rows>
+                {skills?.map((skill) => (
+                    <Row
+                        key={skill.name}
+                        name={skill.name}
+                        detail={skill.description}
+                        onOpen={() => setEditing(skill)}
+                    >
+                        <RowAction
+                            label={`Edit ${skill.name}`}
+                            icon={PencilIcon}
+                            onClick={() => setEditing(skill)}
+                        />
+                        <RowDelete
+                            label={`Delete ${skill.name}`}
+                            onClick={() =>
+                                setDeletion({
+                                    title: `Delete "${skill.name}"?`,
+                                    detail: "It goes to the Trash.",
+                                    run: () => act("deleteSkill", skill.name),
+                                })
+                            }
+                        />
+                    </Row>
                 ))}
-            </ItemGroup>
+            </Rows>
             <Dialog
                 open={editing !== null}
                 onOpenChange={(open) => !open && setEditing(null)}

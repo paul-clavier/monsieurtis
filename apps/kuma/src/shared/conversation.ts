@@ -20,7 +20,14 @@ export type Block =
 
 export type Item =
     | { type: "user"; id: string; text: string }
-    | { type: "assistant"; id: string; blocks: Block[]; error: string | null }
+    | {
+          type: "assistant";
+          id: string;
+          blocks: Block[];
+          error: string | null;
+          /** The model that answered, when it isn't the one asked. */
+          model?: string;
+      }
     | { type: "notice"; id: string; text: string };
 
 export interface Conversation {
@@ -32,6 +39,35 @@ export interface Conversation {
     approvals: Approval[];
     error: string | null;
 }
+
+export const STOPPED = "Stopped";
+
+const MAX_RESULT_SHOWN = 600;
+
+/** What was said, as text for a model: its end, when it is long. */
+export const transcriptOf = (
+    { items }: Conversation,
+    options: { max: number; results: boolean },
+): string =>
+    items
+        .map((item) => {
+            if (item.type === "user") return `User: ${item.text}`;
+            if (item.type !== "assistant") return "";
+            const said = item.blocks
+                .map((block) => {
+                    if (block.type === "text") return block.text;
+                    if (block.type !== "tool") return "";
+                    return options.results
+                        ? `[${block.name} ${JSON.stringify(block.args).slice(0, MAX_RESULT_SHOWN)}: ${block.output.slice(0, MAX_RESULT_SHOWN)}]`
+                        : `[${block.name}]`;
+                })
+                .filter(Boolean)
+                .join("\n");
+            return said && `Kuma: ${said}`;
+        })
+        .filter(Boolean)
+        .join("\n\n")
+        .slice(-options.max);
 
 export const emptyConversation = (): Conversation => ({
     items: [],
@@ -48,7 +84,9 @@ type Json = Record<string, any>;
 export type ConversationEvent =
     | (Json & { type: string })
     | { type: "kuma_status"; status: RunStatus; error?: string | null }
-    | { type: "kuma_approvals"; approvals: Approval[] };
+    | { type: "kuma_approvals"; approvals: Approval[] }
+    /** It was read again from its file. */
+    | { type: "kuma_conversation"; conversation: Conversation };
 
 export const textOf = (content: unknown): string => {
     if (typeof content === "string") return content;
@@ -103,6 +141,28 @@ const updateTool = (
     return items;
 };
 
+/** Without a try that failed before anything came: another one follows it. */
+const beforeRetry = (items: Item[]): Item[] => {
+    const last = items.at(-1);
+    return last?.type === "assistant" &&
+        last.error &&
+        last.error !== STOPPED &&
+        last.blocks.length === 0
+        ? items.slice(0, -1)
+        : items;
+};
+
+/** OpenRouter names what answered, with or without ":free" or a date. */
+const otherModel = (message: Json): string | undefined => {
+    const used = message.responseModel as string | undefined;
+    const base = (id: string) => id.replace(/:free$/, "");
+    return used &&
+        message.provider === "openrouter" &&
+        !base(used).startsWith(base(String(message.model)))
+        ? base(used).replace(/^[^/]+\//, "")
+        : undefined;
+};
+
 /** Adds a completed message, or replaces the one that was being written. */
 const applyMessage = (
     state: Conversation,
@@ -128,14 +188,16 @@ const applyMessage = (
                     .map(toBlock)
                     .filter((b): b is Block => b !== null),
                 error: aborted
-                    ? "Stopped"
+                    ? STOPPED
                     : failed
                       ? String(message.errorMessage ?? "The model failed")
                       : null,
             };
+            const model = otherModel(message);
+            if (model) item.model = model;
             const items = state.streaming
                 ? state.items.slice(0, -1)
-                : state.items;
+                : beforeRetry(state.items);
             return { ...state, streaming: false, items: [...items, item] };
         }
         case "toolResult":
@@ -226,16 +288,18 @@ export const reduceConversation = (
             };
         case "kuma_approvals":
             return { ...state, approvals: e.approvals as Approval[] };
+        case "kuma_conversation":
+            return e.conversation as Conversation;
         case "message_start":
             if (e.message.role !== "assistant") return state;
             return {
                 ...state,
                 streaming: true,
                 items: [
-                    ...state.items,
+                    ...beforeRetry(state.items),
                     {
                         type: "assistant",
-                        id: `live-${state.items.length}`,
+                        id: `live-${beforeRetry(state.items).length}`,
                         blocks: [],
                         error: null,
                     },

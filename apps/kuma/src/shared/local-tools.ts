@@ -13,7 +13,7 @@ import {
 import { join } from "node:path";
 import type { LocalTool } from "./types";
 
-export const TOOL_NAME = /^[a-z][a-z0-9-]{0,39}$/;
+const TOOL_NAME = /^[a-z][a-z0-9-]{0,39}$/;
 const PARAM_NAME = /^[a-z][a-z0-9_-]{0,39}$/;
 
 export const readLocalTool = (root: string, name: string): LocalTool | null => {
@@ -44,12 +44,17 @@ export const readLocalTools = (root: string): LocalTool[] =>
               .filter((tool): tool is LocalTool => tool !== null)
         : [];
 
-export const writeLocalTool = (root: string, tool: LocalTool) => {
+/** Throws if it can't be a tool. */
+export const checkLocalTool = (tool: LocalTool) => {
     if (!TOOL_NAME.test(tool.name))
         throw new Error("Use lowercase letters, digits and dashes");
     for (const param of tool.params)
         if (!PARAM_NAME.test(param.name))
             throw new Error(`Invalid parameter name: ${param.name}`);
+};
+
+export const writeLocalTool = (root: string, tool: LocalTool) => {
+    checkLocalTool(tool);
     const { name, script, ...manifest } = tool;
     const folder = join(root, name);
     mkdirSync(folder, { recursive: true });

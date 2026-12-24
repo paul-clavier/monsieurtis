@@ -1,5 +1,3 @@
-import type { Store } from "./store";
-
 export const ARTEFACT_SCHEME = "kuma-artefact";
 
 /**
@@ -47,15 +45,19 @@ export const artefactPage = (html: string): string => {
     return `${doctype || "<!doctype html>"}${CLIENT}${html.slice(doctype.length)}`;
 };
 
-export const serveArtefact = (store: Store, url: string): Response => {
-    const artefact = store.artefact(new URL(url).hostname);
-    return artefact
-        ? new Response(artefactPage(artefact.html), {
+/** `find` gives the HTML of an artefact, wherever it is kept. */
+export const serveArtefact = async (
+    find: (id: string) => Promise<string | null>,
+    url: string,
+): Promise<Response> => {
+    const html = await find(new URL(url).hostname).catch(() => null);
+    return html === null
+        ? new Response("Not found", { status: 404 })
+        : new Response(artefactPage(html), {
               headers: {
                   "Content-Type": "text/html; charset=utf-8",
                   "Content-Security-Policy": POLICY,
                   "Cache-Control": "no-store",
               },
-          })
-        : new Response("Not found", { status: 404 });
+          });
 };

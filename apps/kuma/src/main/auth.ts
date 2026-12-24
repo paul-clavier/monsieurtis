@@ -60,7 +60,7 @@ export class Auth {
     }
 
     async signIn(): Promise<void> {
-        this.pending?.cancel();
+        await this.pending?.cancel();
         this.error = null;
         this.changed();
         const state = random();

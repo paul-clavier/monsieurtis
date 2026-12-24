@@ -6,12 +6,9 @@ import { queryClient } from "./api";
 import { App } from "./app";
 import { NavigationProvider } from "./hooks/navigation";
 import "./styles.css";
+import { followTheme } from "./utils/theme";
 
-const dark = window.matchMedia("(prefers-color-scheme: dark)");
-const applyTheme = () =>
-    document.documentElement.classList.toggle("dark", dark.matches);
-dark.addEventListener("change", applyTheme);
-applyTheme();
+followTheme();
 
 createRoot(document.getElementById("app")!).render(
     <StrictMode>

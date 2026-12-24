@@ -1,18 +1,37 @@
 /**
- * What a session's Pi process can reach in Kuma, on this computer only: its
- * tools, and Groq. Each process has a token of its own, and the Groq key is
- * added here, so neither the process nor a command it runs ever holds it.
+ * What a session's process can reach in Kuma, on this computer only: its
+ * tools, and the models. Each process has a token of its own, and the real
+ * sign-in is added here, so neither the process nor a command it runs ever
+ * holds it.
  */
+import type { Provider } from "#shared/models";
+import { PROVIDER_NAMES } from "#shared/models";
 import type { IncomingMessage, ServerResponse } from "node:http";
 import { createServer } from "node:http";
 import type { AddressInfo } from "node:net";
 import { Readable } from "node:stream";
 import type { ReadableStream } from "node:stream/web";
+import { planRequest } from "./chatgpt-account";
 
 const MAX_BODY = 50 * 1024 * 1024;
 
 export interface BridgeHandlers {
-    groqKey: () => string | null;
+    /** The answer to give instead of asking a model, if there is one. */
+    replay: (sessionId: string, body: Record<string, unknown>) => string | null;
+    openrouterKey: () => string | null;
+    openrouterRequest: (body: Record<string, unknown>) => object;
+    openrouterAnswered: (ok: boolean) => void;
+    /** OpenRouter refused the key. */
+    openrouterRefused: () => void;
+    /** Another token than the one OpenAI `refused`, if any. */
+    chatgptToken: (refused?: string) => Promise<string | null>;
+    /** The same tools, for Claude Code: it speaks MCP. */
+    mcp: (
+        sessionId: string,
+        request: IncomingMessage,
+        response: ServerResponse,
+        signal: AbortSignal,
+    ) => Promise<void>;
     tools: (sessionId: string) => unknown;
     call: (
         sessionId: string,
@@ -48,7 +67,7 @@ export class Bridge {
 
     constructor(
         private readonly handlers: BridgeHandlers,
-        private readonly groqUrl: string,
+        private readonly urls: Record<"openrouter" | "chatgpt", string>,
     ) {}
 
     async start(): Promise<string> {
@@ -87,9 +106,20 @@ export class Bridge {
         const abort = new AbortController();
         response.on("close", () => abort.abort());
 
-        if (path === "/groq/chat/completions" && request.method === "POST")
-            return this.groq(request, response, abort.signal);
-
+        if (
+            path === "/openrouter/chat/completions" &&
+            request.method === "POST"
+        )
+            return this.openrouter(sessionId, request, response, abort.signal);
+        if (path === "/chatgpt/responses" && request.method === "POST")
+            return this.chatgpt(request, response, abort.signal);
+        if (path === "/mcp")
+            return this.handlers.mcp(
+                sessionId,
+                request,
+                response,
+                abort.signal,
+            );
         const body = JSON.parse(
             (await readBody(request, MAX_BODY)).toString() || "{}",
         ) as { name: string; args?: Record<string, unknown> };
@@ -124,37 +154,102 @@ export class Bridge {
         }
     }
 
-    private async groq(
+    private async openrouter(
+        sessionId: string,
         request: IncomingMessage,
         response: ServerResponse,
         signal: AbortSignal,
     ) {
-        const key = this.handlers.groqKey();
-        if (!key)
-            return json(response, 401, {
-                error: { message: "Add your Groq key in Settings." },
-            });
-        const upstream = await fetch(`${this.groqUrl}/chat/completions`, {
-            method: "POST",
-            headers: {
-                Authorization: `Bearer ${key}`,
-                "Content-Type": "application/json",
-            },
-            body: new Uint8Array(await readBody(request, MAX_BODY)),
-            signal,
-        });
-        const headers: Record<string, string> = {};
-        for (const name of ["content-type", "retry-after"]) {
-            const value = upstream.headers.get(name);
-            if (value) headers[name] = value;
+        const body = JSON.parse(
+            (await readBody(request, MAX_BODY)).toString(),
+        ) as Record<string, unknown>;
+        const replay = this.handlers.replay(sessionId, body);
+        if (replay !== null) {
+            response.writeHead(200, { "Content-Type": "text/event-stream" });
+            return void response.end(replay);
         }
-        response.writeHead(upstream.status, headers);
-        if (!upstream.body) return void response.end();
-        const stream = Readable.fromWeb(upstream.body as ReadableStream);
-        stream.on("error", () => response.destroy());
-        stream.pipe(response);
+        const key = this.handlers.openrouterKey();
+        if (!key) return signInFirst(response, "openrouter");
+        const upstream = await post(
+            `${this.urls.openrouter}/chat/completions`,
+            { Authorization: `Bearer ${key}`, "X-Title": "Kuma" },
+            JSON.stringify(this.handlers.openrouterRequest(body)),
+            signal,
+        );
+        this.handlers.openrouterAnswered(upstream.ok);
+        pass(upstream, response);
+        if (upstream.status === 401) this.handlers.openrouterRefused();
+    }
+
+    private async chatgpt(
+        request: IncomingMessage,
+        response: ServerResponse,
+        signal: AbortSignal,
+    ) {
+        const body = JSON.stringify(
+            planRequest(
+                JSON.parse(
+                    (await readBody(request, MAX_BODY)).toString(),
+                ) as Record<string, unknown>,
+            ),
+        );
+        const send = (token: string) =>
+            post(
+                `${this.urls.chatgpt}/responses`,
+                { Authorization: `Bearer ${token}` },
+                body,
+                signal,
+            );
+        const token = await this.handlers.chatgptToken();
+        if (!token) return signInFirst(response, "chatgpt");
+        let upstream = await send(token);
+        if (upstream.status === 401) {
+            const renewed = await this.handlers.chatgptToken(token);
+            if (!renewed) return signInFirst(response, "chatgpt");
+            upstream = await send(renewed);
+        }
+        pass(upstream, response);
     }
 }
+
+const signInFirst = (response: ServerResponse, provider: Provider) =>
+    json(response, 401, {
+        error: {
+            message: `Sign in to ${PROVIDER_NAMES[provider]} in Settings.`,
+        },
+    });
+
+const post = (
+    url: string,
+    headers: Record<string, string>,
+    body: string,
+    signal: AbortSignal,
+) =>
+    fetch(url, {
+        method: "POST",
+        headers: { ...headers, "Content-Type": "application/json" },
+        body,
+        signal,
+    });
+
+/** Answers Pi with what the provider answers, as it comes. */
+const pass = (upstream: Response, response: ServerResponse) => {
+    const headers: Record<string, string> = {};
+    for (const name of [
+        "content-type",
+        "retry-after",
+        "request-id",
+        "x-request-id",
+    ]) {
+        const value = upstream.headers.get(name);
+        if (value) headers[name] = value;
+    }
+    response.writeHead(upstream.status, headers);
+    if (!upstream.body) return void response.end();
+    const stream = Readable.fromWeb(upstream.body as ReadableStream);
+    stream.on("error", () => response.destroy());
+    stream.pipe(response);
+};
 
 const json = (response: ServerResponse, status: number, body: unknown) => {
     response.writeHead(status, { "Content-Type": "application/json" });

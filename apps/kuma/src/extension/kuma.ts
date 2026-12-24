@@ -6,6 +6,8 @@
 import type { ExtensionAPI } from "@earendil-works/pi-coding-agent";
 import { createBashToolDefinition } from "@earendil-works/pi-coding-agent";
 import { request } from "node:http";
+import { sandboxed } from "../main/sandbox";
+import { RESUME_COMMAND, RESUME_TEXT } from "../shared/resume";
 
 interface Reply {
     text?: string;
@@ -16,7 +18,7 @@ const bridge = process.env.KUMA_BRIDGE_URL!;
 const token = process.env.KUMA_BRIDGE_TOKEN!;
 
 /** Kuma's own variables: a command the model runs doesn't get them. */
-const PRIVATE_ENV = /^(KUMA_|GROQ_|ELECTRON_)/;
+const PRIVATE_ENV = /^(KUMA_|OPENROUTER_|ELECTRON_)/;
 
 /** `fetch` gives up after five minutes; an approval can take longer. */
 const call = <T>(
@@ -52,10 +54,8 @@ const call = <T>(
         req.end(JSON.stringify(body));
     });
 
-const shellQuote = (value: string) => `'${value.replaceAll("'", `'\\''`)}'`;
-
 export default async function kuma(pi: ExtensionAPI) {
-    const { tools, sandboxFile } = await call<{
+    const { tools, shell } = await call<{
         tools: {
             name: string;
             label: string;
@@ -63,7 +63,7 @@ export default async function kuma(pi: ExtensionAPI) {
             parameters: Record<string, unknown>;
             deferred?: boolean;
         }[];
-        sandboxFile: string | null;
+        shell: string[] | null;
     }>("/session/tools", {});
 
     for (const { deferred, ...tool } of tools)
@@ -85,7 +85,7 @@ export default async function kuma(pi: ExtensionAPI) {
             },
         });
 
-    if (sandboxFile)
+    if (shell)
         pi.registerTool(
             createBashToolDefinition(process.cwd(), {
                 spawnHook: ({ command, cwd, env }) => ({
@@ -95,10 +95,23 @@ export default async function kuma(pi: ExtensionAPI) {
                             ([name]) => !PRIVATE_ENV.test(name),
                         ),
                     ),
-                    command: `exec /usr/bin/sandbox-exec -f ${shellQuote(sandboxFile)} /bin/bash -c ${shellQuote(command)}`,
+                    command: sandboxed(shell, command),
                 }),
             }),
         );
+
+    pi.registerCommand(RESUME_COMMAND, {
+        description: "Goes on after a pause",
+        handler: async () =>
+            pi.sendMessage(
+                {
+                    customType: RESUME_COMMAND,
+                    content: RESUME_TEXT,
+                    display: false,
+                },
+                { triggerTurn: true },
+            ),
+    });
 
     const hosted = new Set(tools.map((tool) => tool.name));
     pi.on("tool_call", async (event, ctx) => {

@@ -103,3 +103,38 @@ export const describeCron = (cron: string): string => {
 };
 
 export { DAYS };
+
+export const PLAN_LIMIT = "ChatGPT usage limit reached";
+
+/** OpenAI's codes for a ChatGPT plan, wherever they are in an error. */
+const PLAN_ERRORS: [RegExp, string][] = [
+    [/subscription_sharing_\w*usage_limit_exceeded/, PLAN_LIMIT],
+    [
+        /subscription_sharing_user_not_eligible/,
+        "This ChatGPT account can't be used in other apps",
+    ],
+];
+
+/** What the model's server said, out of the JSON it comes in. */
+export const readableError = (error: string): string => {
+    const known = PLAN_ERRORS.find(([code]) => code.test(error));
+    if (known) return known[1];
+    const json = /^\d{3}:? (\{.*\})/s.exec(error)?.[1];
+    if (!json) return error;
+    try {
+        const body = JSON.parse(json) as {
+            message?: string;
+            detail?: string;
+            error?: { message?: string };
+            metadata?: { raw?: unknown; provider_name?: string };
+        };
+        const { raw, provider_name: host } = body.metadata ?? {};
+        if (typeof raw === "string")
+            return raw.includes("rate-limited upstream")
+                ? `Overloaded${host ? ` at ${host}` : ""}: try again, or another model`
+                : raw;
+        return body.error?.message ?? body.message ?? body.detail ?? error;
+    } catch {
+        return error;
+    }
+};

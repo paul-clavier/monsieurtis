@@ -1,34 +1,19 @@
 import { expect, it } from "vitest";
-import { CLI_CATALOG, isReadOnly } from "./cli";
-
-const check = (command: string) => {
-    const [binary, ...args] = command.split(" ");
-    return isReadOnly(
-        CLI_CATALOG.find((cli) => cli.binary === binary)!.readOnly,
-        args,
-    );
-};
+import { refusal } from "./cli";
 
 it.each([
-    "git status",
-    "git log --oneline -5",
-    "kubectl get pods -n web",
-    "kubectl get pods --output=yaml",
-    "gh pr view 12",
-])("%s only looks", (command) => expect(check(command)).toBe(true));
+    "gh auth token",
+    "kubectl config view --raw",
+    "kubectl -n web config view",
+    "git credential fill",
+    "git credential-osxkeychain get",
+    "git -c credential.helper=x push",
+])("%s never runs", (command) => {
+    const [binary = "", ...args] = command.split(" ");
+    expect(refusal(binary, args)).toBeTruthy();
+});
 
-it.each([
-    "git push origin main",
-    "git -c alias.status=!sh status",
-    "git diff --output=/tmp/x",
-    "git diff --ext-diff",
-    "kubectl delete pod x",
-    "kubectl get secrets",
-    "kubectl get secret/db -o yaml",
-    "kubectl get pods,secrets",
-    "kubectl get --raw /api",
-    "gh pr merge 12",
-    "gh pr view 12 --web",
-    "aws s3 rm x",
-    "op item get x",
-])("%s counts as a change", (command) => expect(check(command)).toBe(false));
+it("lets the rest through", () => {
+    expect(refusal("gh", ["pr", "list"])).toBeNull();
+    expect(refusal("kubectl", ["get", "configmaps"])).toBeNull();
+});

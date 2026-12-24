@@ -44,7 +44,7 @@ export const SearchDialog = () => {
     return (
         <Dialog open={open} onOpenChange={(o) => !o && openDialog(null)}>
             <DialogContent
-                className="top-[15vh] translate-y-0 overflow-hidden p-0 sm:max-w-xl"
+                className="top-[15vh] translate-y-0 overflow-hidden rounded-2xl p-0 sm:max-w-xl"
                 showCloseButton={false}
                 aria-describedby={undefined}
             >
@@ -85,6 +85,7 @@ const SearchForm = () => {
     return (
         <Command
             shouldFilter={false}
+            className="rounded-none bg-transparent **:data-[slot=command-input-wrapper]:h-12 **:data-[slot=command-input-wrapper]:px-4 **:data-[slot=command-item]:min-h-9 **:data-[slot=command-item]:rounded-md **:data-[slot=command-item]:px-3"
             value={selected}
             onValueChange={setSelected}
         >
@@ -93,7 +94,7 @@ const SearchForm = () => {
                 value={input}
                 onValueChange={setInput}
             />
-            <CommandList className="max-h-[50vh] p-1">
+            <CommandList className="max-h-[50vh] p-1.5">
                 <CommandEmpty>No results</CommandEmpty>
                 {hits.length > 0 && (
                     <CommandGroup heading="Sessions">

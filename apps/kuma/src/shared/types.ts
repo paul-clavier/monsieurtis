@@ -1,4 +1,5 @@
 /** Everything the main process and the window exchange. Plain data only. */
+import type { Provider } from "./models";
 
 export type SessionKind = "session" | "routine" | "webhook";
 
@@ -22,6 +23,8 @@ export interface Session {
     createdAt: number;
     updatedAt: number;
     status: RunStatus;
+    /** On the server, not on this computer. */
+    remote?: boolean;
 }
 
 export interface Group {
@@ -32,10 +35,37 @@ export interface Group {
     position: number;
 }
 
+/** Tools come in two packages: what looks, and what changes something. */
+export type ToolAccess = "read" | "write";
+
+/** `write` reads too. */
+export type RepositoryAccess = "read" | "write";
+
+export interface ChangedFile {
+    /** From the root of the repository. */
+    path: string;
+    added: number;
+    removed: number;
+}
+
+/** The folder of a session on this computer. */
+export interface Workspace {
+    /** `null`: the folder isn't in a git repository. */
+    branch: string | null;
+    /** Changed since the main branch, committed or not. */
+    files: ChangedFile[] | null;
+    /** The folder's own AGENTS.md or CLAUDE.md. */
+    instructions: { name: string; content: string } | null;
+}
+
 export interface ConnectorGrant {
     enabled: boolean;
-    /** Tools set apart from their default mode. */
+    /** The mode of a whole package, tools it gets later included. */
+    packages?: Partial<Record<ToolAccess, ToolMode>>;
+    /** Tools set apart from their package. */
     tools: Record<string, ToolMode>;
+    /** GitHub: the only repositories it reaches, in lowercase. Missing: all. */
+    repositories?: Record<string, RepositoryAccess>;
 }
 
 export interface Profile {
@@ -65,17 +95,29 @@ export interface ConnectorTool {
     name: string;
     label: string;
     description: string;
+    access: ToolAccess;
     defaultMode: ToolMode;
 }
+
+/** What an access of type `cli` is to. */
+export type AccessKind = "github" | "kubernetes" | "custom";
 
 export interface Connector {
     id: string;
     type: ConnectorType;
+    kind?: AccessKind;
     name: string;
     description: string;
     tools: ConnectorTool[];
-    status: "ready" | "connecting" | "sign-in" | "missing" | "error";
-    /** The account a CLI is signed in to, a server's address, or an error. */
+    /** `waiting`: for the user to sign in, in their browser. */
+    status:
+        | "ready"
+        | "connecting"
+        | "waiting"
+        | "sign-in"
+        | "missing"
+        | "error";
+    /** The account or the cluster, a server's address, or an error. */
     detail: string | null;
     removable: boolean;
 }
@@ -91,21 +133,46 @@ export interface NewMcpConnector {
     token?: string;
     /** Environment of a stdio server. */
     env?: Record<string, string>;
+    /** Kuma's registration with a server that doesn't take new ones itself. */
+    client?: OAuthClient;
+}
+
+export interface OAuthClient {
+    id: string;
+    secret?: string;
 }
 
 export interface NewCliConnector {
     name: string;
     binary: string;
-    /** Folders and files holding this CLI's login. */
-    credentialPaths: string[];
+    /** Its keys, given to it as environment variables. */
+    env: Record<string, string>;
 }
+
+export interface KubeContext {
+    name: string;
+    server: string;
+    /** Its login is made by a program or a file of another computer. */
+    needsToken: boolean;
+}
+
+export interface NewKubernetesConnector {
+    name: string;
+    kubeconfig: string;
+    context: string;
+    token?: string;
+}
+
+/** Where apps come back to after a sign-in. */
+export const MCP_REDIRECT_URL = "http://localhost:47616/mcp/callback";
 
 export interface CatalogEntry {
     name: string;
     url: string;
     description: string;
-    category: "Workspace" | "Coding";
-    needsToken: boolean;
+    category: "Google" | "Workspace" | "Coding";
+    /** Google only lets in apps registered with it: asked for once. */
+    needsClient: boolean;
 }
 
 export interface LocalToolParam {
@@ -138,6 +205,16 @@ export interface Artefact {
     sessionId: string | null;
     createdAt: number;
     updatedAt: number;
+    /** On the server, not on this computer. */
+    remote?: boolean;
+}
+
+/** Kept on this computer, for the server's artefacts too. */
+export interface ArtefactGroup {
+    id: string;
+    name: string;
+    collapsed: boolean;
+    artefactIds: string[];
 }
 
 export interface Trigger {
@@ -154,6 +231,8 @@ export interface Trigger {
     lastRunAt: number | null;
     /** Webhooks only. */
     url: string | null;
+    /** On the server, not on this computer. */
+    remote?: boolean;
 }
 
 export interface TriggerInput {
@@ -165,6 +244,8 @@ export interface TriggerInput {
     profileId: string;
     enabled: boolean;
     cron: string | null;
+    /** On the server, not on this computer. */
+    remote?: boolean;
 }
 
 export interface NewSession {
@@ -172,6 +253,8 @@ export interface NewSession {
     folder: string | null;
     profileId: string;
     model: string | null;
+    /** On the server, not on this computer. */
+    remote?: boolean;
 }
 
 export interface Approval {
@@ -186,12 +269,21 @@ export interface Model {
     name: string;
 }
 
+/** An account that models run on, signed in to in the browser. */
+export interface Account {
+    status: "none" | "waiting" | "ready";
+    error: string | null;
+}
+
 export interface AppState {
     user: { email: string | null; name: string | null } | null;
     authError: string | null;
-    hasGroqKey: boolean;
+    accounts: Record<Provider, Account>;
+    /** The ChatGPT plan is used for the first time. */
+    welcomeChatGpt: boolean;
     model: string;
     webhookError: string | null;
+    remote: RemoteState;
     home: string;
 }
 
@@ -213,3 +305,9 @@ export type Topic =
     | "triggers"
     | "memories"
     | "localTools";
+
+/** Kuma's server, for the sessions that go on without this computer. */
+export interface RemoteState {
+    status: "none" | "deploying" | "connecting" | "ready" | "error";
+    error: string | null;
+}

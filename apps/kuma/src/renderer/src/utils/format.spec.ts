@@ -1,5 +1,11 @@
 import { expect, it } from "vitest";
-import { describeCron, parseSchedule, shortPath, toCron } from "./format";
+import {
+    describeCron,
+    parseSchedule,
+    readableError,
+    shortPath,
+    toCron,
+} from "./format";
 
 it.each([
     "15 * * * *",
@@ -19,4 +25,24 @@ it("says a schedule in words", () => {
 it("shortens only the user's own folder", () => {
     expect(shortPath("/Users/ann/a", "/Users/ann")).toBe("~/a");
     expect(shortPath("/Users/anna/a", "/Users/ann")).toBe("/Users/anna/a");
+});
+
+it("takes an error's sentence out of its JSON", () => {
+    expect(readableError('401: {"message":"Add your key"}')).toBe(
+        "Add your key",
+    );
+    expect(readableError('429 {"error":{"message":"Slow down"}}')).toBe(
+        "Slow down",
+    );
+    expect(
+        readableError(
+            '429: {"error":{"code":"subscription_sharing_usage_limit_exceeded"}}',
+        ),
+    ).toBe("ChatGPT usage limit reached");
+    expect(
+        readableError(
+            '429: {"message":"Provider returned error","metadata":{"raw":"x is temporarily rate-limited upstream.","provider_name":"Decart"}}',
+        ),
+    ).toBe("Overloaded at Decart: try again, or another model");
+    expect(readableError("Folder not found")).toBe("Folder not found");
 });

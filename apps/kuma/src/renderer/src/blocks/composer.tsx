@@ -6,10 +6,13 @@ import {
     InputGroupAddon,
     InputGroupTextarea,
 } from "@monsieurtis/ui/components/input-group";
+import { cn } from "@monsieurtis/ui/lib/utils";
 import { ArrowUpIcon, PaperclipIcon, SquareIcon } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import { toast } from "sonner";
-import { ModelSelect, ProfileSelect } from "./profile-select";
+import { PlanBadge } from "./chatgpt";
+import { MESSAGE_BOX, MESSAGE_TEXT } from "./message-box";
+import { isUsable, ModelSelect, ProfileSelect } from "./profile-select";
 
 const draftKey = (id: string) => `draft:${id}`;
 
@@ -20,6 +23,7 @@ export const Composer = ({ session }: { session: Session }) => {
         () => localStorage.getItem(draftKey(session.id)) ?? "",
     );
     const field = useRef<HTMLTextAreaElement>(null);
+    const ready = isUsable(state, session.model, session.remote);
     const busy = session.status === "running" || session.status === "waiting";
 
     // What was typed is still there after going to another session.
@@ -66,14 +70,16 @@ export const Composer = ({ session }: { session: Session }) => {
     return (
         <div className="relative">
             {suggestions.length > 0 && (
-                <div className="absolute bottom-full mb-2 w-full rounded-md border bg-popover p-1 shadow-md">
+                <div className="absolute bottom-full mb-2 w-full rounded-xl border bg-popover p-1 shadow-lg">
                     {suggestions.map((skill) => (
                         <button
                             key={skill.name}
-                            className="flex w-full gap-2 rounded-sm px-2 py-1.5 text-left text-sm hover:bg-accent"
+                            className="flex w-full gap-2 rounded-lg px-3 py-1.5 text-left text-sm outline-none hover:bg-accent focus-visible:bg-accent"
                             onClick={() => pick(skill.name)}
                         >
-                            <span className="shrink-0">/{skill.name}</span>
+                            <span className="shrink-0 font-medium">
+                                /{skill.name}
+                            </span>
                             <span className="truncate text-muted-foreground">
                                 {skill.description}
                             </span>
@@ -81,13 +87,13 @@ export const Composer = ({ session }: { session: Session }) => {
                     ))}
                 </div>
             )}
-            <InputGroup>
+            <InputGroup className={MESSAGE_BOX}>
                 <InputGroupTextarea
                     ref={field}
                     autoFocus
                     aria-label="Message"
                     placeholder="Message"
-                    className="max-h-60 min-h-12"
+                    className={cn(MESSAGE_TEXT, "max-h-60 min-h-14")}
                     value={text}
                     onChange={(e) => setText(e.target.value)}
                     onKeyDown={(e) => {
@@ -98,12 +104,12 @@ export const Composer = ({ session }: { session: Session }) => {
                         }
                         if (e.key === "Enter" && !e.shiftKey) {
                             e.preventDefault();
-                            if (state?.hasGroqKey) void send();
+                            if (ready) void send();
                         }
                         if (e.key === "Escape" && busy) void stop();
                     }}
                 />
-                <InputGroupAddon align="block-end">
+                <InputGroupAddon align="block-end" className="gap-1 px-2 pb-2">
                     <Button
                         size="icon-sm"
                         variant="ghost"
@@ -113,12 +119,15 @@ export const Composer = ({ session }: { session: Session }) => {
                         <PaperclipIcon />
                     </Button>
                     <ProfileSelect
+                        quiet
                         value={session.profileId}
                         onChange={(profileId) =>
                             void act("updateSession", session.id, { profileId })
                         }
                     />
                     <ModelSelect
+                        remote={session.remote}
+                        quiet
                         value={session.model}
                         onChange={(model) =>
                             void act("updateSession", session.id, { model })
@@ -132,20 +141,21 @@ export const Composer = ({ session }: { session: Session }) => {
                             aria-label="Stop"
                             onClick={() => void stop()}
                         >
-                            <SquareIcon />
+                            <SquareIcon className="size-3 fill-current" />
                         </Button>
                     )}
                     <Button
                         size="icon-sm"
                         className={busy ? "" : "ml-auto"}
                         aria-label="Send"
-                        disabled={!text.trim() || !state?.hasGroqKey}
+                        disabled={!text.trim() || !ready}
                         onClick={() => void send()}
                     >
                         <ArrowUpIcon />
                     </Button>
                 </InputGroupAddon>
             </InputGroup>
+            <PlanBadge model={session.model} />
         </div>
     );
 };

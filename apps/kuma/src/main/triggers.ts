@@ -1,7 +1,7 @@
 import type { Trigger, TriggerInput } from "#shared/types";
 import { Cron } from "croner";
 import { randomBytes } from "node:crypto";
-import type { Server } from "node:http";
+import type { IncomingMessage, Server, ServerResponse } from "node:http";
 import { createServer } from "node:http";
 import { readBody } from "./bridge";
 import type { Store, StoredTrigger } from "./store";
@@ -36,39 +36,23 @@ export class Triggers {
         ) => string,
         private readonly isRunning: (triggerId: string) => boolean,
         private readonly changed: () => void,
+        /** Where webhooks are called. */
+        private readonly url = `http://127.0.0.1:${port}`,
     ) {}
 
-    async listen() {
+    /** Runs the routines from now on. */
+    watch() {
         if (this.timer) return;
         this.timer = setInterval(() => this.tick(), TICK_MS);
         this.tick();
-        const server = createServer((request, response) => {
-            const reply = (status: number, body: object) => {
-                response.writeHead(status, {
-                    "Content-Type": "application/json",
-                });
-                response.end(JSON.stringify(body));
-            };
-            const secret = /^\/hooks\/([\w-]+)$/.exec(request.url ?? "")?.[1];
-            const trigger = this.store
-                .triggers()
-                .find(
-                    (t) =>
-                        t.kind === "webhook" &&
-                        t.enabled &&
-                        t.secret === secret,
-                );
-            if (!secret || !trigger) return reply(404, { error: "Not found" });
-            if (request.method !== "POST")
-                return reply(405, { error: "Use POST" });
-            readBody(request, MAX_PAYLOAD).then(
-                (body) =>
-                    reply(202, {
-                        session: this.fire(trigger, body.toString("utf8")),
-                    }),
-                () => reply(413, { error: "Too large" }),
-            );
-        });
+    }
+
+    async listen() {
+        if (this.timer) return;
+        this.watch();
+        const server = createServer((request, response) =>
+            this.answer(request, response),
+        );
         await new Promise<void>((resolve) => {
             server.once("error", (error) => {
                 this.webhookError = error.message;
@@ -77,6 +61,31 @@ export class Triggers {
             server.listen(this.port, "127.0.0.1", resolve);
         });
         this.server = server;
+    }
+
+    /** Answers a call to a webhook. */
+    answer(request: IncomingMessage, response: ServerResponse) {
+        const reply = (status: number, body: object) => {
+            response.writeHead(status, {
+                "Content-Type": "application/json",
+            });
+            response.end(JSON.stringify(body));
+        };
+        const secret = /^\/hooks\/([\w-]+)$/.exec(request.url ?? "")?.[1];
+        const trigger = this.store
+            .triggers()
+            .find(
+                (t) => t.kind === "webhook" && t.enabled && t.secret === secret,
+            );
+        if (!secret || !trigger) return reply(404, { error: "Not found" });
+        if (request.method !== "POST") return reply(405, { error: "Use POST" });
+        readBody(request, MAX_PAYLOAD).then(
+            (body) =>
+                reply(202, {
+                    session: this.fire(trigger, body.toString("utf8")),
+                }),
+            () => reply(413, { error: "Too large" }),
+        );
     }
 
     close() {
@@ -90,9 +99,7 @@ export class Triggers {
     list(): Trigger[] {
         return this.store.triggers().map(({ secret, ...trigger }) => ({
             ...trigger,
-            url: secret
-                ? `http://127.0.0.1:${this.port}/hooks/${secret}`
-                : null,
+            url: secret ? `${this.url}/hooks/${secret}` : null,
         }));
     }
 

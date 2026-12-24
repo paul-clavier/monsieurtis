@@ -1,5 +1,5 @@
 import { execFile } from "node:child_process";
-import { mkdirSync } from "node:fs";
+import { mkdirSync, mkdtempSync, rmSync } from "node:fs";
 import { homedir } from "node:os";
 import { join } from "node:path";
 import { promisify } from "node:util";
@@ -23,12 +23,25 @@ export const paths = {
     browsers: join(root, "browsers"),
     browserProfile: join(root, "browser-profile"),
     runtime: join(root, "runtime"),
+    /** What a program needs as a file for a moment. Emptied at each start. */
+    passing: join(root, "runtime", "passing"),
+    /** Kuma's own gh, git and kubectl. */
+    programs: join(root, "programs"),
+    /** A home folder for each access, apart from the user's. */
+    accesses: join(root, "accesses"),
 };
 
 export const createFolders = () => {
     mkdirSync(paths.root, { recursive: true, mode: 0o700 });
+    rmSync(paths.passing, { recursive: true, force: true });
     for (const path of Object.values(paths))
         if (path !== paths.db) mkdirSync(path, { recursive: true });
+};
+
+/** A folder to delete right after, where no session's terminal can look. */
+export const passingFolder = (): string => {
+    mkdirSync(paths.passing, { recursive: true, mode: 0o700 });
+    return mkdtempSync(join(paths.passing, "kuma-"));
 };
 
 export const expandHome = (path: string): string =>

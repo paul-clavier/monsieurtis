@@ -9,6 +9,8 @@ import { paths } from "../paths";
 import type { HostedConnector } from "./types";
 import { objectSchema, text } from "./types";
 
+/** Given to Kuma itself when trying things, away from the real keychain. */
+export const MOCK_KEYCHAIN = "use-mock-keychain";
 const MAX_TEXT = 20_000;
 const ACTION_TIMEOUT_MS = 10_000;
 /** What a page gets to react to a click before it is read. */
@@ -67,7 +69,10 @@ export class BrowserConnector {
     private installing = false;
     private installError: string | null = null;
 
-    constructor(private readonly changed: () => void) {}
+    constructor(
+        private readonly changed: () => void,
+        private readonly mockKeychain: boolean,
+    ) {}
 
     /** Downloads the Chromium that goes with this version of Playwright. */
     async install(): Promise<void> {
@@ -143,12 +148,14 @@ export class BrowserConnector {
                         name: "read",
                         label: "Read pages",
                         description: "Open pages and read them",
+                        access: "read",
                         defaultMode: "on",
                     },
                     {
                         name: "act",
                         label: "Click and type",
                         description: "Act on a page, signed in as you",
+                        access: "write",
                         defaultMode: "ask",
                     },
                 ],
@@ -252,6 +259,11 @@ export class BrowserConnector {
                     headless: false,
                     chromiumSandbox: true,
                     viewport: null,
+                    // Playwright's defaults have Chromium keep the sites'
+                    // sign-ins without the keychain.
+                    ignoreDefaultArgs: this.mockKeychain
+                        ? []
+                        : [`--${MOCK_KEYCHAIN}`, "--password-store=basic"],
                     // Quitting is the app's to handle.
                     handleSIGINT: false,
                     handleSIGTERM: false,

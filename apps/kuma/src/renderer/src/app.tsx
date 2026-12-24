@@ -1,4 +1,5 @@
 import { invalidate, useApi } from "#/api";
+import { ChatGptWelcome } from "#/blocks/chatgpt";
 import { NewSessionDialog } from "#/blocks/new-session-dialog";
 import { SearchDialog } from "#/blocks/search-dialog";
 import { AppSidebar } from "#/blocks/sidebar";
@@ -37,6 +38,7 @@ export const App = () => {
             {state.user ? (
                 <SidebarProvider className="h-full min-h-0">
                     <Commands />
+                    <ChatGptWelcome />
                     <AppSidebar />
                     <SidebarInset className="min-w-0 overflow-hidden">
                         <CurrentPage />
@@ -64,7 +66,7 @@ const CurrentPage = () => {
         case "triggers":
             return <TriggersPage />;
         case "profiles":
-            return <ProfilesPage />;
+            return <ProfilesPage key={view.id} id={view.id} />;
         case "connectors":
             return <ConnectorsPage />;
         case "skills":

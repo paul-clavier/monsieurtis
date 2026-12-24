@@ -6,6 +6,7 @@ import {
     readdirSync,
     readFileSync,
     renameSync,
+    rmSync,
     writeFileSync,
 } from "node:fs";
 import { basename, join } from "node:path";
@@ -87,6 +88,14 @@ export class Skills {
             renameSync(this.path(previousName), folder);
         mkdirSync(folder, { recursive: true });
         writeFileSync(join(folder, "SKILL.md"), formatSkill(skill));
+    }
+
+    /** Has these skills and no other. */
+    mirror(skills: Skill[]) {
+        for (const { name } of this.list())
+            if (!skills.some((s) => s.name === name))
+                rmSync(this.path(name), { recursive: true, force: true });
+        for (const skill of skills) this.save(skill, skill.name);
     }
 
     /** Copies a skill folder, or every skill of a folder of skills. */

@@ -1,0 +1,116 @@
+import { act, useApi } from "#/api";
+import { useNavigation } from "#/hooks/navigation";
+import { serverModel } from "#shared/models";
+import { Button } from "@monsieurtis/ui/components/button";
+import {
+    InputGroup,
+    InputGroupAddon,
+    InputGroupTextarea,
+} from "@monsieurtis/ui/components/input-group";
+import { cn } from "@monsieurtis/ui/lib/utils";
+import { CornerDownLeftIcon } from "lucide-react";
+import { useState } from "react";
+import { PlanBadge } from "./chatgpt";
+import { FolderField } from "./folder-field";
+import { MESSAGE_BOX, MESSAGE_TEXT } from "./message-box";
+import { PlaceSelect } from "./place";
+import { isUsable, ModelSelect, ProfileSelect } from "./profile-select";
+
+/** Starts a session: its first message, and what it runs with. */
+export const NewSessionForm = () => {
+    const { go } = useNavigation();
+    const { data: state } = useApi("getState");
+    const [folder, setFolder] = useState<string | null>(null);
+    const [profileId, setProfileId] = useState("default");
+    const [model, setModel] = useState<string | null>(null);
+    const [prompt, setPrompt] = useState("");
+    const [saving, setSaving] = useState(false);
+    const [remote, setRemote] = useState(false);
+    const usable = isUsable(state, model, remote);
+    const ready = prompt.trim() !== "" && usable;
+
+    const create = async () => {
+        if (!ready || saving) return;
+        setSaving(true);
+        const created = await act("createSession", {
+            prompt,
+            folder: remote ? null : folder,
+            profileId,
+            model: remote ? serverModel(model ?? state!.model) : model,
+            remote,
+        });
+        setSaving(false);
+        if (created.ok) go({ page: "session", id: created.value });
+    };
+
+    return (
+        <form
+            onSubmit={(e) => {
+                e.preventDefault();
+                void create();
+            }}
+        >
+            <InputGroup className={MESSAGE_BOX}>
+                <InputGroupTextarea
+                    autoFocus
+                    aria-label="Message"
+                    placeholder="What should Kuma do?"
+                    className={cn(MESSAGE_TEXT, "max-h-72 min-h-28")}
+                    value={prompt}
+                    onChange={(e) => setPrompt(e.target.value)}
+                    onKeyDown={(e) => {
+                        if (e.nativeEvent.isComposing) return;
+                        if (e.key === "Enter" && !e.shiftKey) {
+                            e.preventDefault();
+                            void create();
+                        }
+                    }}
+                />
+                <InputGroupAddon
+                    align="block-end"
+                    className="flex-wrap gap-1 px-2 pb-2"
+                >
+                    <PlaceSelect quiet remote={remote} onChange={setRemote} />
+                    {!remote && (
+                        <FolderField
+                            quiet
+                            folder={folder}
+                            onChange={setFolder}
+                        />
+                    )}
+                    <ProfileSelect
+                        quiet
+                        value={profileId}
+                        onChange={setProfileId}
+                    />
+                    <ModelSelect
+                        quiet
+                        remote={remote}
+                        value={model}
+                        onChange={setModel}
+                    />
+                    <div className="ml-auto flex gap-2">
+                        {state && !usable && (
+                            <Button
+                                type="button"
+                                size="sm"
+                                variant="outline"
+                                onClick={() => go({ page: "settings" })}
+                            >
+                                Sign in
+                            </Button>
+                        )}
+                        <Button
+                            type="submit"
+                            size="sm"
+                            disabled={!ready || saving}
+                        >
+                            Start <CornerDownLeftIcon />
+                        </Button>
+                    </div>
+                </InputGroupAddon>
+            </InputGroup>
+            {!remote && <PlanBadge model={model} />}
+        </form>
+    );
+};

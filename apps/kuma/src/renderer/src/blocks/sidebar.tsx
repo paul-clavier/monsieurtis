@@ -22,8 +22,10 @@ import {
     SidebarMenuSubButton,
     SidebarMenuSubItem,
     SidebarRail,
+    SidebarTrigger,
 } from "@monsieurtis/ui/components/sidebar";
 import { Switch } from "@monsieurtis/ui/components/switch";
+import { cn } from "@monsieurtis/ui/lib/utils";
 import type { LucideIcon } from "lucide-react";
 import {
     CableIcon,
@@ -39,7 +41,10 @@ import {
     ZapIcon,
 } from "lucide-react";
 import { useState } from "react";
+import { PawLogo } from "./paws";
 import { SessionTree } from "./session-tree";
+
+const NAV = "h-7 [&:not([data-active=true])>svg]:text-muted-foreground";
 
 /** A yes/no kept by the window from one launch to the next. */
 const useStoredFlag = (key: string, initial: boolean) => {
@@ -65,6 +70,7 @@ export const AppSidebar = () => {
         return (
             <SidebarMenuItem>
                 <SidebarMenuButton
+                    className={NAV}
                     isActive={view.page === target.page}
                     onClick={() => go(target)}
                 >
@@ -76,115 +82,148 @@ export const AppSidebar = () => {
     };
 
     return (
-        <Sidebar>
-            <SidebarHeader className="drag h-12 shrink-0" />
-            <SidebarContent className="gap-0">
-                <SidebarGroup>
-                    <SidebarMenu>
-                        <SidebarMenuItem>
-                            <SidebarMenuButton
-                                onClick={() => openDialog("new-session")}
-                            >
-                                <PlusIcon />
-                                <span className="flex-1">Créer</span>
-                                <Kbd>⌘N</Kbd>
-                            </SidebarMenuButton>
-                        </SidebarMenuItem>
-                        <SidebarMenuItem>
-                            <SidebarMenuButton
-                                onClick={() => openDialog("search")}
-                            >
-                                <SearchIcon />
-                                <span className="flex-1">Rechercher</span>
-                                <Kbd>⌘K</Kbd>
-                            </SidebarMenuButton>
-                        </SidebarMenuItem>
-                        {link("Artefacts", FileCode2Icon, {
-                            page: "artefacts",
-                        })}
-                        <SidebarMenuItem>
-                            <SidebarMenuButton
-                                aria-expanded={triggersOpen}
-                                onClick={() => setTriggersOpen(!triggersOpen)}
-                            >
-                                <ZapIcon />
-                                <span className="flex-1">Triggers</span>
-                                <ChevronRightIcon
-                                    className={
-                                        triggersOpen
-                                            ? "rotate-90 transition-transform"
-                                            : "transition-transform"
+        <Sidebar className="border-sidebar-border">
+            {/* The jacket is ink in both themes. */}
+            <div className="dark contents text-sidebar-foreground">
+                <SidebarHeader
+                    className={cn(
+                        "drag h-12 shrink-0 flex-row items-center",
+                        window.kuma.platform === "darwin" && "pl-20",
+                    )}
+                >
+                    <button
+                        className="flex items-center gap-2 rounded-md px-1.5 py-1 text-sm font-semibold outline-none hover:bg-sidebar-accent focus-visible:ring-2 focus-visible:ring-sidebar-ring"
+                        onClick={() => go({ page: "home" })}
+                    >
+                        <PawLogo className="size-5 text-paw" />
+                        Kuma
+                    </button>
+                    <SidebarTrigger className="ml-auto text-muted-foreground" />
+                </SidebarHeader>
+                <SidebarContent className="gap-0">
+                    <SidebarGroup className="pb-1">
+                        <SidebarMenu>
+                            <SidebarMenuItem>
+                                <SidebarMenuButton
+                                    className="bg-sidebar-accent font-medium hover:bg-accent active:bg-accent"
+                                    onClick={() => openDialog("new-session")}
+                                >
+                                    <PlusIcon />
+                                    <span className="flex-1">Créer</span>
+                                    <Kbd className="bg-transparent">⌘N</Kbd>
+                                </SidebarMenuButton>
+                            </SidebarMenuItem>
+                            <SidebarMenuItem>
+                                <SidebarMenuButton
+                                    onClick={() => openDialog("search")}
+                                >
+                                    <SearchIcon />
+                                    <span className="flex-1">Rechercher</span>
+                                    <Kbd className="bg-transparent">⌘K</Kbd>
+                                </SidebarMenuButton>
+                            </SidebarMenuItem>
+                        </SidebarMenu>
+                    </SidebarGroup>
+                    <SidebarGroup className="py-1">
+                        <SidebarMenu className="gap-px">
+                            {link("Artefacts", FileCode2Icon, {
+                                page: "artefacts",
+                            })}
+                            <SidebarMenuItem>
+                                <SidebarMenuButton
+                                    className={NAV}
+                                    aria-expanded={triggersOpen}
+                                    onClick={() =>
+                                        setTriggersOpen(!triggersOpen)
                                     }
-                                />
-                            </SidebarMenuButton>
-                            {triggersOpen && (
-                                <SidebarMenuSub>
-                                    <SubSwitch
-                                        label="Routines"
-                                        checked={routines}
-                                        onChange={setRoutines}
+                                >
+                                    <ZapIcon />
+                                    <span className="flex-1">Triggers</span>
+                                    <ChevronRightIcon
+                                        className={
+                                            triggersOpen
+                                                ? "rotate-90 transition-transform"
+                                                : "transition-transform"
+                                        }
                                     />
-                                    <SubSwitch
-                                        label="Webhooks"
-                                        checked={webhooks}
-                                        onChange={setWebhooks}
-                                    />
-                                    <SidebarMenuSubItem>
-                                        <SidebarMenuSubButton
-                                            asChild
-                                            isActive={view.page === "triggers"}
-                                        >
-                                            <button
-                                                className="w-full"
-                                                onClick={() =>
-                                                    go({ page: "triggers" })
+                                </SidebarMenuButton>
+                                {triggersOpen && (
+                                    <SidebarMenuSub className="mr-0 gap-px pr-0">
+                                        <SubSwitch
+                                            label="Routines"
+                                            checked={routines}
+                                            onChange={setRoutines}
+                                        />
+                                        <SubSwitch
+                                            label="Webhooks"
+                                            checked={webhooks}
+                                            onChange={setWebhooks}
+                                        />
+                                        <SidebarMenuSubItem>
+                                            <SidebarMenuSubButton
+                                                asChild
+                                                isActive={
+                                                    view.page === "triggers"
                                                 }
                                             >
-                                                Settings
-                                            </button>
-                                        </SidebarMenuSubButton>
-                                    </SidebarMenuSubItem>
-                                </SidebarMenuSub>
-                            )}
+                                                <button
+                                                    className="w-full"
+                                                    onClick={() =>
+                                                        go({ page: "triggers" })
+                                                    }
+                                                >
+                                                    Settings
+                                                </button>
+                                            </SidebarMenuSubButton>
+                                        </SidebarMenuSubItem>
+                                    </SidebarMenuSub>
+                                )}
+                            </SidebarMenuItem>
+                            {link("Profiles", UserRoundIcon, {
+                                page: "profiles",
+                            })}
+                            {link("Connectors", CableIcon, {
+                                page: "connectors",
+                            })}
+                            {link("Skills", SparklesIcon, { page: "skills" })}
+                        </SidebarMenu>
+                    </SidebarGroup>
+                    <SessionTree routines={routines} webhooks={webhooks} />
+                </SidebarContent>
+                <SidebarFooter className="border-t border-sidebar-border">
+                    <SidebarMenu>
+                        <SidebarMenuItem>
+                            <DropdownMenu>
+                                <DropdownMenuTrigger asChild>
+                                    <SidebarMenuButton>
+                                        <CircleUserRoundIcon />
+                                        <span>
+                                            {state?.user?.name ??
+                                                state?.user?.email ??
+                                                "Account"}
+                                        </span>
+                                    </SidebarMenuButton>
+                                </DropdownMenuTrigger>
+                                <DropdownMenuContent side="top" align="start">
+                                    <DropdownMenuItem
+                                        onSelect={() =>
+                                            go({ page: "settings" })
+                                        }
+                                    >
+                                        <SettingsIcon /> Settings
+                                    </DropdownMenuItem>
+                                    <DropdownMenuSeparator />
+                                    <DropdownMenuItem
+                                        onSelect={() => void act("signOut")}
+                                    >
+                                        <LogOutIcon /> Sign out
+                                    </DropdownMenuItem>
+                                </DropdownMenuContent>
+                            </DropdownMenu>
                         </SidebarMenuItem>
-                        {link("Profiles", UserRoundIcon, { page: "profiles" })}
-                        {link("Connectors", CableIcon, { page: "connectors" })}
-                        {link("Skills", SparklesIcon, { page: "skills" })}
                     </SidebarMenu>
-                </SidebarGroup>
-                <SessionTree routines={routines} webhooks={webhooks} />
-            </SidebarContent>
-            <SidebarFooter>
-                <SidebarMenu>
-                    <SidebarMenuItem>
-                        <DropdownMenu>
-                            <DropdownMenuTrigger asChild>
-                                <SidebarMenuButton>
-                                    <CircleUserRoundIcon />
-                                    <span>
-                                        {state?.user?.name ??
-                                            state?.user?.email ??
-                                            "Account"}
-                                    </span>
-                                </SidebarMenuButton>
-                            </DropdownMenuTrigger>
-                            <DropdownMenuContent side="top" align="start">
-                                <DropdownMenuItem
-                                    onSelect={() => go({ page: "settings" })}
-                                >
-                                    <SettingsIcon /> Settings
-                                </DropdownMenuItem>
-                                <DropdownMenuSeparator />
-                                <DropdownMenuItem
-                                    onSelect={() => void act("signOut")}
-                                >
-                                    <LogOutIcon /> Sign out
-                                </DropdownMenuItem>
-                            </DropdownMenuContent>
-                        </DropdownMenu>
-                    </SidebarMenuItem>
-                </SidebarMenu>
-            </SidebarFooter>
+                </SidebarFooter>
+            </div>
             <SidebarRail />
         </Sidebar>
     );

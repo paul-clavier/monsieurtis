@@ -1,4 +1,5 @@
 import type {
+    ArtefactGroup,
     Group,
     Memory,
     Profile,
@@ -13,6 +14,10 @@ import { DatabaseSync } from "node:sqlite";
 export type StoredSession = Omit<Session, "status"> & {
     /** Pi's file for this conversation, once it has one. */
     piFile: string | null;
+    /** The session this one is the side chat of. */
+    parentId: string | null;
+    /** A `Parked`, as JSON. */
+    parked: string | null;
 };
 export type StoredTrigger = Omit<Trigger, "url"> & { secret: string | null };
 export interface StoredConnector {
@@ -27,6 +32,8 @@ export interface StoredArtefact {
     sessionId: string | null;
     html: string;
     state: string | null;
+    /** By the user: agents then leave its title alone. 1 or 0. */
+    renamed: number;
     createdAt: number;
     updatedAt: number;
 }
@@ -85,6 +92,37 @@ const MIGRATIONS = [
         createdAt INTEGER NOT NULL, updatedAt INTEGER NOT NULL
     );
     `,
+    // Groq is gone: its key, and the models that ran on it.
+    `
+    DELETE FROM secrets WHERE key = 'groq';
+    DELETE FROM settings WHERE key = 'model' AND value NOT LIKE 'claude-%';
+    UPDATE sessions SET model = NULL WHERE model NOT LIKE 'claude-%';
+    `,
+    // So is the Claude API.
+    `
+    DELETE FROM secrets WHERE key = 'claude';
+    DELETE FROM settings WHERE key = 'model' AND value LIKE 'claude-%';
+    UPDATE sessions SET model = NULL WHERE model LIKE 'claude-%';
+    `,
+    // Side chats.
+    `
+    ALTER TABLE sessions ADD COLUMN parentId TEXT
+        REFERENCES sessions(id) ON DELETE CASCADE;
+    `,
+    // Groups of artefacts. Those of the server are in no table here.
+    `
+    CREATE TABLE artefactGroups (
+        id TEXT PRIMARY KEY, name TEXT NOT NULL,
+        collapsed INTEGER NOT NULL DEFAULT 0, position INTEGER NOT NULL
+    );
+    CREATE TABLE artefactPlaces (
+        artefactId TEXT PRIMARY KEY,
+        groupId TEXT NOT NULL REFERENCES artefactGroups(id) ON DELETE CASCADE
+    );
+    ALTER TABLE artefacts ADD COLUMN renamed INTEGER NOT NULL DEFAULT 0;
+    `,
+    // Of a session whose process was stopped while it waited for the user.
+    `ALTER TABLE sessions ADD COLUMN parked TEXT;`,
 ];
 
 /** Encrypts secrets with the system keychain (Electron's safeStorage). */
@@ -101,13 +139,16 @@ export class Store {
         private readonly cipher: Cipher,
     ) {
         this.db = new DatabaseSync(path);
-        this.db.exec("PRAGMA journal_mode = WAL; PRAGMA foreign_keys = ON;");
+        this.db.exec(
+            "PRAGMA journal_mode = WAL; PRAGMA foreign_keys = ON; PRAGMA secure_delete = ON;",
+        );
         const version = Number(this.get("PRAGMA user_version")!.user_version);
         for (let v = version; v < MIGRATIONS.length; v++)
             this.transaction(() => {
                 this.db.exec(MIGRATIONS[v]!);
                 this.db.exec(`PRAGMA user_version = ${v + 1}`);
             });
+        this.hideWebhooks();
         if (!this.get("SELECT 1 FROM profiles WHERE isDefault = 1"))
             this.insert("profiles", {
                 id: "default",
@@ -167,10 +208,19 @@ export class Store {
 
     // ---- sessions ----------------------------------------------------------
 
+    /** Without the side chats, which show in their session. */
     sessions(): StoredSession[] {
-        return this.all("SELECT * FROM sessions ORDER BY updatedAt DESC").map(
-            toSession,
+        return this.all(
+            "SELECT * FROM sessions WHERE parentId IS NULL ORDER BY updatedAt DESC",
+        ).map(toSession);
+    }
+
+    sideChat(parentId: string): StoredSession | null {
+        const row = this.get(
+            "SELECT * FROM sessions WHERE parentId = ?",
+            parentId,
         );
+        return row ? toSession(row) : null;
     }
 
     session(id: string): StoredSession | null {
@@ -185,11 +235,13 @@ export class Store {
         profileId: string;
         model: string | null;
         triggerId: string | null;
+        parentId?: string;
     }): StoredSession {
         const id = randomUUID();
         const now = Date.now();
         this.insert("sessions", {
             ...input,
+            parentId: input.parentId ?? null,
             id,
             createdAt: now,
             updatedAt: now,
@@ -220,7 +272,8 @@ export class Store {
                 WHERE m.sessionId = s.id AND m.text LIKE ? ESCAPE '\\' LIMIT 1
             ) AS matched
             FROM sessions s
-            WHERE s.title LIKE ? ESCAPE '\\' OR matched IS NOT NULL
+            WHERE s.parentId IS NULL
+                AND (s.title LIKE ? ESCAPE '\\' OR matched IS NOT NULL)
             ORDER BY s.updatedAt DESC LIMIT 30`,
             like,
             like,
@@ -326,6 +379,30 @@ export class Store {
         });
     }
 
+    /** Takes over the profiles and groups of another Kuma, as they are. */
+    mirror({ profiles, groups }: { profiles: Profile[]; groups: Group[] }) {
+        const gone = profiles.length
+            ? this.profiles().filter(
+                  (p) => !profiles.some((q) => q.id === p.id),
+              )
+            : [];
+        for (const { id } of gone) this.deleteProfile(id);
+        this.transaction(() => {
+            // A group may come before the one it is in.
+            this.db.exec("PRAGMA defer_foreign_keys = ON");
+            for (const { id } of this.groups())
+                if (!groups.some((g) => g.id === id))
+                    this.run("DELETE FROM groups WHERE id = ?", id);
+            for (const group of groups) this.put("groups", { ...group });
+            for (const profile of profiles)
+                this.put("profiles", {
+                    ...profile,
+                    connectors: JSON.stringify(profile.connectors),
+                    skills: JSON.stringify(profile.skills),
+                });
+        });
+    }
+
     memories(profileId: string): Memory[] {
         return this.all(
             "SELECT * FROM memories WHERE profileId = ? ORDER BY createdAt",
@@ -386,7 +463,7 @@ export class Store {
 
     // ---- artefacts ---------------------------------------------------------
 
-    artefacts(): Omit<StoredArtefact, "html" | "state">[] {
+    artefacts(): Omit<StoredArtefact, "html" | "state" | "renamed">[] {
         return this.all(
             "SELECT id, title, sessionId, createdAt, updatedAt FROM artefacts ORDER BY updatedAt DESC",
         ) as unknown as StoredArtefact[];
@@ -420,6 +497,56 @@ export class Store {
 
     deleteArtefact(id: string) {
         this.run("DELETE FROM artefacts WHERE id = ?", id);
+        this.moveArtefact(id, null);
+    }
+
+    artefactGroups(): ArtefactGroup[] {
+        const places = this.all("SELECT * FROM artefactPlaces");
+        return this.all("SELECT * FROM artefactGroups ORDER BY position").map(
+            ({ id, name, collapsed }) => ({
+                id: id as string,
+                name: name as string,
+                collapsed: collapsed === 1,
+                artefactIds: places
+                    .filter((p) => p.groupId === id)
+                    .map((p) => p.artefactId as string),
+            }),
+        );
+    }
+
+    addArtefactGroup(name: string): string {
+        const id = randomUUID();
+        const { next } = this.get(
+            "SELECT COALESCE(MAX(position), 0) + 1 AS next FROM artefactGroups",
+        )!;
+        this.insert("artefactGroups", { id, name, position: next });
+        return id;
+    }
+
+    updateArtefactGroup(
+        id: string,
+        change: Partial<Pick<ArtefactGroup, "name" | "collapsed">>,
+    ) {
+        this.update("artefactGroups", id, change);
+    }
+
+    /** Its artefacts are kept. */
+    deleteArtefactGroup(id: string) {
+        this.run("DELETE FROM artefactGroups WHERE id = ?", id);
+    }
+
+    moveArtefact(artefactId: string, groupId: string | null) {
+        if (groupId === null)
+            this.run(
+                "DELETE FROM artefactPlaces WHERE artefactId = ?",
+                artefactId,
+            );
+        else
+            this.run(
+                "INSERT OR REPLACE INTO artefactPlaces (artefactId, groupId) VALUES (?, ?)",
+                artefactId,
+                groupId,
+            );
     }
 
     // ---- triggers ----------------------------------------------------------
@@ -428,22 +555,48 @@ export class Store {
         return this.all(
             "SELECT * FROM triggers ORDER BY name COLLATE NOCASE",
         ).map(
-            (row) => ({ ...row, enabled: row.enabled === 1 }) as StoredTrigger,
+            (row) =>
+                ({
+                    ...row,
+                    enabled: row.enabled === 1,
+                    secret: this.secret(`${row.id}:hook`),
+                }) as StoredTrigger,
         );
     }
 
-    addTrigger(input: Omit<StoredTrigger, "id">): string {
+    addTrigger({ secret, ...input }: Omit<StoredTrigger, "id">): string {
         const id = randomUUID();
         this.insert("triggers", { id, ...input });
+        this.setSecret(`${id}:hook`, secret);
         return id;
     }
 
-    updateTrigger(id: string, change: Partial<StoredTrigger>) {
+    updateTrigger(id: string, change: Partial<Omit<StoredTrigger, "secret">>) {
         this.update("triggers", id, change);
     }
 
     deleteTrigger(id: string) {
         this.run("DELETE FROM triggers WHERE id = ?", id);
+        this.setSecret(`${id}:hook`, null);
+    }
+
+    /** What is in a webhook's address was once kept as it is. */
+    private hideWebhooks() {
+        const rows = this.all(
+            "SELECT id, secret FROM triggers WHERE secret IS NOT NULL",
+        );
+        if (rows.length === 0) return;
+        try {
+            this.transaction(() => {
+                for (const { id, secret } of rows)
+                    this.setSecret(`${id}:hook`, secret as string);
+                this.run("UPDATE triggers SET secret = NULL");
+            });
+            // Rewrites the file: what was deleted may still be in it.
+            this.db.exec("VACUUM; PRAGMA wal_checkpoint(TRUNCATE);");
+        } catch {
+            // Without the keychain, they wait for the next start.
+        }
     }
 
     // ---- SQL ---------------------------------------------------------------
@@ -472,6 +625,13 @@ export class Store {
     }
 
     /** Column names come from this file's callers, never from the window. */
+    /** Inserts, or changes the row that has this id. */
+    private put(table: string, row: { id: string } & Record<string, unknown>) {
+        if (this.get(`SELECT 1 FROM ${table} WHERE id = ?`, row.id))
+            this.update(table, row.id, row);
+        else this.insert(table, row);
+    }
+
     private insert(table: string, row: object) {
         const entries = Object.entries(row);
         this.run(

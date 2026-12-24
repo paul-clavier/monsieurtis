@@ -1,40 +1,32 @@
 /** What a profile lets a session do. Pure: everything here is tested. */
-import type { Connector, Profile, ToolMode } from "#shared/types";
+import type { Profile, ToolMode } from "#shared/types";
 import { existsSync, realpathSync } from "node:fs";
 import { basename, dirname, join, relative, resolve } from "node:path";
 
-export const modeOf = (
-    profile: Pick<Profile, "includeAll" | "connectors">,
-    connector: Pick<Connector, "id" | "tools">,
-    toolName: string,
-): ToolMode => {
-    const grant = profile.connectors[connector.id];
-    if (!(grant?.enabled ?? profile.includeAll)) return "off";
-    return (
-        grant?.tools[toolName] ??
-        connector.tools.find((t) => t.name === toolName)?.defaultMode ??
-        "off"
-    );
-};
+/** A side chat answers questions: it looks in the folder, and changes nothing. */
+export const sideChatProfile = (profile: Profile): Profile => ({
+    ...profile,
+    memory: false,
+    includeAll: false,
+    skills: {},
+    connectors: {
+        files: {
+            enabled: profile.connectors.files?.enabled ?? profile.includeAll,
+            tools: {
+                read:
+                    profile.connectors.files?.tools.read ??
+                    profile.connectors.files?.packages?.read ??
+                    "on",
+                change: "off",
+            },
+        },
+    },
+});
 
 export const hasSkill = (
     profile: Pick<Profile, "includeAll" | "skills">,
     name: string,
 ): boolean => profile.skills[name] ?? profile.includeAll;
-
-/**
- * Whether the terminal may start a CLI. The terminal asks for a whole command,
- * not for the CLI in it: a CLI that has to ask is only left to a terminal that
- * asks too, and one with a tool turned off isn't left to it at all.
- */
-export const terminalMayRun = (
-    terminal: ToolMode,
-    cliModes: ToolMode[],
-): boolean => {
-    if (terminal === "off" || cliModes.length === 0) return false;
-    if (cliModes.includes("off")) return false;
-    return terminal === "ask" || cliModes.every((mode) => mode === "on");
-};
 
 export const isInside = (parent: string, path: string): boolean => {
     const rel = relative(parent, path);

@@ -80,3 +80,25 @@ it("reads the last branch, and calls the app was closed on", () => {
         blocks: [{}, { status: "error", output: "Interrupted" }],
     });
 });
+
+it("shows a failure once, and only when no other try follows it", () => {
+    const failed = { role: "assistant", stopReason: "error", content: [] };
+    const answer = {
+        ...{ role: "assistant", provider: "openrouter", model: "z/glm:free" },
+        content: [{ type: "text", text: "Hello" }],
+    };
+    const run = (...messages: object[]) =>
+        messages
+            .flatMap((message) => [
+                { type: "message_start", message: { role: "assistant" } },
+                { type: "message_end", message },
+            ])
+            .reduce(reduceConversation, emptyConversation()).items;
+    expect(run(failed, failed)).toHaveLength(1);
+    expect(run(failed, { ...answer, responseModel: "g/gemma:free" })).toEqual([
+        expect.objectContaining({ error: null, model: "gemma" }),
+    ]);
+    expect(
+        run({ ...answer, responseModel: "z/glm-20261201" })[0],
+    ).not.toHaveProperty("model");
+});

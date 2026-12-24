@@ -1,24 +1,19 @@
 import { act, useApi } from "#/api";
-import { ApprovalCard } from "#/blocks/approval-card";
 import { ArtefactFrame } from "#/blocks/artefact-frame";
 import { Composer } from "#/blocks/composer";
-import { Markdown } from "#/blocks/markdown";
-import { ToolCall } from "#/blocks/tool-call";
+import { ConversationView } from "#/blocks/conversation-view";
+import { EnvironmentPanel } from "#/blocks/environment-panel";
+import { PanelToggles } from "#/blocks/panel";
+import { RemoteMark } from "#/blocks/place";
 import { useConversation } from "#/hooks/use-conversation";
+import { usePanels } from "#/hooks/use-panels";
 import { PageHeader } from "#/layouts/page";
+import { SessionLayout } from "#/layouts/session-layout";
 import { shortPath } from "#/utils/format";
-import type { Block, Item } from "#shared/conversation";
-import { Alert, AlertDescription } from "@monsieurtis/ui/components/alert";
 import { Button } from "@monsieurtis/ui/components/button";
-import {
-    Collapsible,
-    CollapsibleContent,
-    CollapsibleTrigger,
-} from "@monsieurtis/ui/components/collapsible";
-import { Spinner } from "@monsieurtis/ui/components/spinner";
 import { cn } from "@monsieurtis/ui/lib/utils";
-import { StarIcon, XIcon } from "lucide-react";
-import { memo, useEffect, useRef, useState } from "react";
+import { FolderIcon, StarIcon, XIcon } from "lucide-react";
+import { useEffect, useState } from "react";
 
 export const SessionPage = ({ id }: { id: string }) => {
     const { data: sessions } = useApi("listSessions");
@@ -28,8 +23,7 @@ export const SessionPage = ({ id }: { id: string }) => {
     const conversation = useConversation(id);
     const [artefactId, setArtefactId] = useState<string | null>(null);
     const artefact = artefacts.find((a) => a.id === artefactId);
-    const scroller = useRef<HTMLDivElement>(null);
-    const atEnd = useRef(true);
+    const { panels, toggle } = usePanels(id, session?.remote !== true);
 
     // Reading it is what marks it as read.
     const unread = session?.unread;
@@ -43,82 +37,72 @@ export const SessionPage = ({ id }: { id: string }) => {
         return () => window.removeEventListener("focus", markRead);
     }, [id, unread]);
 
-    // Follows the end, unless the user scrolled up to read.
-    useEffect(() => {
-        const element = scroller.current;
-        if (element && atEnd.current) element.scrollTop = element.scrollHeight;
-    }, [conversation]);
-
     if (!sessions) return null;
     if (!session) return <PageHeader title="Deleted session" />;
-    const busy = session.status === "running" && !conversation?.streaming;
 
     return (
-        <div className="flex h-full min-h-0">
-            <div className="flex min-w-0 flex-1 flex-col">
-                <PageHeader title={session.title}>
-                    {session.folder && (
-                        <span className="max-w-64 truncate text-xs text-muted-foreground">
-                            {shortPath(session.folder, state?.home ?? "")}
-                        </span>
-                    )}
-                    <Button
-                        size="icon-sm"
-                        variant="ghost"
-                        aria-pressed={session.favorite}
-                        aria-label="Favorite"
-                        onClick={() =>
-                            void act("updateSession", id, {
-                                favorite: !session.favorite,
-                            })
-                        }
-                    >
-                        <StarIcon
-                            className={cn(session.favorite && "fill-current")}
-                        />
-                    </Button>
-                </PageHeader>
-                <div
-                    ref={scroller}
-                    className="min-h-0 flex-1 overflow-y-auto"
-                    onScroll={(e) => {
-                        const el = e.currentTarget;
-                        atEnd.current =
-                            el.scrollHeight - el.scrollTop - el.clientHeight <
-                            60;
-                    }}
-                >
-                    <div className="mx-auto flex w-full max-w-3xl flex-col gap-5 px-6 py-6">
-                        {conversation?.items.map((item) => (
-                            <ConversationItem
-                                key={item.id}
-                                item={item}
-                                onOpenArtefact={setArtefactId}
-                            />
-                        ))}
-                        {conversation?.approvals.map((approval) => (
-                            <ApprovalCard
-                                key={approval.id}
-                                approval={approval}
-                            />
-                        ))}
-                        {busy && <Spinner aria-label="Working" />}
-                        {conversation?.queued.map((text, i) => (
-                            <UserMessage key={i} text={text} queued />
-                        ))}
-                        {conversation?.error && (
-                            <Failure message={conversation.error} />
+        <div className="@container/session relative flex h-full min-h-0">
+            <SessionLayout panels={panels} sessionId={id} onClose={toggle}>
+                <div className="flex h-full min-w-0 flex-1 flex-col">
+                    <PageHeader title={session.title} divided>
+                        {session.remote && <RemoteMark />}
+                        {session.folder && (
+                            <span className="flex max-w-56 min-w-0 items-center gap-1.5 text-xs text-muted-foreground">
+                                <FolderIcon className="size-3.5 shrink-0" />
+                                <span className="truncate">
+                                    {shortPath(
+                                        session.folder,
+                                        state?.home ?? "",
+                                    )}
+                                </span>
+                            </span>
                         )}
+                        <Button
+                            size="icon-sm"
+                            variant="ghost"
+                            aria-pressed={session.favorite}
+                            aria-label="Favorite"
+                            onClick={() =>
+                                void act("updateSession", id, {
+                                    favorite: !session.favorite,
+                                })
+                            }
+                        >
+                            <StarIcon
+                                className={cn(
+                                    session.favorite && "fill-current",
+                                )}
+                            />
+                        </Button>
+                        <PanelToggles
+                            panels={panels}
+                            available={!session.remote}
+                            onToggle={toggle}
+                        />
+                    </PageHeader>
+                    <ConversationView
+                        conversation={conversation}
+                        running={session.status === "running"}
+                        className="mx-auto max-w-3xl px-6 pt-8 pb-10"
+                        onOpenArtefact={setArtefactId}
+                    />
+                    <div className="mx-auto w-full max-w-3xl px-6 pb-4">
+                        <Composer session={session} />
                     </div>
                 </div>
-                <div className="mx-auto w-full max-w-3xl px-6 pb-5">
-                    <Composer session={session} />
-                </div>
-            </div>
+            </SessionLayout>
+            {panels.environment && !artefact && (
+                <EnvironmentPanel
+                    session={session}
+                    conversation={conversation}
+                    onOpenArtefact={setArtefactId}
+                    onClose={() => toggle("environment")}
+                />
+            )}
             {artefact && (
-                <aside className="flex w-1/2 min-w-80 flex-col border-l">
+                <aside className="absolute inset-0 z-10 flex flex-col bg-background @3xl/session:static @3xl/session:w-1/2 @3xl/session:border-l">
                     <header className="drag flex h-12 shrink-0 items-center gap-2 border-b px-3">
-                        <span className="min-w-0 flex-1 truncate font-medium">
+                        <span className="min-w-0 flex-1 truncate text-sm font-medium">
                             {artefact.title}
                         </span>
                         <Button
@@ -138,87 +122,5 @@ export const SessionPage = ({ id }: { id: string }) => {
                 </aside>
             )}
         </div>
-    );
-};
-
-const Failure = ({ message }: { message: string }) => (
-    <Alert variant="destructive">
-        <AlertDescription className="selectable break-words whitespace-pre-wrap">
-            {message}
-        </AlertDescription>
-    </Alert>
-);
-
-const UserMessage = ({
-    text,
-    queued = false,
-}: {
-    text: string;
-    queued?: boolean;
-}) => (
-    <div
-        className={cn(
-            "selectable max-w-[85%] self-end rounded-xl bg-muted px-4 py-2.5 break-words whitespace-pre-wrap",
-            queued && "opacity-50",
-        )}
-    >
-        {text}
-    </div>
-);
-
-const ConversationItem = memo(
-    ({
-        item,
-        onOpenArtefact,
-    }: {
-        item: Item;
-        onOpenArtefact: (id: string) => void;
-    }) => {
-        if (item.type === "user") return <UserMessage text={item.text} />;
-        if (item.type === "notice")
-            return (
-                <div className="text-center text-xs text-muted-foreground">
-                    {item.text}
-                </div>
-            );
-        return (
-            <div className="flex min-w-0 flex-col gap-3">
-                {item.blocks.map((block, i) => (
-                    <BlockView
-                        key={i}
-                        block={block}
-                        onOpenArtefact={onOpenArtefact}
-                    />
-                ))}
-                {item.error === "Stopped" ? (
-                    <div className="text-xs text-muted-foreground">Stopped</div>
-                ) : (
-                    item.error && <Failure message={item.error} />
-                )}
-            </div>
-        );
-    },
-);
-
-const BlockView = ({
-    block,
-    onOpenArtefact,
-}: {
-    block: Block;
-    onOpenArtefact: (id: string) => void;
-}) => {
-    if (block.type === "tool")
-        return <ToolCall tool={block} onOpenArtefact={onOpenArtefact} />;
-    if (!block.text.trim()) return null;
-    if (block.type === "text") return <Markdown text={block.text} />;
-    return (
-        <Collapsible>
-            <CollapsibleTrigger className="text-xs text-muted-foreground hover:underline">
-                Thinking
-            </CollapsibleTrigger>
-            <CollapsibleContent className="selectable mt-1 border-l-2 pl-3 text-sm whitespace-pre-wrap text-muted-foreground">
-                {block.text}
-            </CollapsibleContent>
-        </Collapsible>
     );
 };

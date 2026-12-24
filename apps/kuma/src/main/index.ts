@@ -1,35 +1,43 @@
 import type { ApiMethod, KumaApi, PushMessage } from "#shared/api";
+import { BROWSER_PARTITION } from "#shared/api";
+import { serverModel } from "#shared/models";
 import type { Topic } from "#shared/types";
 import {
     app,
     BrowserWindow,
     dialog,
+    session as electronSession,
     ipcMain,
     Notification,
     protocol,
     safeStorage,
     shell,
 } from "electron";
-import { chmodSync, writeFileSync } from "node:fs";
+import { chmodSync, rmSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
-import { createApi, DEFAULT_MODEL } from "./app-api";
+import { createApi } from "./app-api";
 import { ARTEFACT_SCHEME, serveArtefact } from "./artefacts";
 import { Auth } from "./auth";
-import { Bridge } from "./bridge";
-import { ConnectorHub } from "./connectors/hub";
+import { MOCK_KEYCHAIN } from "./connectors/browser";
+import { createCore } from "./core";
 import { createMenu } from "./menu";
+import type { ServerAccess } from "./modal";
+import { deleteServer, deployServer } from "./modal";
 import { createFolders, loadShellPath, paths } from "./paths";
-import { Sessions } from "./sessions";
-import { Skills } from "./skills";
-import { Store } from "./store";
-import { Triggers, WEBHOOK_PORT } from "./triggers";
+import { thisComputer } from "./place";
+import { Remote } from "./remote";
+import { Terminals } from "./terminal";
+import { WEBHOOK_PORT } from "./triggers";
 
 /** Read only when running from the sources, never by the packaged app. */
 const dev = app.isPackaged ? {} : process.env;
 const noAuth = dev.KUMA_NO_AUTH === "1";
-const groqUrl = dev.KUMA_GROQ_URL ?? "https://api.groq.com/openai/v1";
+const openrouterUrl = dev.KUMA_OPENROUTER_URL ?? "https://openrouter.ai";
 const issuer = dev.KUMA_ISSUER_URL ?? "https://oauth.monsieurtis.com";
+const chatgptUrls = dev.KUMA_CHATGPT_URL
+    ? { auth: dev.KUMA_CHATGPT_URL, api: `${dev.KUMA_CHATGPT_URL}/v1` }
+    : { auth: "https://auth.openai.com", api: "https://api.openai.com/v1" };
 
 app.setName("Kuma");
 if (dev.KUMA_HOME) app.setPath("userData", join(dev.KUMA_HOME, "electron"));
@@ -43,6 +51,42 @@ let window: BrowserWindow | null = null;
 const push = (message: PushMessage) =>
     window?.webContents.send("push", message);
 const changed = (...topics: Topic[]) => push({ type: "changed", topics });
+
+/** Pages of the browser panel are the web's: they get nothing of Kuma. */
+const guardBrowserPanel = ({ webContents }: BrowserWindow) => {
+    const isWeb = (url: string) => /^https?:/i.test(url);
+    webContents.on("will-attach-webview", (event, preferences, params) => {
+        delete preferences.preload;
+        Object.assign(preferences, {
+            nodeIntegration: false,
+            nodeIntegrationInSubFrames: false,
+            contextIsolation: true,
+            sandbox: true,
+            webSecurity: true,
+        });
+        if (params.partition !== BROWSER_PARTITION || !isWeb(params.src ?? ""))
+            event.preventDefault();
+    });
+    webContents.on("did-attach-webview", (_event, page) => {
+        // The panel has one tab: a link to a new one opens in its place.
+        page.setWindowOpenHandler(({ url }) => {
+            if (isWeb(url)) void page.loadURL(url).catch(() => undefined);
+            return { action: "deny" };
+        });
+        page.on("will-frame-navigate", (event) => {
+            if (event.isMainFrame && !isWeb(event.url)) event.preventDefault();
+        });
+    });
+    // No camera, no location, no notifications.
+    electronSession
+        .fromPartition(BROWSER_PARTITION)
+        .setPermissionRequestHandler((_contents, permission, answer) =>
+            answer(
+                permission === "fullscreen" ||
+                    permission === "clipboard-sanitized-write",
+            ),
+        );
+};
 
 const openWindow = () => {
     if (window) {
@@ -60,6 +104,8 @@ const openWindow = () => {
             preload: join(import.meta.dirname, "../preload/index.cjs"),
             sandbox: true,
             contextIsolation: true,
+            // The browser panel. What it may be is set below.
+            webviewTag: true,
         },
     });
     window.once("ready-to-show", () => window?.show());
@@ -78,6 +124,7 @@ const openWindow = () => {
         (_contents, permission, answer) =>
             answer(permission === "clipboard-sanitized-write"),
     );
+    guardBrowserPanel(window);
     const devServer = dev.ELECTRON_RENDERER_URL;
     if (devServer) void window.loadURL(devServer);
     else
@@ -97,93 +144,65 @@ const installCli = () => {
     chmodSync(file, 0o755);
 };
 
+/** The Claude API is gone (Claude Code took its place): its CLI, and its login. */
+const removeClaude = () => {
+    for (const path of [
+        join(paths.accesses, "claude"),
+        join(paths.programs, "ant-2.24.0"),
+    ])
+        rmSync(path, { recursive: true, force: true });
+};
+
 const start = async () => {
     createFolders();
+    removeClaude();
     await loadShellPath();
     installCli();
 
-    const store = new Store(paths.db, {
-        encrypt: (text) => safeStorage.encryptString(text),
-        decrypt: (data) => safeStorage.decryptString(data),
-    });
-    const skills = new Skills(paths.skills);
-    let bridgeUrl = "";
+    const { store, skills, sessions, hub, accounts, defaultModel, triggers } =
+        await createCore({
+            cipher: {
+                encrypt: (text) => safeStorage.encryptString(text),
+                decrypt: (data) => safeStorage.decryptString(data),
+            },
+            urls: { openrouter: openrouterUrl, chatgpt: chatgptUrls },
+            sandboxes: false,
+            mockKeychain: app.commandLine.hasSwitch(MOCK_KEYCHAIN),
+            openExternal: (url) => shell.openExternal(url),
+            changed,
+            onEvent: (sessionId, event) =>
+                push({ type: "conversation", sessionId, event }),
+            onAttention: (session, message) => {
+                if (window?.isFocused()) return;
+                const notification = new Notification({
+                    title: session.title,
+                    body: message,
+                });
+                notification.on("click", () => {
+                    openWindow();
+                    push({ type: "open-session", sessionId: session.id });
+                });
+                notification.show();
+            },
+            place: (parts) =>
+                thisComputer({
+                    piCli: join(
+                        dirname(
+                            fileURLToPath(
+                                import.meta
+                                    .resolve("@earendil-works/pi-coding-agent"),
+                            ),
+                        ),
+                        "cli.js",
+                    ),
+                    extension: join(import.meta.dirname, "pi-extension.js"),
+                    ...parts,
+                }),
+            webhooks: { port: Number(dev.KUMA_WEBHOOK_PORT ?? WEBHOOK_PORT) },
+        });
 
-    const sessions: Sessions = new Sessions({
-        store,
-        skills,
-        bridge: () => bridge,
-        hub: () => hub,
-        piCli: join(
-            dirname(
-                fileURLToPath(
-                    import.meta.resolve("@earendil-works/pi-coding-agent"),
-                ),
-            ),
-            "cli.js",
-        ),
-        extension: join(import.meta.dirname, "pi-extension.js"),
-        bridgeUrl: () => bridgeUrl,
-        defaultModel: () => store.setting("model") ?? DEFAULT_MODEL,
-        onEvent: (sessionId, event) =>
-            push({ type: "conversation", sessionId, event }),
-        onChange: () => changed("sessions"),
-        onAttention: (session, message) => {
-            if (window?.isFocused()) return;
-            const notification = new Notification({
-                title: session.title,
-                body: message,
-            });
-            notification.on("click", () => {
-                openWindow();
-                push({ type: "open-session", sessionId: session.id });
-            });
-            notification.show();
-        },
-    });
-
-    const hub: ConnectorHub = new ConnectorHub(
-        store,
-        skills,
-        (question) => sessions.ask(question),
-        (topic) =>
-            topic === "localTools"
-                ? changed("localTools", "connectors")
-                : changed(topic),
-    );
-
-    const context = (sessionId: string, signal: AbortSignal) => {
-        const session = store.session(sessionId);
-        if (!session) throw new Error("This session was deleted");
-        return { session, folder: sessions.folder(session), signal };
-    };
-    const bridge: Bridge = new Bridge(
-        {
-            groqKey: () => store.secret("groq"),
-            tools: (id) =>
-                hub.agentTools(
-                    context(id, new AbortController().signal).session,
-                ),
-            call: async (id, name, args, signal) =>
-                hub.call(name, args, context(id, signal)),
-            authorize: async (id, name, args, signal) =>
-                hub.authorize(name, args, context(id, signal)),
-        },
-        groqUrl,
-    );
-    bridgeUrl = await bridge.start();
-    writeFileSync(
-        join(paths.pi, "models.json"),
-        JSON.stringify({
-            providers: { groq: { baseUrl: `${bridgeUrl}/groq` } },
-        }),
-    );
-    writeFileSync(
-        join(paths.pi, "settings.json"),
-        JSON.stringify({
-            defaultProjectTrust: "never",
-            cacheWarming: "off",
-        }),
+    const terminals = new Terminals((sessionId, data) =>
+        push({ type: "terminal", sessionId, data }),
     );
 
     const auth = new Auth(
@@ -196,41 +215,38 @@ const start = async () => {
                 // Nothing goes on in the name of someone who left.
                 triggers.close();
                 sessions.closeAll();
+                terminals.closeAll();
+                remote.close();
                 return;
             }
             openWindow();
             void triggers.listen().then(() => changed("state"));
+            void remote.connect();
         },
     );
 
-    const triggers = new Triggers(
+    const remoteFolder = join(import.meta.dirname, "../remote");
+    const remote: Remote = new Remote({
         store,
-        Number(dev.KUMA_WEBHOOK_PORT ?? WEBHOOK_PORT),
-        (trigger, prompt) => {
-            const { id } = store.addSession({
-                kind: trigger.kind,
-                title: trigger.name,
-                folder: trigger.folder,
-                profileId: trigger.profileId,
-                model: null,
-                triggerId: trigger.id,
-            });
-            changed("sessions");
-            void sessions.send(id, prompt).catch(() => undefined);
-            return id;
+        changed,
+        push,
+        setup: () => ({
+            openrouterKey: accounts.openrouter.key(),
+            model: serverModel(store.setting("model")),
+            profiles: store.profiles(),
+            groups: store.groups(),
+            skills: skills.list(),
+        }),
+        deploy: async (earlier) =>
+            dev.KUMA_REMOTE
+                ? (JSON.parse(dev.KUMA_REMOTE) as ServerAccess)
+                : deployServer(remoteFolder, earlier),
+        delete: async () => {
+            if (!dev.KUMA_REMOTE) await deleteServer(remoteFolder);
         },
-        (triggerId) =>
-            store
-                .sessions()
-                .some(
-                    (s) =>
-                        s.triggerId === triggerId &&
-                        ["running", "waiting"].includes(sessions.status(s.id)),
-                ),
-        () => changed("triggers"),
-    );
+    });
 
-    const api = createApi({
+    const local = createApi({
         store,
         auth,
         noAuth,
@@ -238,10 +254,24 @@ const start = async () => {
         sessions,
         hub,
         triggers,
-        groqUrl,
-        window: () => window,
+        accounts,
+        defaultModel,
+        remote: () => remote.state(),
+        desktop: {
+            pick: async (options) => {
+                const { filePaths } = window
+                    ? await dialog.showOpenDialog(window, options)
+                    : await dialog.showOpenDialog(options);
+                return filePaths;
+            },
+            openExternal: (url) => shell.openExternal(url),
+            trash: (path) => shell.trashItem(path),
+            reveal: (path) => shell.showItemInFolder(path),
+            terminals,
+        },
         changed,
     });
+    const api = remote.join(local);
     /** All that answers before someone is signed in. */
     const open = new Set<ApiMethod>(["getState", "signIn", "openExternal"]);
     ipcMain.handle(
@@ -256,7 +286,12 @@ const start = async () => {
         },
     );
 
-    protocol.handle(ARTEFACT_SCHEME, ({ url }) => serveArtefact(store, url));
+    protocol.handle(ARTEFACT_SCHEME, ({ url }) =>
+        serveArtefact(
+            async (id) => store.artefact(id)?.html ?? remote.artefact(id),
+            url,
+        ),
+    );
     createMenu((command) => {
         openWindow();
         push({ type: "command", command });
@@ -268,13 +303,20 @@ const start = async () => {
     hub.cli.refreshAccounts();
     hub.mcp.connectAll();
     void auth.check();
+    void accounts.claude.check();
     // Triggers act for the user: they wait for a sign-in, like the window.
-    if (noAuth || auth.user()) await triggers.listen();
+    if (noAuth || auth.user()) {
+        await triggers.listen();
+        void remote.connect();
+    }
     changed("state");
 
     app.on("before-quit", (event) => {
         triggers.close();
         sessions.closeAll();
+        terminals.closeAll();
+        for (const account of Object.values(accounts)) account.cancel();
+        remote.close();
         void hub.mcp.closeAll();
         if (!hub.browser.isOpen) return;
         // Chromium writes its sign-ins down as it closes: wait for it.

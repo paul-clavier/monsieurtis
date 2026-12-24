@@ -1,6 +1,7 @@
 import { mkdtempSync, readFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
+import { DatabaseSync } from "node:sqlite";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { Store } from "./store";
 import { nextRun, Triggers } from "./triggers";
@@ -31,12 +32,39 @@ const session = (title: string) =>
 
 describe("Store", () => {
     it("keeps secrets encrypted", () => {
-        store.setSecret("groq", "gsk_visible");
-        expect(store.secret("groq")).toBe("gsk_visible");
+        store.setSecret("openrouter", "sk-visible");
+        expect(store.secret("openrouter")).toBe("sk-visible");
         for (const file of [path, `${path}-wal`])
-            expect(readFileSync(file).includes("gsk_visible")).toBe(false);
-        store.setSecret("groq", null);
-        expect(store.secret("groq")).toBeNull();
+            expect(readFileSync(file).includes("sk-visible")).toBe(false);
+        store.setSecret("openrouter", null);
+        expect(store.secret("openrouter")).toBeNull();
+    });
+
+    it("keeps a webhook's address encrypted, an old one too", () => {
+        const id = store.addTrigger({
+            kind: "webhook",
+            name: "Deploy",
+            prompt: "",
+            folder: null,
+            profileId: "default",
+            enabled: true,
+            cron: null,
+            nextRunAt: null,
+            lastRunAt: null,
+            secret: "hook-visible",
+        });
+        store.close();
+        const old = new DatabaseSync(path);
+        old.exec("UPDATE triggers SET secret = 'hook-older'");
+        old.close();
+        store = new Store(path, cipher);
+        expect(store.triggers()[0]!.secret).toBe("hook-older");
+        store.close();
+        for (const word of ["hook-visible", "hook-older"])
+            expect(readFileSync(path).includes(word)).toBe(false);
+        store = new Store(path, cipher);
+        store.deleteTrigger(id);
+        expect(store.secret(`${id}:hook`)).toBeNull();
     });
 
     it("never puts a group inside itself", () => {
@@ -56,6 +84,25 @@ describe("Store", () => {
         store.deleteGroup(clients);
         expect(store.session(id)?.groupId).toBe(work);
         expect(store.groups().find((g) => g.id === inner)?.parentId).toBe(work);
+    });
+
+    it("groups artefacts, and keeps them when their group goes", () => {
+        const plan = store.addArtefact(session("Trip"), "Plan", "<p>");
+        const trips = store.addArtefactGroup("Trips");
+        const work = store.addArtefactGroup("Work");
+        store.moveArtefact(plan, work);
+        store.moveArtefact(plan, trips);
+        // One of the server's: it isn't kept here, its place is.
+        store.moveArtefact("remote", trips);
+        const inside = () => store.artefactGroups().map((g) => g.artefactIds);
+        expect(inside()).toEqual([[plan, "remote"], []]);
+        store.moveArtefact("remote", null);
+        store.deleteArtefactGroup(trips);
+        expect(inside()).toEqual([[]]);
+        expect(store.artefact(plan)?.title).toBe("Plan");
+        store.moveArtefact(plan, work);
+        store.deleteArtefact(plan);
+        expect(inside()).toEqual([[]]);
     });
 
     it("finds a session by its title and by what was said", () => {

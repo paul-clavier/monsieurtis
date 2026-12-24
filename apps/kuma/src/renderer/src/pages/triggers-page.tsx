@@ -2,7 +2,17 @@ import { act, useApi } from "#/api";
 import type { Deletion } from "#/blocks/confirm-delete";
 import { ConfirmDelete } from "#/blocks/confirm-delete";
 import { FolderField } from "#/blocks/folder-field";
+import { PlaceSelect, RemoteMark } from "#/blocks/place";
 import { ProfileSelect } from "#/blocks/profile-select";
+import {
+    AddButton,
+    Row,
+    RowAction,
+    RowDelete,
+    Rows,
+    Section,
+    Status,
+} from "#/blocks/rows";
 import { ScheduleField } from "#/blocks/schedule-field";
 import { useNavigation } from "#/hooks/navigation";
 import { Page } from "#/layouts/page";
@@ -23,23 +33,9 @@ import {
     FieldLabel,
 } from "@monsieurtis/ui/components/field";
 import { Input } from "@monsieurtis/ui/components/input";
-import {
-    Item,
-    ItemActions,
-    ItemContent,
-    ItemDescription,
-    ItemGroup,
-    ItemTitle,
-} from "@monsieurtis/ui/components/item";
 import { Switch } from "@monsieurtis/ui/components/switch";
 import { Textarea } from "@monsieurtis/ui/components/textarea";
-import {
-    CopyIcon,
-    PencilIcon,
-    PlayIcon,
-    PlusIcon,
-    Trash2Icon,
-} from "lucide-react";
+import { CopyIcon, PencilIcon, PlayIcon } from "lucide-react";
 import { useState } from "react";
 import { toast } from "sonner";
 
@@ -62,11 +58,12 @@ const inputOf = (trigger: Trigger): TriggerInput => ({
     profileId: trigger.profileId,
     enabled: trigger.enabled,
     cron: trigger.cron,
+    remote: trigger.remote,
 });
 
 export const TriggersPage = () => {
     const { go } = useNavigation();
-    const { data: triggers = [] } = useApi("listTriggers");
+    const { data: triggers } = useApi("listTriggers");
     const { data: state } = useApi("getState");
     const [editing, setEditing] = useState<TriggerInput | null>(null);
     const [deletion, setDeletion] = useState<Deletion | null>(null);
@@ -81,98 +78,88 @@ export const TriggersPage = () => {
     };
 
     const section = (title: string, kind: Trigger["kind"]) => (
-        <section className="flex flex-col gap-3">
-            <div className="flex items-center justify-between">
-                <h2 className="font-medium">{title}</h2>
-                <Button
-                    size="sm"
-                    variant="outline"
-                    onClick={() => setEditing(newTrigger(kind))}
-                >
-                    <PlusIcon /> New {kind}
-                </Button>
-            </div>
+        <Section
+            title={title}
+            action={
+                <AddButton onClick={() => setEditing(newTrigger(kind))}>
+                    New {kind}
+                </AddButton>
+            }
+        >
             {kind === "webhook" && state?.webhookError && (
                 <Alert variant="destructive">
                     <AlertDescription>{state.webhookError}</AlertDescription>
                 </Alert>
             )}
-            <ItemGroup className="gap-2">
+            <Rows empty={triggers && `No ${kind}s yet`}>
                 {triggers
-                    .filter((t) => t.kind === kind)
+                    ?.filter((t) => t.kind === kind)
                     .map((trigger) => (
-                        <Item key={trigger.id} variant="outline" size="sm">
-                            <ItemContent className="min-w-0">
-                                <ItemTitle>{trigger.name}</ItemTitle>
-                                <ItemDescription className="truncate">
+                        <Row
+                            key={trigger.id}
+                            name={trigger.name}
+                            status={
+                                <>
+                                    {trigger.remote && <RemoteMark />}
+                                    {!trigger.enabled && (
+                                        <Status tone="off">Off</Status>
+                                    )}
+                                </>
+                            }
+                            detail={
+                                <>
                                     {trigger.cron
                                         ? describeCron(trigger.cron)
                                         : trigger.url}
                                     {trigger.nextRunAt &&
                                         `, next ${dateTime(trigger.nextRunAt)}`}
-                                </ItemDescription>
-                            </ItemContent>
-                            <ItemActions>
-                                <Switch
-                                    aria-label={`${trigger.name} on`}
-                                    checked={trigger.enabled}
-                                    onCheckedChange={(enabled) =>
-                                        void act("saveTrigger", {
-                                            ...inputOf(trigger),
-                                            enabled,
-                                        })
-                                    }
+                                </>
+                            }
+                            onOpen={() => setEditing(inputOf(trigger))}
+                        >
+                            {trigger.url && (
+                                <RowAction
+                                    label="Copy address"
+                                    icon={CopyIcon}
+                                    onClick={() => void copy(trigger.url!)}
                                 />
-                                {trigger.url && (
-                                    <Button
-                                        size="icon-sm"
-                                        variant="ghost"
-                                        aria-label="Copy address"
-                                        onClick={() => void copy(trigger.url!)}
-                                    >
-                                        <CopyIcon />
-                                    </Button>
-                                )}
-                                <Button
-                                    size="icon-sm"
-                                    variant="ghost"
-                                    aria-label="Run now"
-                                    onClick={() => void run(trigger.id)}
-                                >
-                                    <PlayIcon />
-                                </Button>
-                                <Button
-                                    size="icon-sm"
-                                    variant="ghost"
-                                    aria-label="Edit"
-                                    onClick={() => setEditing(inputOf(trigger))}
-                                >
-                                    <PencilIcon />
-                                </Button>
-                                <Button
-                                    size="icon-sm"
-                                    variant="ghost"
-                                    className="text-destructive"
-                                    aria-label="Delete"
-                                    onClick={() =>
-                                        setDeletion({
-                                            title: `Delete "${trigger.name}"?`,
-                                            detail: "Its sessions are kept.",
-                                            run: () =>
-                                                act(
-                                                    "deleteTrigger",
-                                                    trigger.id,
-                                                ),
-                                        })
-                                    }
-                                >
-                                    <Trash2Icon />
-                                </Button>
-                            </ItemActions>
-                        </Item>
+                            )}
+                            <RowAction
+                                label="Run now"
+                                icon={PlayIcon}
+                                onClick={() => void run(trigger.id)}
+                            />
+                            <RowAction
+                                label="Edit"
+                                icon={PencilIcon}
+                                onClick={() => setEditing(inputOf(trigger))}
+                            />
+                            <Switch
+                                className="mx-2"
+                                aria-label={`${trigger.name} on`}
+                                checked={trigger.enabled}
+                                onCheckedChange={(enabled) =>
+                                    void act("saveTrigger", {
+                                        ...inputOf(trigger),
+                                        enabled,
+                                    })
+                                }
+                            />
+                            <RowDelete
+                                label="Delete"
+                                onClick={() =>
+                                    setDeletion({
+                                        title: `Delete "${trigger.name}"?`,
+                                        detail: "Its sessions are kept.",
+                                        run: () =>
+                                            act("deleteTrigger", trigger.id),
+                                    })
+                                }
+                            />
+                        </Row>
                     ))}
-            </ItemGroup>
-        </section>
+            </Rows>
+        </Section>
     );
 
     return (
@@ -255,10 +242,20 @@ const TriggerForm = ({
                     />
                 </Field>
                 <div className="flex flex-wrap gap-2">
-                    <FolderField
-                        folder={input.folder}
-                        onChange={(folder) => update({ folder })}
-                    />
+                    {!initial.id && (
+                        <PlaceSelect
+                            remote={input.remote ?? false}
+                            onChange={(remote) =>
+                                update({ remote, folder: null })
+                            }
+                        />
+                    )}
+                    {!input.remote && (
+                        <FolderField
+                            folder={input.folder}
+                            onChange={(folder) => update({ folder })}
+                        />
+                    )}
                     <ProfileSelect
                         value={input.profileId}
                         onChange={(profileId) => update({ profileId })}
