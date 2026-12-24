@@ -1,4 +1,4 @@
-import { setupQueryOptions } from "@/api/setups";
+import { setupDescendantsQueryOptions, setupQueryOptions } from "@/api/setups";
 import { SetupMeta } from "@/blocks/components/setup-meta";
 import { SetupPreview } from "@/blocks/components/setup-preview";
 import { TagChips } from "@/blocks/components/tag-chips";
@@ -12,9 +12,12 @@ import {
     unitLabel,
     useI18n,
 } from "@/i18n/i18n";
+import { sumDurations } from "@/utils/format";
+import { layOutSubRecipes } from "@/utils/sub-recipes";
 import type {
     Setup,
     SetupRelations,
+    SetupWithIngredientsAndBlocks,
 } from "@monsieurtis/linlin-interfaces/domain/setup.entity";
 import { useAuth } from "@monsieurtis/ory-react";
 import {
@@ -86,8 +89,7 @@ const BookSection = ({
 );
 
 /** A sub-recipe written out: its ingredients, then its own write-up. */
-const SubRecipeSection = ({ subSetupId }: { subSetupId: string }) => {
-    const { data: sub } = useSuspenseQuery(setupQueryOptions(subSetupId));
+const SubRecipeSection = ({ sub }: { sub: SetupWithIngredientsAndBlocks }) => {
     const { t } = useI18n();
     const texts = sub.blocks.filter((block) => block.kind === "text");
     const nested = sub.blocks.flatMap((block) =>
@@ -137,13 +139,17 @@ const SubRecipeSection = ({ subSetupId }: { subSetupId: string }) => {
 
 /**
  * The write-up, laid out like a recipe book: each sub-recipe with its
- * ingredients alongside, text sections in between. The setup's own
- * ingredients go alongside its first text section.
+ * ingredients alongside, text sections in between. Sub-recipes of
+ * sub-recipes come first, and a sub-recipe used in several places is written
+ * out once (`layOutSubRecipes`). The setup's own ingredients go alongside its
+ * first text section.
  */
 const BookBody = ({
     setup,
+    subRecipesBefore,
 }: {
     setup: SetupWithIngredients & Pick<SetupRelations, "blocks">;
+    subRecipesBefore: Map<string, SetupWithIngredientsAndBlocks[]>;
 }) => {
     const { t } = useI18n();
     const firstText = setup.blocks.find((block) => block.kind === "text");
@@ -167,10 +173,9 @@ const BookBody = ({
                         <p className="book-text">{block.body}</p>
                     </BookSection>
                 ) : (
-                    <SubRecipeSection
-                        key={block.id}
-                        subSetupId={block.subSetupId}
-                    />
+                    (subRecipesBefore.get(block.id) ?? []).map((sub) => (
+                        <SubRecipeSection key={sub.id} sub={sub} />
+                    ))
                 ),
             )}
             {setup.blocks.length === 0 && setup.ingredients.length === 0 && (
@@ -199,6 +204,10 @@ const sourceHost = (url: string | null): string | null => {
 export const SetupDetailPage = () => {
     const { setupId } = route.useParams();
     const { data: setup } = useSuspenseQuery(setupQueryOptions(setupId));
+    const { data: descendants } = useSuspenseQuery(
+        setupDescendantsQueryOptions(setupId),
+    );
+    const subRecipes = layOutSubRecipes(setup.blocks, descendants);
     const { user } = useAuth();
     const isOwner = user?.sub === setup.ownerId;
     const { t } = useI18n();
@@ -274,7 +283,11 @@ export const SetupDetailPage = () => {
                         </a>
                     )}
                     <SetupMeta
-                        setup={setup}
+                        setup={{
+                            ...sumDurations([setup, ...subRecipes.all]),
+                            capacity: setup.capacity,
+                        }}
+                        withSubRecipes={subRecipes.all.length > 0}
                         componentCount={setup.subSetups.length}
                         className="justify-center"
                     />
@@ -289,7 +302,10 @@ export const SetupDetailPage = () => {
                 </header>
 
                 <div className="mt-10 flex flex-col gap-10">
-                    <BookBody setup={setup} />
+                    <BookBody
+                        setup={setup}
+                        subRecipesBefore={subRecipes.before}
+                    />
                     <PhotoGallery
                         setupId={setup.id}
                         label={setup.label}

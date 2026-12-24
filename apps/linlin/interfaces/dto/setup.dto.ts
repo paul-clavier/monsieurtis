@@ -66,6 +66,8 @@ export interface SetupCreateDTO {
     label: string;
     cookingDuration: number;
     heatingDuration: number;
+    /** Waiting time (resting, chilling…). Omitted: none. */
+    restDuration?: number;
     capacity: number | null;
     /** Omitted on a nested new sub-setup: inherits its parent's visibility. */
     isPublic?: boolean;
@@ -153,6 +155,12 @@ export const SetupCreate = z.object({
         .number("Enter a duration")
         .int()
         .min(0, "A duration cannot be negative"),
+    // Optional, no default: a PATCH that leaves it out must keep it.
+    restDuration: z
+        .number("Enter a duration")
+        .int()
+        .min(0, "A duration cannot be negative")
+        .optional(),
     capacity: z.number().int().min(1, "Serves at least one").nullable(),
     isPublic: z.boolean().optional(),
     isRoot: z.boolean().optional(),

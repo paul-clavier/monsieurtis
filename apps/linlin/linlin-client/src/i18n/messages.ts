@@ -56,6 +56,8 @@ export const en = {
     meta: {
         cookingDuration: "Cooking duration",
         heatingDuration: "Heating duration",
+        restDuration: "Rest time",
+        withSubRecipes: (label: string) => `${label}, sub-recipes included`,
         serves: "Serves",
         servesCount: (count: number) => `serves ${count}`,
         components: "Components",
@@ -167,6 +169,7 @@ export const en = {
             "Sweat the onions, add the tomatoes, let it bubble gently…",
         cookingShort: "Cooking",
         heatingShort: "Heating",
+        restShort: "Rest",
         minutes: "min",
         serves: "Serves",
         source: "Source",
@@ -343,6 +346,15 @@ export const en = {
         edit: "Edit",
         save: "Save",
         print: "Print",
+        copyText: "Copy as text",
+        copied: "Copied: paste it in a message",
+        copyFailed: "Could not copy",
+        text: {
+            cooking: (duration: string) => `${duration} hands-on`,
+            heating: (duration: string) => `${duration} on the heat`,
+            rest: (duration: string) => `${duration} resting`,
+            steps: "To cook",
+        },
         delete: "Delete",
         deleteTitle: (name: string) => `Delete ${name}?`,
         deleteDescription:
@@ -361,6 +373,8 @@ export const en = {
         for: "For",
         openSetup: "Open the setup",
         markDone: (label: string) => `${label} is done`,
+        reorder: (label: string) => `Move ${label}`,
+        left: "Left to do",
         noSetups: "None of its setups can be read anymore.",
     },
     errorPage: {
@@ -448,6 +462,8 @@ const fr: Messages = {
     meta: {
         cookingDuration: "Durée de préparation",
         heatingDuration: "Durée de cuisson",
+        restDuration: "Temps de repos",
+        withSubRecipes: (label: string) => `${label}, sous-recettes comprises`,
         serves: "Portions",
         servesCount: (count: number) =>
             `${count} ${count === 1 ? "personne" : "personnes"}`,
@@ -562,6 +578,7 @@ const fr: Messages = {
             "Faire suer les oignons, ajouter les tomates, laisser mijoter…",
         cookingShort: "Préparation",
         heatingShort: "Cuisson",
+        restShort: "Repos",
         minutes: "min",
         serves: "Portions",
         source: "Source",
@@ -739,6 +756,15 @@ const fr: Messages = {
         edit: "Modifier",
         save: "Enregistrer",
         print: "Imprimer",
+        copyText: "Copier en texte",
+        copied: "Copié : à coller dans un message",
+        copyFailed: "Impossible de copier",
+        text: {
+            cooking: (duration: string) => `${duration} de préparation`,
+            heating: (duration: string) => `${duration} de cuisson`,
+            rest: (duration: string) => `${duration} de repos`,
+            steps: "À préparer",
+        },
         delete: "Supprimer",
         deleteTitle: (name: string) => `Supprimer ${name} ?`,
         deleteDescription:
@@ -757,6 +783,8 @@ const fr: Messages = {
         for: "Pour",
         openSetup: "Ouvrir la recette",
         markDone: (label: string) => `${label} est prête`,
+        reorder: (label: string) => `Déplacer ${label}`,
+        left: "Reste à faire",
         noSetups: "Aucune de ses recettes n’est plus lisible.",
     },
     errorPage: {

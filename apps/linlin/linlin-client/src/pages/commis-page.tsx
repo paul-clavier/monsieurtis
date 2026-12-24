@@ -15,9 +15,10 @@ export const CommisPage = () => {
     const { data: tambouilles } = useSuspenseQuery(tambouillesQueryOptions());
     const create = useCreateTambouille();
 
+    // Side by side from lg up: the new cook-up, then the past ones.
     return (
-        <div className="mx-auto flex max-w-5xl flex-col gap-6">
-            <article className="surface sheet flex flex-col gap-6">
+        <div className="grid items-start gap-6 lg:grid-cols-[minmax(0,3fr)_minmax(0,2fr)]">
+            <article className="surface sheet flex min-w-0 flex-col gap-6">
                 <header className="flex flex-col gap-2">
                     <p className="eyebrow">{t.commis.eyebrow}</p>
                     <h1 className="heading">{t.commis.title}</h1>
@@ -49,7 +50,7 @@ export const CommisPage = () => {
                     />
                 </section>
             </article>
-            <section className="surface sheet flex flex-col gap-4">
+            <section className="surface sheet flex min-w-0 flex-col gap-4">
                 <h2 className="form-section-title mb-0">
                     {t.commis.listTitle}
                 </h2>

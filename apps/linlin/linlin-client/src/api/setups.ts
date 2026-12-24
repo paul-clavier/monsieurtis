@@ -8,6 +8,7 @@ import type {
     Setup,
     SetupRelations,
     SetupVisibility,
+    SetupWithIngredientsAndBlocks,
 } from "@monsieurtis/linlin-interfaces/domain/setup.entity";
 import type {
     Tag,
@@ -117,6 +118,16 @@ export const setupQueryOptions = (id: string) =>
         queryFn: () =>
             request<Setup & SetupRelations>(
                 `/setups/${id}${toQueryString({ include: DETAIL_INCLUDE })}`,
+            ),
+    });
+
+/** Every readable sub-setup of `id`, at any depth, each once. */
+export const setupDescendantsQueryOptions = (id: string) =>
+    queryOptions({
+        queryKey: [...setupKeys.detail(id), "descendants"] as const,
+        queryFn: () =>
+            request<SetupWithIngredientsAndBlocks[]>(
+                `/setups/${id}/descendants`,
             ),
     });
 
