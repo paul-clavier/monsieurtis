@@ -66,11 +66,15 @@ export interface SetupCreateDTO {
     label: string;
     cookingDuration: number;
     heatingDuration: number;
+    /** Waiting time (resting, chilling…). Omitted: none. */
+    restDuration?: number;
     capacity: number | null;
     /** Omitted on a nested new sub-setup: inherits its parent's visibility. */
     isPublic?: boolean;
     /** A dish of its own. Omitted: true for a top-level setup, false for a nested new sub-setup. */
     isRoot?: boolean;
+    /** Where the recipe comes from. Omitted or `null`: nowhere. */
+    sourceUrl?: string | null;
     tagNames: string[];
     ingredients: SetupIngredientDTO[];
     /**
@@ -87,6 +91,14 @@ export interface SetupCreateInput extends Omit<
     ingredients?: SetupIngredientDTO[];
     blocks?: SetupBlockInput[];
 }
+
+/** Where a recipe comes from: an http(s) link. */
+const SourceUrl = z
+    .url({
+        protocol: /^https?$/,
+        message: "Enter a link starting with https://",
+    })
+    .max(2000);
 
 export const SetupTextBlock = z.object({
     kind: z.literal("text"),
@@ -143,9 +155,16 @@ export const SetupCreate = z.object({
         .number("Enter a duration")
         .int()
         .min(0, "A duration cannot be negative"),
+    // Optional, no default: a PATCH that leaves it out must keep it.
+    restDuration: z
+        .number("Enter a duration")
+        .int()
+        .min(0, "A duration cannot be negative")
+        .optional(),
     capacity: z.number().int().min(1, "Serves at least one").nullable(),
     isPublic: z.boolean().optional(),
     isRoot: z.boolean().optional(),
+    sourceUrl: SourceUrl.nullable().optional(),
     tagNames: z.array(TagName),
     ingredients: SetupIngredients.default([]),
     get blocks(): z.ZodDefault<z.ZodType<SetupBlockDTO[], SetupBlockInput[]>> {

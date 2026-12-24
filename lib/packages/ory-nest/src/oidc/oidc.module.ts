@@ -7,12 +7,24 @@ import {
 } from "@monsieurtis/ory";
 
 import { OidcAuthGuard } from "./oidc-auth.guard";
-import { ACCESS_TOKEN_VERIFIER } from "./oidc.tokens";
+import { ACCESS_TOKEN_VERIFIER, DEFAULT_CLIENT_IDS } from "./oidc.tokens";
 
-export type OidcModuleOptions = AccessTokenVerifierOptions;
+export interface OidcModuleOptions extends Omit<
+    AccessTokenVerifierOptions,
+    "clientId"
+> {
+    /** The API's own OAuth client: its tokens are accepted on every route. */
+    clientId: string;
+    /**
+     * Other clients, whose tokens are accepted only on the routes that name
+     * them with `@AcceptClients()` (and not on the others).
+     */
+    routeClientIds?: readonly string[];
+}
 
 /**
- * Makes the API a resource server for one Hydra client.
+ * Makes the API a resource server for its Hydra client, and optionally for
+ * other clients on the routes marked `@AcceptClients()`.
  *
  * Registers {@link OidcAuthGuard} globally: every request carrying
  * `Authorization: Bearer <jwt>` gets `request.user` populated, requests
@@ -25,8 +37,15 @@ export class OidcModule {
         const providers: Provider[] = [
             {
                 provide: ACCESS_TOKEN_VERIFIER,
-                useValue: createAccessTokenVerifier(options),
+                useValue: createAccessTokenVerifier({
+                    ...options,
+                    clientId: [
+                        options.clientId,
+                        ...(options.routeClientIds ?? []),
+                    ],
+                }),
             },
+            { provide: DEFAULT_CLIENT_IDS, useValue: [options.clientId] },
             { provide: APP_GUARD, useClass: OidcAuthGuard },
         ];
         return {

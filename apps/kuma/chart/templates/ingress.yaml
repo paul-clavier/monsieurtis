@@ -1,0 +1,20 @@
+# Cloudflare Tunnel → Traefik → this route.
+apiVersion: traefik.io/v1alpha1
+kind: IngressRoute
+metadata:
+  name: kuma
+  labels:
+    {{- include "kuma.labels" . | nindent 4 }}
+spec:
+  entryPoints:
+    {{- toYaml .Values.ingress.entryPoints | nindent 4 }}
+  routes:
+    - match: Host(`{{ .Values.host }}.{{ .Values.domain }}`) && (PathPrefix(`/webhooks/`) || PathPrefix(`/routines/`))
+      kind: Rule
+      {{- with .Values.ingress.middlewares }}
+      middlewares:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
+      services:
+        - name: kuma-gateway
+          port: 80

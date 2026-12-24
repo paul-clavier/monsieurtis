@@ -1,0 +1,315 @@
+@import "../../../../../lib/ui/styles/globals.css";
+@source "../../../../../lib/ui/components/**/*.{ts,tsx}";
+
+/* A desktop app: the system's font everywhere, and no web fonts to fetch. */
+@theme inline {
+    --font-sans:
+        ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif;
+    --font-ui: var(--font-sans);
+    --font-mono: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+    --text-sm: 0.8125rem;
+    --text-sm--line-height: 1.25rem;
+    --shadow-xs: 0 0 #0000;
+    --color-attention: var(--attention);
+    --color-bubble: var(--bubble);
+    --color-paw: var(--paw);
+    --color-raised: var(--raised);
+}
+
+/*
+ * Two themes, and a colour for each (`utils/theme.ts`). Neutral is the shared
+ * library's own greys. The others are one palette, turned to another hue.
+ * The pink of the paw pad (attention) is kept for what waits for the user.
+ */
+:root {
+    --font-ui: ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif;
+    color-scheme: light;
+
+    --attention: oklch(0.52 0.13 5);
+    --bubble: oklch(0.94 0 0);
+    --paw: oklch(0.205 0 0);
+    --raised: oklch(1 0 0);
+}
+
+.dark {
+    color-scheme: dark;
+
+    --attention: oklch(0.77 0.1 5);
+    --bubble: oklch(0.269 0 0);
+    --paw: oklch(0.922 0 0);
+    --raised: oklch(0.371 0 0);
+}
+
+/* The sidebar is dark in both themes. */
+:root,
+.dark {
+    --sidebar: oklch(0.205 0 0);
+    --sidebar-foreground: oklch(0.985 0 0);
+    --sidebar-primary: oklch(0.922 0 0);
+    --sidebar-primary-foreground: oklch(0.205 0 0);
+    --sidebar-accent: oklch(0.269 0 0);
+    --sidebar-accent-foreground: oklch(0.985 0 0);
+    --sidebar-border: oklch(1 0 0 / 10%);
+    --sidebar-ring: oklch(0.556 0 0);
+}
+
+/* Kuma's jacket and trousers: ink, off-white, lilac. */
+[data-color="pink"] {
+    --hue: 305;
+    --ink: 292;
+    --tint: 1;
+    --strong: oklch(0.29 0.055 290);
+    --soft: oklch(0.87 0.045 308);
+}
+[data-color="blue"] {
+    --hue: 250;
+    --ink: 258;
+    --tint: 1.7;
+    --strong: oklch(0.45 0.15 258);
+    --soft: oklch(0.8 0.1 250);
+}
+[data-color="orange"] {
+    --hue: 60;
+    --ink: 50;
+    --tint: 1.6;
+    --strong: oklch(0.47 0.11 48);
+    --soft: oklch(0.8 0.11 60);
+}
+[data-color="green"] {
+    --hue: 150;
+    --ink: 158;
+    --tint: 1.6;
+    --strong: oklch(0.42 0.09 155);
+    --soft: oklch(0.82 0.11 152);
+}
+[data-color="red"] {
+    --hue: 20;
+    --ink: 20;
+    --tint: 1.6;
+    --strong: oklch(0.45 0.15 23);
+    --soft: oklch(0.78 0.11 20);
+}
+/* Eggshell when light. */
+[data-color="yellow"] {
+    --hue: 92;
+    --ink: 82;
+    --tint: 2;
+    --strong: oklch(0.42 0.075 80);
+    --soft: oklch(0.88 0.12 95);
+}
+
+:root:not([data-color="neutral"]) {
+    --background: oklch(0.982 calc(0.005 * var(--tint)) var(--hue));
+    --foreground: oklch(0.22 calc(0.022 * var(--tint)) var(--ink));
+    --card: oklch(1 0 0);
+    --card-foreground: var(--foreground);
+    --popover: oklch(1 0 0);
+    --popover-foreground: var(--foreground);
+    --primary: var(--strong);
+    --primary-foreground: oklch(0.98 calc(0.006 * var(--tint)) var(--hue));
+    --secondary: oklch(0.94 calc(0.014 * var(--tint)) var(--hue));
+    --secondary-foreground: var(--foreground);
+    --muted: oklch(0.95 calc(0.011 * var(--tint)) var(--hue));
+    --muted-foreground: oklch(0.49 calc(0.028 * var(--tint)) var(--ink));
+    --accent: oklch(0.935 calc(0.018 * var(--tint)) var(--hue));
+    --accent-foreground: var(--foreground);
+    --destructive: oklch(0.53 0.2 26);
+    --border: oklch(0.905 calc(0.012 * var(--tint)) var(--hue));
+    --input: oklch(0.83 calc(0.02 * var(--tint)) var(--hue));
+    --ring: oklch(0.56 calc(0.11 * var(--tint)) var(--hue));
+    --attention: oklch(0.52 0.13 5);
+    --bubble: oklch(0.915 calc(0.027 * var(--tint)) var(--hue));
+    --paw: var(--strong);
+    --raised: oklch(1 0 0);
+}
+
+:root:not([data-color="neutral"]).dark,
+:root:not([data-color="neutral"]) .dark {
+    color-scheme: dark;
+
+    --background: oklch(0.215 calc(0.014 * var(--tint)) var(--ink));
+    --foreground: oklch(0.94 calc(0.008 * var(--tint)) var(--hue));
+    --card: oklch(0.252 calc(0.022 * var(--tint)) var(--ink));
+    --popover: oklch(0.27 calc(0.024 * var(--tint)) var(--ink));
+    --primary: oklch(0.93 calc(0.014 * var(--tint)) var(--hue));
+    --primary-foreground: oklch(0.2 calc(0.02 * var(--tint)) var(--ink));
+    --secondary: oklch(0.31 calc(0.02 * var(--tint)) var(--ink));
+    --muted: oklch(0.285 calc(0.018 * var(--tint)) var(--ink));
+    --muted-foreground: oklch(0.73 calc(0.02 * var(--tint)) var(--hue));
+    --accent: oklch(0.33 calc(0.024 * var(--tint)) var(--ink));
+    --destructive: oklch(0.73 0.15 22);
+    --border: oklch(1 0 0 / 9%);
+    --input: oklch(1 0 0 / 18%);
+    --ring: oklch(0.72 calc(0.1 * var(--tint)) var(--hue));
+    --attention: oklch(0.77 0.1 5);
+    --bubble: oklch(0.335 calc(0.035 * var(--tint)) var(--ink));
+    --paw: var(--soft);
+    --raised: oklch(0.42 calc(0.03 * var(--tint)) var(--ink));
+
+    --card-foreground: var(--foreground);
+    --popover-foreground: var(--foreground);
+    --secondary-foreground: var(--foreground);
+    --accent-foreground: var(--foreground);
+}
+
+:root:not([data-color="neutral"]),
+:root:not([data-color="neutral"]) .dark {
+    --sidebar: oklch(0.175 calc(0.014 * var(--tint)) var(--ink));
+    --sidebar-foreground: oklch(0.93 calc(0.01 * var(--tint)) var(--hue));
+    --sidebar-primary: oklch(0.93 calc(0.014 * var(--tint)) var(--hue));
+    --sidebar-primary-foreground: oklch(
+        0.2 calc(0.02 * var(--tint)) var(--ink)
+    );
+    --sidebar-accent: oklch(0.27 calc(0.02 * var(--tint)) var(--ink));
+    --sidebar-accent-foreground: oklch(
+        0.97 calc(0.006 * var(--tint)) var(--hue)
+    );
+    --sidebar-border: oklch(1 0 0 / 9%);
+    --sidebar-ring: oklch(0.72 calc(0.1 * var(--tint)) var(--hue));
+}
+
+/* Fields are white on the page's colour. */
+:root:not(.dark)
+    :is(
+        [data-slot="input"],
+        [data-slot="textarea"],
+        [data-slot="native-select"]
+    ) {
+    background: var(--card);
+}
+
+[data-slot="select-trigger"] > svg,
+[data-slot="native-select-icon"] {
+    opacity: 1;
+    color: var(--muted-foreground);
+}
+
+[data-slot="field-group"] {
+    gap: 1.25rem;
+}
+[data-slot="field"][data-orientation="vertical"] {
+    gap: 0.5rem;
+}
+
+/* What is open is an off-white band, as on the jacket. */
+[data-sidebar="menu-button"][data-active="true"],
+[data-sidebar="menu-sub-button"][data-active="true"] {
+    --muted-foreground: oklch(0.47 0 0);
+    --attention: oklch(0.52 0.13 5);
+    --destructive: oklch(0.53 0.2 26);
+    --paw: var(--strong, oklch(0.205 0 0));
+    background: var(--sidebar-primary);
+    color: var(--sidebar-primary-foreground);
+}
+
+html,
+body,
+#app {
+    height: 100%;
+    overflow: hidden;
+}
+
+body {
+    font-family: var(--font-ui);
+    font-size: 14px;
+    user-select: none;
+    -webkit-font-smoothing: antialiased;
+}
+
+/* The window has no title bar: its top edge moves it. */
+.drag {
+    -webkit-app-region: drag;
+}
+.drag :is(button, a, input, [role="button"]),
+.no-drag {
+    -webkit-app-region: no-drag;
+}
+
+.selectable {
+    user-select: text;
+}
+
+.markdown {
+    font-size: 0.9375rem;
+    line-height: 1.65;
+    overflow-wrap: anywhere;
+}
+.markdown > * + * {
+    margin-top: 0.75rem;
+}
+.markdown :is(h1, h2, h3, h4) {
+    font-weight: 600;
+    margin-top: 1.25rem;
+}
+.markdown h1 {
+    font-size: 1.2rem;
+}
+.markdown h2 {
+    font-size: 1.1rem;
+}
+.markdown ul {
+    list-style: disc;
+    padding-left: 1.4rem;
+}
+.markdown ol {
+    list-style: decimal;
+    padding-left: 1.4rem;
+}
+.markdown a {
+    text-decoration: underline;
+    text-underline-offset: 3px;
+}
+.markdown code {
+    font-family: var(--font-mono);
+    font-size: 0.85em;
+    background: var(--muted);
+    border-radius: 4px;
+    padding: 0.1em 0.35em;
+}
+.markdown pre {
+    background: var(--muted);
+    border-radius: var(--radius);
+    padding: 0.75rem 1rem;
+    line-height: 1.5;
+    overflow-x: auto;
+}
+.markdown pre code {
+    background: none;
+    padding: 0;
+}
+.markdown blockquote {
+    border-left: 2px solid var(--border);
+    padding-left: 0.75rem;
+    color: var(--muted-foreground);
+}
+.markdown table {
+    display: block;
+    overflow-x: auto;
+    font-size: 0.9em;
+}
+.markdown th {
+    font-weight: 500;
+    color: var(--muted-foreground);
+}
+.markdown li::marker {
+    color: var(--muted-foreground);
+}
+.markdown li + li {
+    margin-top: 0.25rem;
+}
+.markdown :is(th, td) {
+    border-bottom: 1px solid var(--border);
+    padding: 0.4rem 1.5rem 0.4rem 0;
+    text-align: left;
+}
+
+@media (prefers-reduced-motion: reduce) {
+    *,
+    ::before,
+    ::after {
+        transition-duration: 0.01ms !important;
+    }
+    [data-state] {
+        animation-duration: 0.01ms !important;
+    }
+}

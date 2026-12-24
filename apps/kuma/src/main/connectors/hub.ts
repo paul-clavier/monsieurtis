@@ -1,0 +1,779 @@
+/**
+ * Every tool of a session goes through here: which ones it is offered, and
+ * whether each call runs, asks the user first, or is refused.
+ */
+import { modeOf } from "#shared/access";
+import {
+    checkLocalTool,
+    readLocalTools,
+    toArguments,
+    toVariables,
+    writeLocalTool,
+} from "#shared/local-tools";
+import type { Connector, LocalTool, Profile, ToolMode } from "#shared/types";
+import { randomUUID } from "node:crypto";
+import { writeFileSync } from "node:fs";
+import { basename, isAbsolute, join, resolve } from "node:path";
+import {
+    decideFile,
+    hasSkill,
+    isInside,
+    realPath,
+    sideChatProfile,
+} from "../grants";
+import { protectedPaths } from "../laptop-logins";
+import { expandHome, paths } from "../paths";
+import { sandboxProfile, sandboxShell } from "../sandbox";
+import type { Skills } from "../skills";
+import type { Store, StoredSession } from "../store";
+import { BrowserConnector } from "./browser";
+import { CliConnectors } from "./cli";
+import { McpConnectors } from "./mcp";
+import { runCommand } from "./run-command";
+import type {
+    AgentTool,
+    HostedConnector,
+    HostedTool,
+    ToolContext,
+} from "./types";
+import { objectSchema, text } from "./types";
+
+export type Ask = (question: {
+    session: StoredSession;
+    title: string;
+    detail: string;
+    /** What "Allow for this session" remembers. */
+    key: string;
+    /** Asked before any call of the same message has run. */
+    first?: boolean;
+    signal: AbortSignal;
+}) => Promise<boolean>;
+
+/** What an approval shows: past this, the user would not see it all. */
+const MAX_REVIEW = 10_000;
+
+const DENIED = "The user declined this. Don't try it another way.";
+
+export interface App {
+    name: string;
+    connected: boolean;
+}
+
+/** Above this, tools of MCP servers are searched: some models take 128 at most. */
+const MAX_DECLARED_MCP_TOOLS = 20;
+
+/**
+ * In a sandbox, commands run as a user of their own: they can write in the
+ * session's folder, and look into neither Pi nor what it was started with.
+ */
+const SANDBOX_SHELL = [
+    "setpriv",
+    "--reuid=agent",
+    "--regid=agent",
+    "--init-groups",
+    "--no-new-privs",
+    "--inh-caps=-all",
+];
+
+const FILE_TOOLS: Record<string, "read" | "change"> = {
+    read: "read",
+    ls: "read",
+    grep: "read",
+    find: "read",
+    write: "change",
+    edit: "change",
+};
+
+const FILES: Connector = {
+    id: "files",
+    type: "builtin",
+    name: "Files",
+    description: "The session's folder. Asks before going outside it",
+    status: "ready",
+    detail: null,
+    removable: false,
+    tools: [
+        {
+            name: "read",
+            label: "Read files",
+            description: "Read, list and search",
+            access: "read",
+            defaultMode: "on",
+        },
+        {
+            name: "change",
+            label: "Change files",
+            description: "Create and edit",
+            access: "write",
+            defaultMode: "ask",
+        },
+    ],
+};
+
+const TERMINAL: Connector = {
+    id: "terminal",
+    type: "builtin",
+    name: "Terminal",
+    description: "Shell commands",
+    status: "ready",
+    detail: null,
+    removable: false,
+    tools: [
+        {
+            name: "run",
+            label: "Run commands",
+            description: "Any shell command",
+            access: "write",
+            defaultMode: "ask",
+        },
+    ],
+};
+
+export class ConnectorHub {
+    readonly mcp: McpConnectors;
+    readonly cli: CliConnectors;
+    readonly browser: BrowserConnector;
+    private readonly hasTerminal: boolean;
+
+    constructor(
+        private readonly store: Store,
+        private readonly skills: Skills,
+        private readonly ask: Ask,
+        private readonly changed: (
+            topic: "connectors" | "artefacts" | "memories" | "localTools",
+        ) => void,
+        private readonly options: {
+            openExternal: (url: string) => Promise<void>;
+            /** Sessions run in sandboxes of their own, away from Kuma. */
+            sandboxes: boolean;
+            mockKeychain: boolean;
+        },
+    ) {
+        this.hasTerminal = options.sandboxes || process.platform === "darwin";
+        this.browser = new BrowserConnector(
+            () => changed("connectors"),
+            options.mockKeychain,
+        );
+        this.mcp = new McpConnectors(
+            store,
+            () => changed("connectors"),
+            options.openExternal,
+        );
+        this.cli = new CliConnectors(store, () => changed("connectors"));
+    }
+
+    /** What a session may do. */
+    profile(session: StoredSession): Profile {
+        const profile = this.store.profile(session.profileId);
+        return session.parentId ? sideChatProfile(profile) : profile;
+    }
+
+    list(): Connector[] {
+        return [
+            FILES,
+            ...(this.hasTerminal ? [TERMINAL] : []),
+            ...this.hosted().map((c) => c.info),
+        ];
+    }
+
+    async remove(id: string) {
+        await this.mcp.remove(id);
+        this.cli.remove(id);
+        this.store.deleteConnector(id);
+        this.changed("connectors");
+    }
+
+    // ---- what a session is offered -----------------------------------------
+
+    /** Names of Pi's own tools this profile grants. */
+    piTools(profile: Profile): string[] {
+        const files = Object.entries(FILE_TOOLS)
+            .filter(([, grant]) => modeOf(profile, FILES, grant) !== "off")
+            .map(([name]) => name);
+        return this.terminalMode(profile) === "off"
+            ? files
+            : [...files, "bash"];
+    }
+
+    /** The connectors' tools that this profile grants. */
+    private granted(
+        profile: Profile,
+    ): { connector: Connector; tool: HostedTool }[] {
+        const used = new Set([
+            ...this.piTools(profile),
+            ...this.ownTools(profile).map((t) => t.name),
+        ]);
+        return this.hosted()
+            .flatMap(({ info, tools }) =>
+                tools.map((tool) => ({ connector: info, tool })),
+            )
+            .filter(({ connector, tool }) => {
+                const granted = tool.grants.some(
+                    (g) => modeOf(profile, connector, g) !== "off",
+                );
+                // Two servers may give tools the same name: the first stays.
+                if (!granted || used.has(tool.name)) return false;
+                used.add(tool.name);
+                return true;
+            });
+    }
+
+    agentTools(session: StoredSession): {
+        tools: AgentTool[];
+        /** What runs the terminal's commands. Null: no terminal. */
+        shell: string[] | null;
+    } {
+        const profile = this.profile(session);
+        const granted = this.granted(profile);
+        const fromServers = granted.filter((t) => t.connector.type === "mcp");
+        const defer = fromServers.length > MAX_DECLARED_MCP_TOOLS;
+        const describe = (tool: HostedTool, deferred: boolean): AgentTool => ({
+            name: tool.name,
+            label: tool.label,
+            description: tool.description,
+            parameters: tool.parameters,
+            deferred,
+        });
+        return {
+            tools: [
+                ...granted.map(({ connector, tool }) =>
+                    describe(tool, defer && connector.type === "mcp"),
+                ),
+                ...this.ownTools(profile).map((t) => describe(t, false)),
+            ],
+            shell: this.shell(session, profile),
+        };
+    }
+
+    /** The apps of this profile, for the model to know where to look. */
+    apps(profile: Profile): App[] {
+        const granted = this.granted(profile);
+        return this.hosted()
+            .map((c) => c.info)
+            .filter(
+                (c) =>
+                    c.type !== "builtin" &&
+                    (profile.connectors[c.id]?.enabled ?? profile.includeAll),
+            )
+            .map(({ id, name, status }) => ({
+                name,
+                connected:
+                    status === "ready" &&
+                    granted.some((t) => t.connector.id === id),
+            }));
+    }
+
+    // ---- calls -------------------------------------------------------------
+
+    async call(
+        name: string,
+        args: Record<string, unknown>,
+        context: ToolContext,
+    ): Promise<string> {
+        const { session, signal } = context;
+        const profile = this.profile(session);
+        const own = this.ownTools(profile).find((t) => t.name === name);
+        if (own) return own.run(args, context);
+
+        const found = this.granted(profile).find((t) => t.tool.name === name);
+        if (!found) throw new Error("This tool isn't available any more.");
+        const { connector, tool } = found;
+        const grant = tool.grantFor(args);
+        const mode = modeOf(profile, connector, grant);
+        if (mode === "off") throw new Error("Not allowed in this profile.");
+        context = { ...context, grant: profile.connectors[connector.id] };
+        await tool.check?.(args, context);
+        if (
+            (mode === "ask" || tool.alwaysAsk) &&
+            !(await this.ask({
+                session,
+                title: tool.label,
+                detail: tool.describe(args, session),
+                // A key of its own: one answer never covers the next call.
+                key: tool.alwaysAsk ? randomUUID() : `${connector.id}:${grant}`,
+                signal,
+            }))
+        )
+            throw new Error(DENIED);
+        return tool.run(args, context);
+    }
+
+    /** Decides for a tool Pi runs itself. Returns why not, or null. */
+    async authorize(
+        name: string,
+        args: Record<string, unknown>,
+        { session, folder, signal }: ToolContext,
+    ): Promise<string | null> {
+        const profile = this.profile(session);
+
+        if (name === "bash") {
+            const mode = this.terminalMode(profile);
+            if (mode === "off") return "Not allowed in this profile.";
+            // The profile may have changed since the session started.
+            this.shell(session, profile);
+            if (mode === "on") return null;
+            const allowed = await this.ask({
+                session,
+                title: "Run a command",
+                detail: String(args.command),
+                key: "terminal:run",
+                first: true,
+                signal,
+            });
+            return allowed ? null : DENIED;
+        }
+
+        // It only looks among the tools the profile grants.
+        if (name === "tool_search") return null;
+        const grant = FILE_TOOLS[name];
+        if (!grant) return "Unknown tool.";
+        // The whole sandbox is the session's: there is nothing to ask about.
+        if (this.options.sandboxes)
+            return modeOf(profile, FILES, grant) === "off"
+                ? "Not allowed in this profile."
+                : null;
+        const given = expandHome(String(args.path ?? ".").replace(/^@/, ""));
+        const realFolder = realPath(folder);
+        const path = realPath(
+            isAbsolute(given) ? given : resolve(realFolder, given),
+        );
+        const outcome = decideFile({
+            mode: modeOf(profile, FILES, grant),
+            path,
+            folder: realFolder,
+            ownFolder: session.folder === null,
+            protectedPaths: protectedPaths().map(realPath),
+            recursive: name === "grep" || name === "find",
+        });
+        if (outcome.decision === "deny") return outcome.reason;
+        if (outcome.decision === "allow") return null;
+        const inside = isInside(realFolder, path);
+        const allowed = await this.ask({
+            session,
+            title: `${grant === "read" ? "Read" : "Change"} ${basename(path)}`,
+            detail: [
+                path,
+                args.content ??
+                    (args.edits ? JSON.stringify(args.edits, null, 2) : null),
+            ]
+                .filter(Boolean)
+                .join("\n\n"),
+            key: inside ? `files:${grant}` : `files:${grant}:${path}`,
+            first: true,
+            signal,
+        });
+        return allowed ? null : DENIED;
+    }
+
+    // ---- terminal ----------------------------------------------------------
+
+    private terminalMode(profile: Profile): ToolMode {
+        return this.hasTerminal ? modeOf(profile, TERMINAL, "run") : "off";
+    }
+
+    /** Git's settings in a session's terminal, instead of the user's. */
+    gitConfigFile(session: StoredSession): string {
+        return join(paths.runtime, `${session.id}.gitconfig`);
+    }
+
+    private writeGitConfig(session: StoredSession, profile: Profile): string {
+        const file = this.gitConfigFile(session);
+        const account = this.cli
+            .list()
+            .filter(({ info }) =>
+                info.tools.some((t) => modeOf(profile, info, t.name) !== "off"),
+            )
+            .map(({ info }) => this.cli.githubAccount(info.id))
+            .find(Boolean);
+        const identity = account && CliConnectors.identity(account);
+        writeFileSync(
+            file,
+            identity
+                ? `[user]\n\tname = ${identity.name}\n\temail = ${identity.email}\n`
+                : "",
+        );
+        return file;
+    }
+
+    private shell(session: StoredSession, profile: Profile): string[] | null {
+        if (this.terminalMode(profile) === "off") return null;
+        return this.options.sandboxes
+            ? SANDBOX_SHELL
+            : sandboxShell(this.writeSandbox(session, profile));
+    }
+
+    private writeSandbox(session: StoredSession, profile: Profile): string {
+        const file = join(paths.runtime, `${session.id}.sb`);
+        const gitConfig = this.writeGitConfig(session, profile);
+        writeFileSync(
+            file,
+            sandboxProfile({
+                protectedPaths: protectedPaths().map(realPath),
+                readablePaths: [realPath(paths.skills), realPath(gitConfig)],
+                allowedPaths: session.folder
+                    ? []
+                    : [realPath(join(paths.workspaces, session.id))],
+            }),
+        );
+        return file;
+    }
+
+    // ---- connectors Kuma runs ----------------------------------------------
+
+    private hosted(): HostedConnector[] {
+        // On a server, no program of the user's runs next to the credentials.
+        if (this.options.sandboxes)
+            return [this.artefacts(), ...this.mcp.list()];
+        return [
+            this.browser.build(),
+            this.artefacts(),
+            this.localTools(),
+            ...this.cli.list(),
+            ...this.mcp.list(),
+        ];
+    }
+
+    private artefacts(): HostedConnector {
+        const grant = {
+            grants: ["write"],
+            grantFor: () => "write",
+            describe: (args: Record<string, unknown>) => String(args.title),
+        };
+        const find = (id: unknown) => {
+            const artefact = this.store.artefact(String(id));
+            if (!artefact) throw new Error("No such artefact");
+            return artefact;
+        };
+        return {
+            info: {
+                id: "artefacts",
+                type: "builtin",
+                name: "Artefacts",
+                description: "Pages and small apps, kept on this computer",
+                status: "ready",
+                detail: null,
+                removable: false,
+                tools: [
+                    {
+                        name: "write",
+                        label: "Create and edit",
+                        description: "Artefacts of any session",
+                        access: "write",
+                        defaultMode: "on",
+                    },
+                ],
+            },
+            tools: [
+                {
+                    ...grant,
+                    name: "artefact_save",
+                    label: "Save artefact",
+                    description:
+                        "Create an artefact, or replace one when `id` is given: a self-contained HTML page the user can open and use, for a document, a tracker, a chart or a small app. Put all CSS and JavaScript inline: it has no network access. To remember data between openings, call `await kuma.getState()` (null at first) and `await kuma.setState(value)` with any JSON value; localStorage doesn't work.",
+                    parameters: objectSchema(
+                        {
+                            id: text("The artefact to replace"),
+                            title: text("A short title"),
+                            html: text("The whole HTML document"),
+                        },
+                        ["title", "html"],
+                    ),
+                    run: async (args, { session }) => {
+                        let title = String(args.title);
+                        const html = String(args.html);
+                        let id: string;
+                        if (args.id) {
+                            const known = find(args.id);
+                            ({ id } = known);
+                            if (known.renamed) ({ title } = known);
+                            this.store.updateArtefact(id, {
+                                title,
+                                html,
+                                updatedAt: Date.now(),
+                            });
+                        } else
+                            id = this.store.addArtefact(
+                                session.id,
+                                title,
+                                html,
+                            );
+                        this.changed("artefacts");
+                        return JSON.stringify({ id, title });
+                    },
+                },
+                {
+                    ...grant,
+                    name: "artefact_read",
+                    label: "Read artefact",
+                    description:
+                        "Read an artefact's HTML and the data it saved. Without `id`, list the artefacts.",
+                    parameters: objectSchema({ id: text("The artefact") }),
+                    run: async (args) => {
+                        if (!args.id)
+                            return JSON.stringify(
+                                this.store
+                                    .artefacts()
+                                    .map(({ id, title }) => ({ id, title })),
+                            );
+                        const { title, html, state } = find(args.id);
+                        return JSON.stringify({
+                            title,
+                            html,
+                            state: state
+                                ? (JSON.parse(state) as unknown)
+                                : null,
+                        });
+                    },
+                },
+            ],
+        };
+    }
+
+    /** The user's own tools: what `kuma run` runs. */
+    /** The tool an agent wants to add. It only replaces one an agent wrote. */
+    private draftTool(args: Record<string, unknown>): LocalTool {
+        const tool: LocalTool = {
+            name: String(args.name),
+            description: String(args.description),
+            params: args.params as LocalTool["params"],
+            script: String(args.script),
+            // The user has read it by the time it is written.
+            enabled: true,
+            author: "agent",
+        };
+        checkLocalTool(tool);
+        const known = readLocalTools(paths.tools).find(
+            (t) => t.name === tool.name,
+        );
+        if (known && known.author !== "agent")
+            throw new Error("The user already has a tool with this name");
+        return tool;
+    }
+
+    private localTools(): HostedConnector {
+        const tools = readLocalTools(paths.tools).filter((t) => t.enabled);
+        const params = {
+            type: "array",
+            items: objectSchema(
+                {
+                    name: text("Lowercase name"),
+                    description: text("What it is"),
+                    required: { type: "boolean" },
+                },
+                ["name", "description", "required"],
+            ),
+        };
+        const find = (args: Record<string, unknown>): LocalTool => {
+            const tool = tools.find((t) => t.name === args.name);
+            if (!tool)
+                throw new Error(
+                    `No such tool. There are: ${tools.map((t) => t.name).join(", ") || "none"}`,
+                );
+            return tool;
+        };
+        const paramsOf = (args: Record<string, unknown>) =>
+            (args.params ?? {}) as Record<string, unknown>;
+        const command = (tool: LocalTool, args: Record<string, unknown>) =>
+            ["kuma run", tool.name, ...toArguments(tool, args)].join(" ");
+        const run = (
+            tool: LocalTool,
+            args: Record<string, unknown>,
+            { folder, signal }: ToolContext,
+        ) =>
+            runCommand(
+                join(paths.tools, tool.name, "run"),
+                toArguments(tool, args),
+                {
+                    cwd: folder,
+                    signal,
+                    env: { ...process.env, ...toVariables(tool, args) },
+                },
+            );
+        return {
+            info: {
+                id: "local",
+                type: "local",
+                name: "Kuma CLI",
+                description: "Your own tools",
+                status: "ready",
+                detail: null,
+                removable: false,
+                tools: [
+                    {
+                        name: "create-tool",
+                        label: "Add tools",
+                        description: "Shows you each script first",
+                        access: "write",
+                        defaultMode: "on",
+                    },
+                    ...tools.map((tool) => ({
+                        name: tool.name,
+                        label: tool.name,
+                        description: tool.description,
+                        access: "write" as const,
+                        defaultMode: "ask" as const,
+                    })),
+                ],
+            },
+            tools: [
+                {
+                    name: "create_tool",
+                    label: "Add a tool to Kuma's CLI",
+                    description:
+                        "Add a reusable tool to the user's `kuma` CLI, as a script, or replace one you added. Each parameter is an environment variable of exactly the same name, in lowercase (`city` is `$city`, dashes become underscores), and also a `--name value` argument. It prints its result. The user reads the script and accepts it first; then use it with run_tool.",
+                    parameters: objectSchema(
+                        {
+                            name: text("Lowercase letters, digits and dashes"),
+                            description: text("What it does, in a sentence"),
+                            params,
+                            script: text("The script, starting with #!"),
+                        },
+                        ["name", "description", "params", "script"],
+                    ),
+                    grants: ["create-tool"],
+                    grantFor: () => "create-tool",
+                    alwaysAsk: true,
+                    describe: (args) => {
+                        const tool = this.draftTool(args);
+                        const review = [
+                            `${tool.name}: ${tool.description}`,
+                            ...tool.params.map(
+                                (p) => `  --${p.name}  ${p.description}`,
+                            ),
+                            "",
+                            tool.script,
+                        ].join("\n");
+                        if (review.length > MAX_REVIEW)
+                            throw new Error(
+                                "This tool is too long for the user to review: make it shorter.",
+                            );
+                        return review;
+                    },
+                    run: async (args) => {
+                        const tool = this.draftTool(args);
+                        writeLocalTool(paths.tools, tool);
+                        this.changed("localTools");
+                        return `Added. Use it with run_tool, or \`kuma run ${tool.name}\` in the user's own terminal.`;
+                    },
+                },
+                {
+                    name: "run_tool",
+                    label: "Run a tool of Kuma's CLI",
+                    description:
+                        "Run a tool of the user's `kuma` CLI by its name: for one added during this session, which has no tool of its own yet.",
+                    parameters: objectSchema(
+                        {
+                            name: text("The tool"),
+                            params: {
+                                type: "object",
+                                description: "Its parameters, by name",
+                                additionalProperties: { type: "string" },
+                            },
+                        },
+                        ["name"],
+                    ),
+                    grants: ["create-tool", ...tools.map((t) => t.name)],
+                    grantFor: (args) => find(args).name,
+                    describe: (args) => command(find(args), paramsOf(args)),
+                    run: (args, context) =>
+                        run(find(args), paramsOf(args), context),
+                },
+                ...tools.map((tool) => ({
+                    name: `kuma_${tool.name.replaceAll("-", "_")}`,
+                    label: tool.name,
+                    description: tool.description,
+                    parameters: objectSchema(
+                        Object.fromEntries(
+                            tool.params.map((p) => [
+                                p.name,
+                                text(p.description),
+                            ]),
+                        ),
+                        tool.params
+                            .filter((p) => p.required)
+                            .map((p) => p.name),
+                    ),
+                    grants: [tool.name],
+                    grantFor: () => tool.name,
+                    describe: (args: Record<string, unknown>) =>
+                        command(tool, args),
+                    run: (
+                        args: Record<string, unknown>,
+                        context: ToolContext,
+                    ) => run(tool, args, context),
+                })),
+            ],
+        };
+    }
+
+    /** Skills and memory: granted by the profile itself, never asked about. */
+    private ownTools(profile: Profile): HostedTool[] {
+        const always = {
+            grants: [],
+            grantFor: () => "",
+            describe: () => "",
+        };
+        const tools: HostedTool[] = [];
+        if (this.skills.list().some((s) => hasSkill(profile, s.name)))
+            tools.push({
+                ...always,
+                name: "skill",
+                label: "Skill",
+                description:
+                    "Load a skill's instructions, before doing what it is about.",
+                parameters: objectSchema({ name: text("The skill") }, ["name"]),
+                run: async (args) => {
+                    const name = String(args.name);
+                    if (!hasSkill(profile, name))
+                        throw new Error("Not allowed in this profile.");
+                    const files = this.skills.files(name);
+                    return [
+                        this.skills.read(name).content,
+                        files.length > 0
+                            ? `\nFiles of this skill:\n${files.join("\n")}`
+                            : "",
+                    ].join("\n");
+                },
+            });
+        if (profile.memory)
+            tools.push(
+                {
+                    ...always,
+                    name: "remember",
+                    label: "Remember",
+                    description:
+                        "Keep one fact for the next sessions: something lasting the user said about themself, their life or how they like things done.",
+                    parameters: objectSchema({ fact: text("One sentence") }, [
+                        "fact",
+                    ]),
+                    run: async (args) => {
+                        const id = this.store.addMemory(
+                            profile.id,
+                            String(args.fact).slice(0, 1000),
+                        );
+                        this.changed("memories");
+                        return `Kept as ${id}`;
+                    },
+                },
+                {
+                    ...always,
+                    name: "forget",
+                    label: "Forget",
+                    description: "Delete a remembered fact, by its id.",
+                    parameters: objectSchema({ id: text("Its id") }, ["id"]),
+                    run: async (args) => {
+                        if (
+                            !this.store.deleteMemory(
+                                String(args.id),
+                                profile.id,
+                            )
+                        )
+                            throw new Error("No such memory");
+                        this.changed("memories");
+                        return "Forgotten";
+                    },
+                },
+            );
+        return tools;
+    }
+}

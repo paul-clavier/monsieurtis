@@ -1,0 +1,215 @@
+/**
+ * Kuma without its window: what the app runs on this computer, and what the
+ * server runs for the sessions in sandboxes.
+ */
+import type { ConversationEvent } from "#shared/conversation";
+import type { Provider } from "#shared/models";
+import { FREE_ROUTER, providerOf, PROVIDERS } from "#shared/models";
+import type { Topic } from "#shared/types";
+import { writeFileSync } from "node:fs";
+import { join } from "node:path";
+import { Bridge } from "./bridge";
+import { ChatGptAccount } from "./chatgpt-account";
+import { ClaudeAccount } from "./claude-account";
+import { serveTools } from "./claude-tools";
+import { ConnectorHub } from "./connectors/hub";
+import { OpenRouterAccount } from "./openrouter-account";
+import { paths } from "./paths";
+import type { Place } from "./place";
+import type { AccountOptions } from "./provider-account";
+import { Sessions } from "./sessions";
+import { Skills } from "./skills";
+import type { Cipher, StoredSession } from "./store";
+import { Store } from "./store";
+import { Triggers } from "./triggers";
+
+export interface CoreOptions {
+    cipher: Cipher;
+    urls: {
+        openrouter: string;
+        chatgpt: { auth: string; api: string };
+    };
+    /** Sessions run in sandboxes of their own, away from Kuma. */
+    sandboxes: boolean;
+    mockKeychain: boolean;
+    openExternal: (url: string) => Promise<void>;
+    changed: (...topics: Topic[]) => void;
+    onEvent: (sessionId: string, event: ConversationEvent) => void;
+    /** A session finished, failed or needs an answer. */
+    onAttention: (session: StoredSession, message: string) => void;
+    place: (parts: {
+        /** Where this process answers Pi. */
+        bridgeUrl: () => string;
+        hub: () => ConnectorHub;
+        /** Pi's configuration, for a bridge at `baseUrl`. */
+        piFiles: (baseUrl: string) => Record<string, string>;
+    }) => Place;
+    keepWarmMs?: number;
+    parkMs?: number;
+    /** Where webhooks are called, when they are. */
+    webhooks?: string;
+}
+
+export const createCore = async (options: CoreOptions) => {
+    const { changed } = options;
+    const store = new Store(paths.db, options.cipher);
+    const skills = new Skills(paths.skills);
+    let bridgeUrl = "";
+
+    const sessions: Sessions = new Sessions({
+        store,
+        skills,
+        bridge: () => bridge,
+        hub: () => hub,
+        place: () => place,
+        keepWarmMs: options.keepWarmMs,
+        parkMs: options.parkMs,
+        defaultModel: () => defaultModel(),
+        onSignedOut: () => void claude.check(),
+        onEvent: options.onEvent,
+        onChange: () => changed("sessions"),
+        onAttention: options.onAttention,
+    });
+
+    const hub: ConnectorHub = new ConnectorHub(
+        store,
+        skills,
+        (question) => sessions.ask(question),
+        (topic) =>
+            topic === "localTools"
+                ? changed("localTools", "connectors")
+                : changed(topic),
+        options,
+    );
+
+    /** Read by each Pi process when it starts. */
+    const piFiles = (baseUrl: string) => ({
+        "models.json": JSON.stringify({
+            providers: {
+                openrouter: {
+                    baseUrl: `${baseUrl}/openrouter`,
+                    models: openrouter.known(),
+                },
+                chatgpt: {
+                    baseUrl: `${baseUrl}/chatgpt`,
+                    api: "openai-responses",
+                    apiKey: "$KUMA_BRIDGE_TOKEN",
+                    models: chatgpt.known(),
+                },
+            },
+        }),
+        "settings.json": JSON.stringify({
+            defaultProjectTrust: "never",
+            cacheWarming: "off",
+        }),
+    });
+    const writePiFiles = () => {
+        for (const [name, content] of Object.entries(piFiles(bridgeUrl)))
+            writeFileSync(join(paths.pi, name), content);
+    };
+    const place = options.place({
+        bridgeUrl: () => bridgeUrl,
+        hub: () => hub,
+        piFiles,
+    });
+
+    const accountOptions: AccountOptions = {
+        store,
+        open: options.openExternal,
+        onChange: () => changed("state"),
+        onModels: writePiFiles,
+    };
+    const openrouter: OpenRouterAccount = new OpenRouterAccount(
+        options.urls.openrouter,
+        accountOptions,
+    );
+    const chatgpt: ChatGptAccount = new ChatGptAccount(
+        options.urls.chatgpt,
+        accountOptions,
+    );
+    const claude: ClaudeAccount = new ClaudeAccount(store, () =>
+        changed("state"),
+    );
+    const accounts = { openrouter, chatgpt, claude };
+    /** The one chosen in Settings, or another that can be used now. */
+    const defaultModel = () => {
+        const chosen = store.setting("model");
+        const usable = (provider: Provider) =>
+            accounts[provider].state().status === "ready";
+        if (chosen && usable(providerOf(chosen))) return chosen;
+        const other = PROVIDERS.find(usable);
+        return other ? accounts[other].firstModel() : (chosen ?? FREE_ROUTER);
+    };
+
+    const context = (sessionId: string, signal: AbortSignal) => {
+        const session = store.session(sessionId);
+        if (!session) throw new Error("This session was deleted");
+        return { session, folder: sessions.folder(session), signal };
+    };
+    const bridge: Bridge = new Bridge(
+        {
+            replay: (id, body) => sessions.replay(id, body),
+            openrouterKey: () => openrouter.key(),
+            openrouterRequest: (body) => openrouter.withOthers(body),
+            openrouterAnswered: (ok) => openrouter.answered(ok),
+            openrouterRefused: () => openrouter.refused(),
+            chatgptToken: (refused) => chatgpt.token(refused),
+            mcp: async (id, request, response, signal) => {
+                const own = context(id, signal);
+                await serveTools(
+                    hub,
+                    own,
+                    hub.piTools(hub.profile(own.session)),
+                    request,
+                    response,
+                );
+            },
+            tools: (id) =>
+                hub.agentTools(
+                    context(id, new AbortController().signal).session,
+                ),
+            call: async (id, name, args, signal) =>
+                hub.call(name, args, context(id, signal)),
+            authorize: async (id, name, args, signal) =>
+                hub.authorize(name, args, context(id, signal)),
+        },
+        {
+            openrouter: `${options.urls.openrouter}/api/v1`,
+            chatgpt: options.urls.chatgpt.api,
+        },
+    );
+    bridgeUrl = await bridge.start();
+    writePiFiles();
+    sessions.restore();
+
+    const triggers = new Triggers(
+        store,
+        (trigger, prompt) => {
+            const { id } = store.addSession({
+                kind: trigger.kind,
+                title: trigger.name,
+                folder: trigger.folder,
+                profileId: trigger.profileId,
+                model: null,
+                triggerId: trigger.id,
+            });
+            changed("sessions");
+            void sessions.send(id, prompt).catch(() => undefined);
+            return id;
+        },
+        (triggerId) =>
+            store
+                .sessions()
+                .some(
+                    (s) =>
+                        s.triggerId === triggerId &&
+                        ["running", "waiting"].includes(sessions.status(s.id)),
+                ),
+        () => changed("triggers"),
+        options.webhooks,
+    );
+
+    return { store, skills, sessions, hub, accounts, defaultModel, triggers };
+};
+
+export type Core = Awaited<ReturnType<typeof createCore>>;

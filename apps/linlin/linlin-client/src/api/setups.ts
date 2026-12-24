@@ -8,6 +8,7 @@ import type {
     Setup,
     SetupRelations,
     SetupVisibility,
+    SetupWithIngredientsAndBlocks,
 } from "@monsieurtis/linlin-interfaces/domain/setup.entity";
 import type {
     Tag,
@@ -120,6 +121,16 @@ export const setupQueryOptions = (id: string) =>
             ),
     });
 
+/** Every readable sub-setup of `id`, at any depth, each once. */
+export const setupDescendantsQueryOptions = (id: string) =>
+    queryOptions({
+        queryKey: [...setupKeys.detail(id), "descendants"] as const,
+        queryFn: () =>
+            request<SetupWithIngredientsAndBlocks[]>(
+                `/setups/${id}/descendants`,
+            ),
+    });
+
 /** What the setup catalog picker (Commis) reads before it renders. */
 export const ensureCatalogPickerData = (queryClient: QueryClient) =>
     Promise.all([
@@ -206,6 +217,9 @@ export const uploadSetupPhoto = (setupId: string, file: File) => {
         body,
     });
 };
+
+export const deleteSetup = (id: string) =>
+    request<{ id: string }>(`/setups/${id}`, { method: "DELETE" });
 
 export const deleteSetupPhoto = (photoId: string) =>
     request<{ id: string }>(`/photos/${photoId}`, { method: "DELETE" });

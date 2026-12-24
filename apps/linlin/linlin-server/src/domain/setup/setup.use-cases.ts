@@ -18,6 +18,7 @@ import {
     SetupFilters,
     SetupRelations,
     SetupUpdate,
+    SetupWithIngredientsAndBlocks,
 } from "@monsieurtis/linlin-interfaces/domain/setup.entity";
 import { TagTree } from "@monsieurtis/linlin-interfaces/domain/tag-tree";
 import type {
@@ -92,6 +93,29 @@ export class SetupUseCases {
         const setup = await this.repository.getOne(id, query);
         if (!setup || !canView(viewer, setup)) return null;
         return this.hideUnreadableLinks(viewer, setup);
+    }
+
+    /**
+     * Every sub-setup of `id` the viewer can read, at any depth, each once,
+     * with what it takes to write it out. `null` when `id` is unreadable.
+     */
+    async getDescendants(
+        viewer: Viewer,
+        id: string,
+    ): Promise<SetupWithIngredientsAndBlocks[] | null> {
+        const setup = await this.repository.getOne(id);
+        if (!setup || !canView(viewer, setup)) return null;
+        const ids = (await this.repository.findDescendants([id]))
+            .filter((descendant) => canView(viewer, descendant))
+            .map((descendant) => descendant.id);
+        if (ids.length === 0) return [];
+        const descendants = await this.repository.getAll({
+            filters: [{ ids }],
+            include: ["ingredients", "blocks"],
+        });
+        return descendants.map((descendant) =>
+            this.hideUnreadableLinks(viewer, descendant),
+        );
     }
 
     async getAll<K extends keyof SetupRelations = never>(
@@ -329,12 +353,14 @@ export class SetupUseCases {
             label: dto.label,
             cookingDuration: dto.cookingDuration,
             heatingDuration: dto.heatingDuration,
+            restDuration: dto.restDuration ?? 0,
             capacity: dto.capacity,
             ownerId,
             isPublic,
             // Top-level setups are dishes unless said otherwise; sub-setups
             // created along with them are components.
             isRoot: dto.isRoot ?? parentIsPublic === null,
+            sourceUrl: dto.sourceUrl ?? null,
             tagNames: dto.tagNames,
             ingredients: dto.ingredients.map((item) => ({
                 ingredientId: item.ingredientId,
@@ -360,9 +386,11 @@ export class SetupUseCases {
             label: dto.label,
             cookingDuration: dto.cookingDuration,
             heatingDuration: dto.heatingDuration,
+            restDuration: dto.restDuration,
             capacity: dto.capacity,
             isPublic: dto.isPublic,
             isRoot: dto.isRoot,
+            sourceUrl: dto.sourceUrl,
             tagNames: dto.tagNames,
             ingredients: dto.ingredients?.map((item) => ({
                 ingredientId: item.ingredientId,

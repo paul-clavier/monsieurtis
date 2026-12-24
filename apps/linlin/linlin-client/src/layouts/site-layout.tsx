@@ -9,7 +9,7 @@ import { TanStackDevtools } from "@tanstack/react-devtools";
 import { ReactQueryDevtoolsPanel } from "@tanstack/react-query-devtools";
 import { Link, Outlet } from "@tanstack/react-router";
 import { TanStackRouterDevtoolsPanel } from "@tanstack/react-router-devtools";
-import { BookmarkIcon, ChefHatIcon, PlusIcon } from "lucide-react";
+import { BookmarkIcon, CarrotIcon, ChefHatIcon, PlusIcon } from "lucide-react";
 
 export const SiteLayout = () => {
     const { isAuthenticated } = useAuth();
@@ -46,6 +46,20 @@ export const SiteLayout = () => {
                                         activeProps={{ "data-active": "" }}
                                     >
                                         <ChefHatIcon />
+                                    </Link>
+                                </Button>
+                                <Button
+                                    size="icon"
+                                    variant="ghost"
+                                    asChild
+                                    title={t.layout.ingredients}
+                                >
+                                    <Link
+                                        to="/ingredients"
+                                        aria-label={t.layout.ingredients}
+                                        activeProps={{ "data-active": "" }}
+                                    >
+                                        <CarrotIcon />
                                     </Link>
                                 </Button>
                                 <Button

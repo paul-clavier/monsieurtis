@@ -10,6 +10,7 @@
 
 import { Route as rootRouteImport } from './routes/__root'
 import { Route as TagsRouteImport } from './routes/tags'
+import { Route as IngredientsRouteImport } from './routes/ingredients'
 import { Route as IndexRouteImport } from './routes/index'
 import { Route as CommisIndexRouteImport } from './routes/commis/index'
 import { Route as SetupsNewRouteImport } from './routes/setups/new'
@@ -22,6 +23,11 @@ import { Route as CommisTambouilleIdEditRouteImport } from './routes/commis/$tam
 const TagsRoute = TagsRouteImport.update({
   id: '/tags',
   path: '/tags',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const IngredientsRoute = IngredientsRouteImport.update({
+  id: '/ingredients',
+  path: '/ingredients',
   getParentRoute: () => rootRouteImport,
 } as any)
 const IndexRoute = IndexRouteImport.update({
@@ -67,6 +73,7 @@ const CommisTambouilleIdEditRoute = CommisTambouilleIdEditRouteImport.update({
 
 export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
+  '/ingredients': typeof IngredientsRoute
   '/tags': typeof TagsRoute
   '/auth/callback': typeof AuthCallbackRoute
   '/commis/$tambouilleId': typeof CommisTambouilleIdRoute
@@ -78,6 +85,7 @@ export interface FileRoutesByFullPath {
 }
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
+  '/ingredients': typeof IngredientsRoute
   '/tags': typeof TagsRoute
   '/auth/callback': typeof AuthCallbackRoute
   '/commis/$tambouilleId': typeof CommisTambouilleIdRoute
@@ -90,6 +98,7 @@ export interface FileRoutesByTo {
 export interface FileRoutesById {
   __root__: typeof rootRouteImport
   '/': typeof IndexRoute
+  '/ingredients': typeof IngredientsRoute
   '/tags': typeof TagsRoute
   '/auth/callback': typeof AuthCallbackRoute
   '/commis/$tambouilleId': typeof CommisTambouilleIdRoute
@@ -103,6 +112,7 @@ export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
   fullPaths:
     | '/'
+    | '/ingredients'
     | '/tags'
     | '/auth/callback'
     | '/commis/$tambouilleId'
@@ -114,6 +124,7 @@ export interface FileRouteTypes {
   fileRoutesByTo: FileRoutesByTo
   to:
     | '/'
+    | '/ingredients'
     | '/tags'
     | '/auth/callback'
     | '/commis/$tambouilleId'
@@ -125,6 +136,7 @@ export interface FileRouteTypes {
   id:
     | '__root__'
     | '/'
+    | '/ingredients'
     | '/tags'
     | '/auth/callback'
     | '/commis/$tambouilleId'
@@ -137,6 +149,7 @@ export interface FileRouteTypes {
 }
 export interface RootRouteChildren {
   IndexRoute: typeof IndexRoute
+  IngredientsRoute: typeof IngredientsRoute
   TagsRoute: typeof TagsRoute
   AuthCallbackRoute: typeof AuthCallbackRoute
   CommisTambouilleIdRoute: typeof CommisTambouilleIdRoute
@@ -154,6 +167,13 @@ declare module '@tanstack/react-router' {
       path: '/tags'
       fullPath: '/tags'
       preLoaderRoute: typeof TagsRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/ingredients': {
+      id: '/ingredients'
+      path: '/ingredients'
+      fullPath: '/ingredients'
+      preLoaderRoute: typeof IngredientsRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/': {
@@ -217,6 +237,7 @@ declare module '@tanstack/react-router' {
 
 const rootRouteChildren: RootRouteChildren = {
   IndexRoute: IndexRoute,
+  IngredientsRoute: IngredientsRoute,
   TagsRoute: TagsRoute,
   AuthCallbackRoute: AuthCallbackRoute,
   CommisTambouilleIdRoute: CommisTambouilleIdRoute,

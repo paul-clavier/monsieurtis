@@ -1,11 +1,13 @@
 import {
     createSetup,
+    deleteSetup,
     deleteSetupPhoto,
     setupKeys,
     tagKeys,
     updateSetup,
     uploadSetupPhoto,
 } from "@/api/setups";
+import { tambouilleKeys } from "@/api/tambouilles";
 import type {
     SetupCreateDTO,
     SetupUpdateInput,
@@ -78,6 +80,31 @@ export const useUpdateSetup = (setupId: string) => {
             Promise.all([
                 queryClient.invalidateQueries({ queryKey: setupKeys.all }),
                 queryClient.invalidateQueries({ queryKey: tagKeys.all }),
+            ]),
+    });
+};
+
+/**
+ * Deleting a setup also takes it out of the setups and cook-ups that use it,
+ * so those refetch too. Its own detail query is left alone: the page showing
+ * it navigates away, and refetching it would only 404.
+ */
+export const useDeleteSetup = () => {
+    const queryClient = useQueryClient();
+    return useMutation({
+        mutationFn: (id: string) => deleteSetup(id),
+        onSettled: (_data, _error, id) =>
+            Promise.all([
+                queryClient.invalidateQueries({
+                    queryKey: setupKeys.all,
+                    predicate: (query) =>
+                        query.queryKey.join("/") !==
+                        setupKeys.detail(id).join("/"),
+                }),
+                queryClient.invalidateQueries({ queryKey: tagKeys.all }),
+                queryClient.invalidateQueries({
+                    queryKey: tambouilleKeys.all,
+                }),
             ]),
     });
 };

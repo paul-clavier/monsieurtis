@@ -4,11 +4,13 @@ import {
     IngredientCreate,
     IngredientFilters,
     IngredientRelations,
+    IngredientUpdate,
 } from "@monsieurtis/linlin-interfaces/domain/ingredient.entity";
 
 export type IngredientRepository = CommonRepository<
     Ingredient,
     IngredientFilters,
     IngredientRelations,
-    IngredientCreate
+    IngredientCreate,
+    IngredientUpdate
 >;

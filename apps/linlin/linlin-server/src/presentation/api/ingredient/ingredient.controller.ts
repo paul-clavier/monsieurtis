@@ -6,6 +6,7 @@ import {
 import {
     IngredientCreate,
     IngredientFilters,
+    IngredientUpdate,
 } from "@monsieurtis/linlin-interfaces/dto/ingredient.dto";
 import { CommonControllerMixin } from "@monsieurtis/nest-rest-crud";
 import { REQUIRE_AUTH_KEY } from "@monsieurtis/ory-nest";
@@ -26,12 +27,14 @@ export class IngredientController extends CommonControllerMixin<
     Ingredient,
     IngredientRelations,
     typeof IngredientCreate,
-    typeof IngredientFilters
+    typeof IngredientFilters,
+    typeof IngredientUpdate
 >({
     create: IngredientCreate,
+    update: IngredientUpdate,
     filters: IngredientFilters,
     sortFields: ["name", "label"] as const,
-    relationKeys: ["tags"] as const,
+    relationKeys: ["tags", "setupCount"] as const,
 }) {
     constructor(public readonly useCases: IngredientUseCases) {
         super();

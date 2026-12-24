@@ -28,6 +28,8 @@ const setup = (
         label,
         cookingDuration: 10,
         heatingDuration: 0,
+        restDuration: 0,
+        sourceUrl: null,
         capacity: null,
         ownerId: "me",
         isPublic: false,

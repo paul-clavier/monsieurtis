@@ -17,3 +17,14 @@ export class IngredientAlreadyExistsError extends ConflictError {
         );
     }
 }
+
+/** Setups list the ingredient: deleting it would break them. */
+export class IngredientInUseError extends ConflictError {
+    constructor(name: string, setupCount: number) {
+        super(
+            "IngredientInUse",
+            `"${name}" is used by ${setupCount} setup(s)`,
+            { setupCount },
+        );
+    }
+}

@@ -27,7 +27,7 @@ import { useState } from "react";
 import { useForm } from "react-hook-form";
 import { BlocksField, defaultBlocks } from "./components/blocks-field";
 import { IngredientsField } from "./components/ingredients-field";
-import { MinutesInput } from "./components/number-inputs";
+import { durationLabel, MinutesInput } from "./components/number-inputs";
 import { PhotoPicker } from "./components/photo-picker";
 import { RootToggle } from "./components/root-toggle";
 import { TagMultiSelect } from "./components/tag-multi-select";
@@ -60,9 +60,11 @@ const DEFAULT_VALUES: Omit<SetupCreateInput, "blocks"> = {
     label: "",
     cookingDuration: 30,
     heatingDuration: 0,
+    restDuration: 0,
     capacity: null,
     isPublic: false,
     isRoot: true,
+    sourceUrl: null,
     tagNames: [],
     ingredients: [],
 };
@@ -144,7 +146,8 @@ export const SetupForm = ({
         if (block.kind === "newSetup") {
             return [
                 minutes(block.setup.cookingDuration) +
-                    minutes(block.setup.heatingDuration),
+                    minutes(block.setup.heatingDuration) +
+                    minutes(block.setup.restDuration),
             ];
         }
         const setup = block.kind === "setup" && byId.get(block.subSetupId);
@@ -246,34 +249,36 @@ export const SetupForm = ({
                             </FormItem>
                         )}
                     />
-                    <div className="duration-grid grid grid-cols-3 gap-3 sm:gap-4">
-                        {(["cookingDuration", "heatingDuration"] as const).map(
-                            (name) => (
-                                <FormField
-                                    key={name}
-                                    control={form.control}
-                                    name={name}
-                                    render={({ field, fieldState }) => (
-                                        <FormItem>
-                                            <FormLabel>
-                                                {name === "cookingDuration"
-                                                    ? t.form.cookingShort
-                                                    : t.form.heatingShort}
-                                            </FormLabel>
-                                            <FormControl>
-                                                <MinutesInput
-                                                    {...field}
-                                                    aria-invalid={
-                                                        !!fieldState.error
-                                                    }
-                                                />
-                                            </FormControl>
-                                            <FormMessage />
-                                        </FormItem>
-                                    )}
-                                />
-                            ),
-                        )}
+                    <div className="duration-grid grid grid-cols-2 gap-3 sm:grid-cols-4 sm:gap-4">
+                        {(
+                            [
+                                "cookingDuration",
+                                "heatingDuration",
+                                "restDuration",
+                            ] as const
+                        ).map((name) => (
+                            <FormField
+                                key={name}
+                                control={form.control}
+                                name={name}
+                                render={({ field, fieldState }) => (
+                                    <FormItem>
+                                        <FormLabel>
+                                            {durationLabel(name, t)}
+                                        </FormLabel>
+                                        <FormControl>
+                                            <MinutesInput
+                                                {...field}
+                                                aria-invalid={
+                                                    !!fieldState.error
+                                                }
+                                            />
+                                        </FormControl>
+                                        <FormMessage />
+                                    </FormItem>
+                                )}
+                            />
+                        ))}
                         <FormField
                             control={form.control}
                             name="capacity"
@@ -304,6 +309,33 @@ export const SetupForm = ({
                             )}
                         />
                     </div>
+                    <FormField
+                        control={form.control}
+                        name="sourceUrl"
+                        render={({ field }) => (
+                            <FormItem>
+                                <FormLabel>{t.form.source}</FormLabel>
+                                <FormControl>
+                                    <Input
+                                        type="url"
+                                        inputMode="url"
+                                        placeholder={t.form.sourcePlaceholder}
+                                        name={field.name}
+                                        ref={field.ref}
+                                        onBlur={field.onBlur}
+                                        value={field.value ?? ""}
+                                        onChange={(event) =>
+                                            field.onChange(
+                                                event.target.value.trim() ||
+                                                    null,
+                                            )
+                                        }
+                                    />
+                                </FormControl>
+                                <FormMessage />
+                            </FormItem>
+                        )}
+                    />
                     {subRecipeMinutes.length > 0 && (
                         <p className="-mt-2 flex items-center gap-1.5 text-xs text-muted-foreground">
                             <ClockIcon className="size-3.5" />

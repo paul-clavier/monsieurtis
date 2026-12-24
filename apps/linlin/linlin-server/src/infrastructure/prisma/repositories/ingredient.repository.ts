@@ -7,6 +7,7 @@ import {
     IngredientCreate,
     IngredientFilters,
     IngredientRelations,
+    IngredientUpdate,
 } from "@monsieurtis/linlin-interfaces/domain/ingredient.entity";
 import { Tag } from "@monsieurtis/linlin-interfaces/domain/tag.entity";
 import { PrismaCommonRepository } from "@monsieurtis/prisma";
@@ -33,7 +34,8 @@ export class PrismaIngredientRepository
         IngredientRelations,
         IngredientFilters,
         Prisma.IngredientWhereInput,
-        IngredientCreate
+        IngredientCreate,
+        IngredientUpdate
     >
     implements IngredientRepository
 {
@@ -51,6 +53,11 @@ export class PrismaIngredientRepository
         tags: {
             include: { tags: true },
             map: (rows: TagRow[]) => rows.map(identity<Tag, TagRow>),
+        },
+        setupCount: {
+            include: { _count: { select: { setups: true } } },
+            pick: (row: { _count: { setups: number } }) => row._count.setups,
+            map: (count: number) => count,
         },
     };
 
@@ -87,6 +94,23 @@ export class PrismaIngredientRepository
             ),
         );
         return rows.map((row) => row.id);
+    }
+
+    override async update(
+        id: string,
+        { tagNames, ...scalars }: IngredientUpdate,
+    ): Promise<string> {
+        const row = await this.prisma.ingredient.update({
+            where: { id },
+            data: {
+                ...scalars,
+                ...(tagNames && {
+                    tags: { set: [], ...this.connectTags(tagNames) },
+                }),
+            },
+            select: { id: true },
+        });
+        return row.id;
     }
 
     private connectTags(tagNames: string[]) {

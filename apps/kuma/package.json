@@ -1,0 +1,67 @@
+{
+    "name": "kuma",
+    "productName": "Kuma",
+    "version": "0.1.0",
+    "private": true,
+    "type": "module",
+    "description": "Kuma: a desktop app to run daily-life agents locally, on Pi.",
+    "main": "./dist/main/index.js",
+    "imports": {
+        "#shared/*": "./src/shared/*.ts",
+        "#/*": [
+            "./src/renderer/src/*.ts",
+            "./src/renderer/src/*.tsx"
+        ]
+    },
+    "scripts": {
+        "dev": "scripts/build-remote.sh && ELECTRON_EXEC_PATH=$(bun scripts/named-app.ts) electron-vite dev",
+        "dev:no-auth": "scripts/build-remote.sh && KUMA_NO_AUTH=1 ELECTRON_EXEC_PATH=$(bun scripts/named-app.ts) electron-vite dev",
+        "build": "scripts/build-remote.sh && electron-vite build",
+        "build:remote": "scripts/build-remote.sh",
+        "start": "scripts/build-remote.sh && ELECTRON_EXEC_PATH=$(bun scripts/named-app.ts) electron-vite preview",
+        "typecheck": "tsc --noEmit",
+        "lint": "eslint .",
+        "test": "vitest run --passWithNoTests",
+        "format": "prettier --write . --ignore-path ../../.gitignore --ignore-path ../../.prettierignore && eslint --fix .",
+        "check": "prettier --check . --ignore-path ../../.gitignore --ignore-path ../../.prettierignore"
+    },
+    "dependencies": {
+        "@earendil-works/pi-ai": "1.11.0",
+        "@earendil-works/pi-coding-agent": "1.11.0",
+        "@modelcontextprotocol/sdk": "catalog:mcp",
+        "@monsieurtis/ory": "workspace:*",
+        "@monsieurtis/ui": "workspace:*",
+        "@tanstack/react-query": "catalog:tanstack",
+        "@xterm/addon-fit": "0.11.0",
+        "@xterm/xterm": "6.0.0",
+        "croner": "catalog:build",
+        "lucide-react": "catalog:react",
+        "node-pty": "1.1.0",
+        "playwright-core": "1.66.1",
+        "react": "catalog:react",
+        "react-dom": "catalog:react",
+        "react-markdown": "^10",
+        "remark-gfm": "^4",
+        "sonner": "catalog:react",
+        "ws": "^8.21.0",
+        "zod": "catalog:zod"
+    },
+    "devDependencies": {
+        "@monsieurtis/eslint-config": "workspace:*",
+        "@monsieurtis/tsconfig": "workspace:*",
+        "@tailwindcss/vite": "catalog:tailwind",
+        "@types/node": "catalog:tooling",
+        "@types/react": "catalog:react",
+        "@types/react-dom": "catalog:react",
+        "@types/ws": "^8.18.1",
+        "@vitejs/plugin-react": "catalog:build",
+        "electron": "45.8.2",
+        "electron-vite": "6.0.0",
+        "eslint": "catalog:tooling",
+        "prettier": "catalog:tooling",
+        "tailwindcss": "catalog:tailwind",
+        "typescript": "catalog:tooling",
+        "vite": "catalog:build",
+        "vitest": "catalog:build"
+    }
+}

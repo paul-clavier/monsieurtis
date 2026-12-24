@@ -1,7 +1,11 @@
 import { OidcModule } from "@monsieurtis/ory-nest";
 import { Module } from "@nestjs/common";
 import { APP_FILTER } from "@nestjs/core";
-import { OIDC_CLIENT_ID, OIDC_ISSUER_URL } from "./app.constants";
+import {
+    OIDC_CLIENT_ID,
+    OIDC_ISSUER_URL,
+    OIDC_MCP_CLIENT_ID,
+} from "./app.constants";
 import { AppController } from "./app.controller";
 import { AppService } from "./app.service";
 import { IngredientApiModule } from "./presentation/api/ingredient/ingredient.module";
@@ -11,6 +15,7 @@ import { SetupApiModule } from "./presentation/api/setup/setup.module";
 import { TagApiModule } from "./presentation/api/tag/tag.module";
 import { TambouilleApiModule } from "./presentation/api/tambouille/tambouille.module";
 import { DomainExceptionFilter } from "./presentation/errors/domain-exception.filter";
+import { McpModule } from "./presentation/mcp/mcp.module";
 
 @Module({
     imports: [
@@ -18,6 +23,8 @@ import { DomainExceptionFilter } from "./presentation/errors/domain-exception.fi
         OidcModule.forRoot({
             issuerUrl: OIDC_ISSUER_URL,
             clientId: OIDC_CLIENT_ID,
+            // Accepted on `/api/mcp` only (`@AcceptClients`).
+            routeClientIds: [OIDC_MCP_CLIENT_ID],
         }),
         IngredientApiModule,
         SetupApiModule,
@@ -25,6 +32,7 @@ import { DomainExceptionFilter } from "./presentation/errors/domain-exception.fi
         SetupViewApiModule,
         TagApiModule,
         TambouilleApiModule,
+        McpModule,
     ],
     controllers: [AppController],
     providers: [

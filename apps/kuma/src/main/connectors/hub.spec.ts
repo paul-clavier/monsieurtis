@@ -1,0 +1,176 @@
+import { mkdirSync, mkdtempSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { beforeEach, expect, it, vi } from "vitest";
+import type { Skills } from "../skills";
+import { Store } from "../store";
+
+const { home } = vi.hoisted(() => {
+    const folder = `${process.env.TMPDIR ?? "/tmp"}/kuma-hub-${process.pid}-${Date.now()}`;
+    process.env.KUMA_HOME = folder;
+    return { home: folder };
+});
+// Downloads nothing: this one is only asked for its settings.
+vi.mock("../programs", () => ({
+    ensureProgram: () => Promise.resolve("/usr/bin/git"),
+    programFolder: () => "/usr/bin",
+}));
+const { ConnectorHub } = await import("./hub");
+mkdirSync(join(home, "runtime"), { recursive: true });
+
+const cipher = {
+    encrypt: (text: string) => Buffer.from(text),
+    decrypt: (data: Uint8Array) => Buffer.from(data).toString(),
+};
+const ask =
+    vi.fn<(question: { detail: string; key: string }) => Promise<boolean>>();
+const tool = {
+    name: "greet",
+    description: "Says hello",
+    params: [{ name: "who", description: "Whom", required: true }],
+    script: '#!/bin/sh\necho "hello $who"',
+};
+
+const setUp = ({ sandboxes = false, beside = false } = {}) => {
+    const folder = mkdtempSync(join(tmpdir(), "kuma-"));
+    const store = new Store(join(folder, "kuma.db"), cipher);
+    const id = store.addSession({
+        kind: "session",
+        title: "Tools",
+        folder,
+        profileId: "default",
+        model: null,
+        triggerId: null,
+    }).id;
+    const side = store.addSession({
+        kind: "session",
+        title: "Side chat",
+        folder,
+        profileId: "default",
+        model: null,
+        triggerId: null,
+        parentId: id,
+    });
+    const session = beside ? side : store.session(id)!;
+    const hub = new ConnectorHub(
+        store,
+        { list: () => [] } as unknown as Skills,
+        ask,
+        () => undefined,
+        {
+            openExternal: () => Promise.resolve(),
+            sandboxes,
+            mockKeychain: true,
+        },
+    );
+    const { signal } = new AbortController();
+    return {
+        store,
+        id,
+        side,
+        piTools: () => hub.piTools(hub.profile(session)),
+        authorize: (name: string, args: Record<string, unknown>) =>
+            hub.authorize(name, args, { session, folder, signal }),
+        names: () => hub.agentTools(session).tools.map((t) => t.name),
+        call: (name: string, args: Record<string, unknown>) =>
+            hub.call(name, args, { session, folder, signal }),
+    };
+};
+
+beforeEach(() => ask.mockReset());
+
+it("adds a tool to the CLI once the user has read it, and runs it at once", async () => {
+    const { call } = setUp();
+
+    ask.mockResolvedValue(false);
+    await expect(call("create_tool", tool)).rejects.toThrow("declined");
+    await expect(call("run_tool", { name: "greet" })).rejects.toThrow(
+        "No such tool",
+    );
+
+    ask.mockResolvedValue(true);
+    await call("create_tool", tool);
+    await call("create_tool", tool);
+    expect(ask.mock.lastCall?.[0].detail).toContain(tool.script);
+    // "Allow for this session" never covers the next script.
+    const keys = ask.mock.calls.map(([question]) => question.key);
+    expect(new Set(keys).size).toBe(keys.length);
+
+    await expect(
+        call("run_tool", { name: "greet", params: { who: "Kuma" } }),
+    ).resolves.toBe("hello Kuma\n");
+});
+
+it("refuses a script too long to be shown whole", async () => {
+    const { call } = setUp();
+    await expect(
+        call("create_tool", { ...tool, script: "#".repeat(10_001) }),
+    ).rejects.toThrow("too long");
+    expect(ask).not.toHaveBeenCalled();
+});
+
+it("has no tools of the user's on a server", () => {
+    expect(setUp().names()).toContain("create_tool");
+    expect(setUp({ sandboxes: true }).names()).not.toContain("create_tool");
+    expect(setUp({ sandboxes: true }).names()).not.toContain("run_tool");
+});
+
+it("lets a side chat read, and nothing else", async () => {
+    const { names, piTools, authorize, call } = setUp({ beside: true });
+    expect(names()).toEqual([]);
+    expect(piTools()).toEqual(["read", "ls", "grep", "find"]);
+    await expect(authorize("read", { path: "a.txt" })).resolves.toBeNull();
+    for (const name of ["write", "edit", "bash"])
+        await expect(
+            authorize(name, { path: "a.txt", command: "ls" }),
+        ).resolves.toBe("Not allowed in this profile.");
+    await expect(call("create_tool", tool)).rejects.toThrow("available");
+    expect(ask).not.toHaveBeenCalled();
+});
+
+it("keeps side chats out of the lists, and deletes them with their session", () => {
+    const { store, id, side } = setUp();
+    store.addMessage(side.id, "an aside about otters");
+    expect(store.sessions().map((s) => s.id)).toEqual([id]);
+    expect(store.searchSessions("otters")).toEqual([]);
+    expect(store.sideChat(id)?.id).toBe(side.id);
+    store.deleteSession(id);
+    expect(store.session(side.id)).toBeNull();
+});
+
+it("leaves the title of an artefact the user renamed", async () => {
+    const { call, store } = setUp();
+    const save = async (args: Record<string, unknown>) =>
+        JSON.parse(await call("artefact_save", { html: "<p>", ...args })) as {
+            id: string;
+            title: string;
+        };
+    const { id } = await save({ title: "Draft" });
+    expect((await save({ id, title: "Plan" })).title).toBe("Plan");
+    store.updateArtefact(id, { title: "My trip", renamed: 1 });
+    expect((await save({ id, title: "Plan 2" })).title).toBe("My trip");
+});
+
+it("refuses a repository the profile doesn't list, without asking", async () => {
+    const { call, store } = setUp();
+    const id = store.addConnector({
+        type: "cli",
+        name: "GitHub me",
+        config: { kind: "github", login: "me", userId: 1 },
+    });
+    store.saveProfile({
+        ...store.profile("default"),
+        connectors: {
+            [id]: {
+                enabled: true,
+                tools: {},
+                packages: { read: "on" },
+                repositories: { "me/app": "write" },
+            },
+        },
+    });
+    await expect(
+        call("gh_me", { args: ["issue", "create", "-R", "me/other"] }),
+    ).rejects.toThrow("It reaches: me/app");
+    expect(ask).not.toHaveBeenCalled();
+});

@@ -10,6 +10,8 @@ export interface Setup extends Entity {
     cookingDuration: number;
     /** Duration on the heat (oven, stove…), in minutes. */
     heatingDuration: number;
+    /** Waiting time (resting, chilling, rising…), in minutes. 0 for none. */
+    restDuration: number;
     capacity: number | null;
     /** Kratos identity ID of the author. */
     ownerId: string;
@@ -23,6 +25,8 @@ export interface Setup extends Entity {
      * into other setups. Set by the author, independent of sub-setup links.
      */
     isRoot: boolean;
+    /** Where the recipe comes from (an http(s) URL), if anywhere. */
+    sourceUrl: string | null;
 }
 
 /** `public`: setups anyone can read. `private`: the viewer's own private setups. */
@@ -81,6 +85,10 @@ export interface SetupRelations {
     tags: Tag[];
     photos: SetupPhoto[];
 }
+
+/** A setup with what it takes to write it out: a sub-recipe of a page. */
+export type SetupWithIngredientsAndBlocks = Setup &
+    Pick<SetupRelations, "ingredients" | "blocks">;
 
 export interface SetupFilters {
     ids: string[];

@@ -4,7 +4,9 @@
 # We avoid the unofficial `oryd/hydra` Terraform provider (not on registry, and
 # adds a maintenance burden) and instead use Hydra's admin API directly from a
 # Kubernetes Job. PUT is idempotent so the job re-runs safely on every config
-# change (job name embeds a config hash).
+# change (job name embeds a config hash). The job also deletes every Hydra
+# client that is not in `var.registered_apps`: this root is the only place
+# clients are registered, so removing an entry here retires its client.
 #
 # Two client flavors, selected per entry in `var.registered_apps`:
 #   - public        SPA / mobile. `token_endpoint_auth_method = "none"`, no
@@ -105,6 +107,18 @@ locals {
                     exit 1
                     ;;
                 esac
+              done
+
+              # Retire the clients no longer declared. Hydra deletes their
+              # tokens with them.
+              curl -fsS "${local.hydra_admin_svc}/admin/clients?page_size=500" \
+                | jq -r '.[].client_id' | while read -r client_id; do
+                if ! jq -e --arg id "$client_id" 'any(.[]; .client_id == $id)' \
+                  /spec/clients.json >/dev/null; then
+                  echo "Deleting client $client_id (not in registered_apps)"
+                  curl -fsS -o /dev/null -X DELETE \
+                    ${local.hydra_admin_svc}/admin/clients/$client_id
+                fi
               done
             EOT
 }

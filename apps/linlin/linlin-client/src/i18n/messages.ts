@@ -22,6 +22,7 @@ export const en = {
     layout: {
         newSetup: "New setup",
         tags: "Tags",
+        ingredients: "Ingredients",
         prep: "Prep",
         footer: "Cooking is generous",
     },
@@ -55,6 +56,8 @@ export const en = {
     meta: {
         cookingDuration: "Cooking duration",
         heatingDuration: "Heating duration",
+        restDuration: "Rest time",
+        withSubRecipes: (label: string) => `${label}, sub-recipes included`,
         serves: "Serves",
         servesCount: (count: number) => `serves ${count}`,
         components: "Components",
@@ -134,6 +137,14 @@ export const en = {
         ingredients: "Ingredients",
         usedIn: "Used in",
         with: "With",
+        sourceFrom: (host: string) => `From ${host}`,
+        delete: "Delete",
+        deleteTitle: (label: string) => `Delete “${label}”?`,
+        deleteDescription:
+            "The setup, its photos and its write-up go away for good.",
+        deleteUsedIn: (labels: string) =>
+            `It is also taken out of the setups that use it: ${labels}.`,
+        deleted: (label: string) => `“${label}” deleted`,
     },
     gallery: {
         title: "Photos",
@@ -158,8 +169,11 @@ export const en = {
             "Sweat the onions, add the tomatoes, let it bubble gently…",
         cookingShort: "Cooking",
         heatingShort: "Heating",
+        restShort: "Rest",
         minutes: "min",
         serves: "Serves",
+        source: "Source",
+        sourcePlaceholder: "https://… where the recipe comes from",
         dressing: "Dressing",
         whatGoesIn: "What goes in",
         linkedPrivate: (labels: string, count: number) =>
@@ -219,6 +233,27 @@ export const en = {
         tagsPlaceholder: "vegetable, spice…",
         submit: "Create ingredient",
         created: (label: string) => `${label} added to the pantry`,
+        editTitle: (label: string) => `Edit “${label}”`,
+        save: "Save",
+        saved: (label: string) => `${label} saved`,
+        delete: "Delete",
+    },
+    ingredientsPage: {
+        title: "Ingredients",
+        search: "Find an ingredient",
+        new: "New ingredient",
+        count: (count: number) => plural(count, "ingredient", "ingredients"),
+        empty: "No ingredient matches.",
+        setupCount: (count: number) => plural(count, "setup", "setups"),
+        edit: (label: string) => `Edit ${label}`,
+        deleteTitle: (label: string) => `Delete “${label}”?`,
+        deleteDescription:
+            "It goes away for everyone. Its tags stay. This cannot be undone.",
+        inUseTitle: (label: string) => `“${label}” is in use`,
+        inUseDescription: (count: number) =>
+            `${plural(count, "setup lists", "setups list")} it. Remove it from them first.`,
+        deleteConfirm: "Delete",
+        deleted: (label: string) => `${label} deleted`,
     },
     tagSelect: {
         placeholder: "italian, sauce, vegan…",
@@ -311,6 +346,15 @@ export const en = {
         edit: "Edit",
         save: "Save",
         print: "Print",
+        copyText: "Copy as text",
+        copied: "Copied: paste it in a message",
+        copyFailed: "Could not copy",
+        text: {
+            cooking: (duration: string) => `${duration} hands-on`,
+            heating: (duration: string) => `${duration} on the heat`,
+            rest: (duration: string) => `${duration} resting`,
+            steps: "To cook",
+        },
         delete: "Delete",
         deleteTitle: (name: string) => `Delete ${name}?`,
         deleteDescription:
@@ -329,6 +373,8 @@ export const en = {
         for: "For",
         openSetup: "Open the setup",
         markDone: (label: string) => `${label} is done`,
+        reorder: (label: string) => `Move ${label}`,
+        left: "Left to do",
         noSetups: "None of its setups can be read anymore.",
     },
     errorPage: {
@@ -347,6 +393,7 @@ export const en = {
         TagGroupNotFound: "This group no longer exists",
         SetupNotFound: "This setup does not exist, or you cannot see it",
         IngredientNotFound: "An ingredient no longer exists",
+        IngredientInUse: "Setups still list this ingredient",
         SetupCycle:
             "A setup cannot be made of itself, even through its sub-setups",
         SetupUsedByPublicSetups:
@@ -381,6 +428,7 @@ const fr: Messages = {
     layout: {
         newSetup: "Nouvelle recette",
         tags: "Étiquettes",
+        ingredients: "Ingrédients",
         prep: "Commis",
         footer: "La cuisine est généreuse",
     },
@@ -414,6 +462,8 @@ const fr: Messages = {
     meta: {
         cookingDuration: "Durée de préparation",
         heatingDuration: "Durée de cuisson",
+        restDuration: "Temps de repos",
+        withSubRecipes: (label: string) => `${label}, sous-recettes comprises`,
         serves: "Portions",
         servesCount: (count: number) =>
             `${count} ${count === 1 ? "personne" : "personnes"}`,
@@ -495,6 +545,14 @@ const fr: Messages = {
         ingredients: "Ingrédients",
         usedIn: "Utilisée dans",
         with: "Avec",
+        sourceFrom: (host: string) => `D’après ${host}`,
+        delete: "Supprimer",
+        deleteTitle: (label: string) => `Supprimer « ${label} » ?`,
+        deleteDescription:
+            "La recette, ses photos et ses étapes disparaissent définitivement.",
+        deleteUsedIn: (labels: string) =>
+            `Elle est aussi retirée des recettes qui l’utilisent : ${labels}.`,
+        deleted: (label: string) => `« ${label} » supprimée`,
     },
     gallery: {
         title: "Photos",
@@ -520,8 +578,11 @@ const fr: Messages = {
             "Faire suer les oignons, ajouter les tomates, laisser mijoter…",
         cookingShort: "Préparation",
         heatingShort: "Cuisson",
+        restShort: "Repos",
         minutes: "min",
         serves: "Portions",
+        source: "Source",
+        sourcePlaceholder: "https://… d’où vient la recette",
         dressing: "Dressage",
         whatGoesIn: "Ingrédients",
         linkedPrivate: (labels: string, count: number) =>
@@ -580,6 +641,27 @@ const fr: Messages = {
         tagsPlaceholder: "vegetable, spice…",
         submit: "Créer l’ingrédient",
         created: (label: string) => `${label} ajouté au garde-manger`,
+        editTitle: (label: string) => `Modifier « ${label} »`,
+        save: "Enregistrer",
+        saved: (label: string) => `${label} enregistré`,
+        delete: "Supprimer",
+    },
+    ingredientsPage: {
+        title: "Ingrédients",
+        search: "Chercher un ingrédient",
+        new: "Nouvel ingrédient",
+        count: (count: number) => plural(count, "ingrédient", "ingrédients"),
+        empty: "Aucun ingrédient ne correspond.",
+        setupCount: (count: number) => plural(count, "recette", "recettes"),
+        edit: (label: string) => `Modifier ${label}`,
+        deleteTitle: (label: string) => `Supprimer « ${label} » ?`,
+        deleteDescription:
+            "Il disparaît pour tout le monde. Ses étiquettes restent. C’est définitif.",
+        inUseTitle: (label: string) => `« ${label} » est utilisé`,
+        inUseDescription: (count: number) =>
+            `${plural(count, "recette l’utilise", "recettes l’utilisent")}. Retirez-le d’abord de ${count === 1 ? "celle-ci" : "celles-ci"}.`,
+        deleteConfirm: "Supprimer",
+        deleted: (label: string) => `${label} supprimé`,
     },
     tagSelect: {
         placeholder: "italien, sauce, vegan…",
@@ -674,6 +756,15 @@ const fr: Messages = {
         edit: "Modifier",
         save: "Enregistrer",
         print: "Imprimer",
+        copyText: "Copier en texte",
+        copied: "Copié : à coller dans un message",
+        copyFailed: "Impossible de copier",
+        text: {
+            cooking: (duration: string) => `${duration} de préparation`,
+            heating: (duration: string) => `${duration} de cuisson`,
+            rest: (duration: string) => `${duration} de repos`,
+            steps: "À préparer",
+        },
         delete: "Supprimer",
         deleteTitle: (name: string) => `Supprimer ${name} ?`,
         deleteDescription:
@@ -692,6 +783,8 @@ const fr: Messages = {
         for: "Pour",
         openSetup: "Ouvrir la recette",
         markDone: (label: string) => `${label} est prête`,
+        reorder: (label: string) => `Déplacer ${label}`,
+        left: "Reste à faire",
         noSetups: "Aucune de ses recettes n’est plus lisible.",
     },
     errorPage: {
@@ -712,6 +805,7 @@ const fr: Messages = {
         SetupNotFound:
             "Cette recette n’existe pas, ou vous ne pouvez pas la voir",
         IngredientNotFound: "Un ingrédient n’existe plus",
+        IngredientInUse: "Des recettes utilisent encore cet ingrédient",
         SetupCycle:
             "Une recette ne peut pas être composée d’elle-même, même via ses sous-recettes",
         SetupUsedByPublicSetups:

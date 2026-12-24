@@ -44,9 +44,11 @@ class FakeSetupRepository {
             name: setup.label.toLowerCase().replace(/\W+/g, "-"),
             cookingDuration: 10,
             heatingDuration: 0,
+            restDuration: 0,
             capacity: null,
             isPublic: false,
             isRoot: false,
+            sourceUrl: null,
             ...setup,
         };
         this.setups.set(row.id, row);
@@ -83,6 +85,9 @@ class FakeSetupRepository {
     }
 
     private matches(setup: Setup, filter: Partial<SetupFilters>): boolean {
+        if (filter.ids !== undefined && !filter.ids.includes(setup.id)) {
+            return false;
+        }
         if (filter.name !== undefined && setup.name !== filter.name) {
             return false;
         }
@@ -144,10 +149,12 @@ class FakeSetupRepository {
                 "label",
                 "cookingDuration",
                 "heatingDuration",
+                "restDuration",
                 "capacity",
                 "ownerId",
                 "isPublic",
                 "isRoot",
+                "sourceUrl",
                 "tagNames",
                 "ingredients",
                 "blocks",
@@ -297,6 +304,7 @@ const dto = (
     label,
     cookingDuration: 10,
     heatingDuration: 0,
+    restDuration: 0,
     capacity: null,
     tagNames: [],
     ingredients: [],
@@ -424,6 +432,31 @@ describe("SetupUseCases", () => {
             });
             expect(asAnon?.parentSetups).toEqual([]);
             expect(asBob?.parentSetups.map((s) => s.label)).toEqual(["Pizza"]);
+        });
+    });
+
+    describe("descendants", () => {
+        it("lists every readable sub-setup once, at any depth", async () => {
+            const plat = repo.seed({ label: "Plat", ownerId: "alice" });
+            const a = repo.seed({ label: "A", ownerId: "alice" });
+            const b = repo.seed({ label: "B", ownerId: "alice" });
+            const fond = repo.seed({ label: "Fond", ownerId: "alice" });
+            const secret = repo.seed({ label: "Secret", ownerId: "bob" });
+            repo.link(plat, a);
+            repo.link(plat, b);
+            repo.link(a, fond);
+            repo.link(b, fond);
+            repo.link(b, secret);
+
+            const labels = (await useCases.getDescendants(alice, plat.id))
+                ?.map((setup) => setup.label)
+                .sort();
+            expect(labels).toEqual(["A", "B", "Fond"]);
+        });
+
+        it("is not found for an unreadable setup", async () => {
+            const secret = repo.seed({ label: "Secret", ownerId: "bob" });
+            expect(await useCases.getDescendants(alice, secret.id)).toBeNull();
         });
     });
 
@@ -702,6 +735,33 @@ describe("SetupUseCases", () => {
                 publishDescendants: false,
             });
             expect(repo.setups.get(id)?.isRoot).toBe(true);
+        });
+
+        it("stores where a setup comes from, keeps it when omitted, clears it with null", async () => {
+            const url = "https://julescooking.com/?recipes=ras-el-hanout-oil";
+            const id = await useCases.create(alice, {
+                ...dto("Ras el hanout oil", { sourceUrl: url }),
+                publishDescendants: false,
+            });
+            expect(repo.setups.get(id)?.sourceUrl).toBe(url);
+            await useCases.update(alice, id, {
+                label: "Spiced oil",
+                publishDescendants: false,
+            });
+            expect(repo.setups.get(id)?.sourceUrl).toBe(url);
+            await useCases.update(alice, id, {
+                sourceUrl: null,
+                publishDescendants: false,
+            });
+            expect(repo.setups.get(id)?.sourceUrl).toBeNull();
+        });
+
+        it("has no source unless given one", async () => {
+            const id = await useCases.create(alice, {
+                ...dto("Pesto"),
+                publishDescendants: false,
+            });
+            expect(repo.setups.get(id)?.sourceUrl).toBeNull();
         });
 
         it("replaces linked sub-setups", async () => {

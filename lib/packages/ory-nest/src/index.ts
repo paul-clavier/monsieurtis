@@ -6,6 +6,8 @@
  * `Authorization: Bearer <jwt>` offline against Hydra's JWKS and sets
  * `request.user.sub` to the Kratos identity ID. `@RequireAuth()` makes a route
  * sign-in only; `@CurrentUser()` injects the principal (or `null`).
+ * `routeClientIds` + `@AcceptClients(id)` let other clients (e.g. an MCP
+ * client) call the routes made for them, and only those.
  *
  * App access — `KetoAccessGuard` + `@RequireAppAccess('linlin')` query Keto
  * for `app:<id>#access@user:<sub>` and redirect to the Crocus denied page.

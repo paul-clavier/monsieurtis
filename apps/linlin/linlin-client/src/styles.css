@@ -461,6 +461,17 @@ h1.heading {
     opacity: 0.75;
 }
 
+/* What is left of a cook-up once steps are ticked. */
+.tambouille-left {
+    color: var(--foreground);
+}
+
+.tambouille-left dt:not(.sr-only) {
+    font-weight: 600;
+    letter-spacing: 0.04em;
+    text-transform: uppercase;
+}
+
 .tag-chips {
     display: flex;
     flex-wrap: wrap;
@@ -682,6 +693,64 @@ a.tag-chip-segment:hover {
 }
 
 .tag-tree-counts svg {
+    width: 0.85rem;
+    height: 0.85rem;
+}
+
+/* Ingredients page: one row per ingredient, the whole row opens it. */
+.pantry-list {
+    display: flex;
+    flex-direction: column;
+}
+
+.pantry-list > li + li {
+    border-top: 1px solid var(--border);
+}
+
+.pantry-row {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.4rem 0.75rem;
+    width: 100%;
+    padding: 0.55rem 0.5rem;
+    text-align: left;
+    border-radius: 0.5rem;
+    cursor: pointer;
+}
+
+.pantry-row:hover {
+    background: var(--accent);
+}
+
+.pantry-row-names {
+    display: inline-flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    gap: 0.5rem;
+}
+
+.pantry-row-unit {
+    font-size: 0.72rem;
+    color: var(--muted-foreground);
+}
+
+.pantry-row-tags {
+    display: inline-flex;
+    flex-wrap: wrap;
+    gap: 0.25rem;
+}
+
+.pantry-row-count {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.2rem;
+    margin-left: auto;
+    font-size: 0.72rem;
+    color: var(--muted-foreground);
+}
+
+.pantry-row-count svg {
     width: 0.85rem;
     height: 0.85rem;
 }
@@ -1797,6 +1866,28 @@ input.title-input {
 
 .cooking-step[data-done] {
     opacity: 0.55;
+}
+
+.cooking-step[data-dragging] {
+    background: var(--accent);
+    border-color: var(--ring);
+}
+
+/* Room for the grip on the left of the summary. */
+.cooking-step summary .cooking-step-grip {
+    flex: none;
+    height: 1.75rem;
+    margin: 0 -0.4rem 0 -0.5rem;
+}
+
+.cooking-step[data-dragging] .cooking-step-grip {
+    cursor: grabbing;
+}
+
+@media print {
+    .cooking-step-grip {
+        display: none;
+    }
 }
 
 .cooking-step summary {

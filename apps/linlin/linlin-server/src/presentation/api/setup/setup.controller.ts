@@ -49,6 +49,7 @@ const SORT_FIELDS = [
     "label",
     "cookingDuration",
     "heatingDuration",
+    "restDuration",
     "capacity",
 ] as const satisfies ReadonlyArray<keyof Setup>;
 
@@ -101,6 +102,17 @@ export class SetupController {
         });
         if (!setup) throw new NotFoundException(`Not found: ${id}`);
         return setup;
+    }
+
+    /** Every readable sub-setup, at any depth, each once. */
+    @Get("/:id/descendants")
+    async getDescendants(
+        @CurrentViewer() viewer: Viewer,
+        @Param("id", ParseUUIDPipe) id: string,
+    ) {
+        const descendants = await this.useCases.getDescendants(viewer, id);
+        if (!descendants) throw new NotFoundException(`Not found: ${id}`);
+        return descendants;
     }
 
     @Post("/")

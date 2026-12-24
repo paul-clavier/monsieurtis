@@ -12,7 +12,9 @@ spec:
     {{- toYaml .Values.ingress.entryPoints | nindent 4 }}
   routes:
     # Same-origin API for the SPA, and the dedicated API host.
-    - match: (Host(`{{ $clientHost }}`) && PathPrefix(`/api`)) || Host(`{{ $apiHost }}`)
+    # `/.well-known/oauth-protected-resource`: OAuth metadata MCP clients
+    # read for `/api/mcp` (RFC 9728), served by the API at the host root.
+    - match: (Host(`{{ $clientHost }}`) && (PathPrefix(`/api`) || PathPrefix(`/.well-known/oauth-protected-resource`))) || Host(`{{ $apiHost }}`)
       kind: Rule
       priority: 100
       {{- with .Values.ingress.middlewares }}
