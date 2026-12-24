@@ -7,12 +7,12 @@ import {
     parseSchedule,
     toCron,
 } from "#/utils/format";
+import { nextTime } from "#shared/schedule";
 import { Input } from "@monsieurtis/ui/components/input";
 import {
     NativeSelect,
     NativeSelectOption,
 } from "@monsieurtis/ui/components/native-select";
-import { Cron } from "croner";
 import { useState } from "react";
 
 const EVERY: Record<Schedule["every"], string> = {
@@ -23,14 +23,6 @@ const EVERY: Record<Schedule["every"], string> = {
     week: "Every week",
     month: "Every month",
     custom: "Custom (cron)",
-};
-
-export const nextTime = (cron: string): Date | null => {
-    try {
-        return new Cron(cron).nextRun();
-    } catch {
-        return null;
-    }
 };
 
 /** A schedule, kept as a cron expression. */

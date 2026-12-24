@@ -99,7 +99,7 @@
         "@tanstack/react-query": "catalog:tanstack",
         "@xterm/addon-fit": "0.11.0",
         "@xterm/xterm": "6.0.0",
-        "croner": "^9",
+        "croner": "catalog:build",
         "lucide-react": "catalog:react",
         "node-pty": "1.1.0",
         "playwright-core": "1.66.1",
@@ -130,15 +130,20 @@
         "vitest": "catalog:build",
       },
     },
-    "apps/kuma/services/webhooks": {
-      "name": "kuma-webhooks",
+    "apps/kuma/services/gateway": {
+      "name": "kuma-gateway",
       "version": "0.0.1",
       "dependencies": {
+        "@monsieurtis/prisma": "workspace:*",
         "@nestjs/common": "catalog:nest",
         "@nestjs/core": "catalog:nest",
         "@nestjs/platform-express": "catalog:nest",
+        "@prisma/client": "catalog:prisma",
+        "croner": "catalog:build",
+        "nestjs-zod": "catalog:nest",
         "reflect-metadata": "catalog:nest",
         "rxjs": "catalog:nest",
+        "zod": "catalog:zod",
       },
       "devDependencies": {
         "@monsieurtis/eslint-config": "workspace:*",
@@ -151,6 +156,7 @@
         "@types/node": "catalog:tooling",
         "eslint": "catalog:tooling",
         "prettier": "catalog:tooling",
+        "prisma": "catalog:prisma",
         "vitest": "catalog:build",
       },
     },
@@ -445,6 +451,7 @@
     },
     "build": {
       "@vitejs/plugin-react": "6.0.1",
+      "croner": "^9",
       "jsdom": "28.1.0",
       "nitro": "3.0.260610-beta",
       "vite": "8.0.10",
@@ -2329,7 +2336,7 @@
 
     "kuma": ["kuma@workspace:apps/kuma"],
 
-    "kuma-webhooks": ["kuma-webhooks@workspace:apps/kuma/services/webhooks"],
+    "kuma-gateway": ["kuma-gateway@workspace:apps/kuma/services/gateway"],
 
     "launch-editor": ["launch-editor@2.13.2", "", { "dependencies": { "picocolors": "^1.1.1", "shell-quote": "^1.8.3" } }, "sha512-4VVDnbOpLXy/s8rdRCSXb+zfMeFR0WlJWpET1iA9CQdlZDfwyLjUuGQzXU4VeOoey6AicSAluWan7Etga6Kcmg=="],
 

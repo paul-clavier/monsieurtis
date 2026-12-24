@@ -1,20 +1,30 @@
-/** MonsieurTis's public address for every Kuma's webhooks (`services/webhooks`). */
-export const WEBHOOKS_URL = "https://kuma.monsieurtis.com/webhooks";
+/** MonsieurTis's part of Kuma, for every user's server (`services/gateway`). */
+export const GATEWAY_URL = "https://kuma.monsieurtis.com";
 
 /**
- * The address to give to whoever calls a webhook. Its token says which server
- * the webhook is on, so that the public service has nothing to keep: it reads
- * it in `services/webhooks/src/domain/webhook/webhook.entity.ts`.
+ * Says which server is meant, and opens one part of it: the gateway has nothing
+ * else to know. It reads it in
+ * `services/gateway/src/domain/delivery/kuma-server.entity.ts`. `null` for a
+ * server that isn't at Modal (a test), that the gateway doesn't call.
  */
-export const webhookUrl = (serverUrl: string, secret: string): string => {
+export const serverToken = (
+    serverUrl: string,
+    secret: string,
+): string | null => {
     const server = /^https:\/\/([a-z0-9-]+--kuma-[a-z0-9-]+)\.modal\.run$/.exec(
         serverUrl,
     )?.[1];
-    // Not at Modal (a test): called where it is.
-    if (!server) return `${serverUrl}/webhooks/${secret}`;
-    const token = btoa(`${server}.${secret}`)
+    if (!server) return null;
+    return btoa(`${server}.${secret}`)
         .replaceAll("+", "-")
         .replaceAll("/", "_")
         .replaceAll("=", "");
-    return `${WEBHOOKS_URL}/${token}`;
+};
+
+/** The address to give to whoever calls a webhook. */
+export const webhookUrl = (serverUrl: string, secret: string): string => {
+    const token = serverToken(serverUrl, secret);
+    return token
+        ? `${GATEWAY_URL}/webhooks/${token}`
+        : `${serverUrl}/webhooks/${secret}`;
 };

@@ -173,12 +173,27 @@ describe("Triggers", () => {
         expect(start).not.toHaveBeenCalled();
     });
 
+    it("runs what the server's clock says once, however often it says it", () => {
+        const id = routine();
+        store.updateTrigger(id, { nextRunAt: 1 });
+        expect(triggers.due(id, "a")).toBe(true);
+        expect(triggers.due(id, "a")).toBe(true);
+        expect(start).toHaveBeenCalledTimes(1);
+        expect(store.triggers()[0]!.nextRunAt).toBeGreaterThan(Date.now());
+        triggers.save({ ...store.triggers()[0]!, id, enabled: false });
+        expect(triggers.due(id, "b")).toBe(false);
+        expect(triggers.due("other", "c")).toBe(false);
+        expect(start).toHaveBeenCalledTimes(1);
+    });
+
     it("doesn't run what is off, and refuses a wrong schedule", () => {
         const id = routine();
         triggers.save({ ...store.triggers()[0]!, id, enabled: false });
         triggers.tick(Date.now() + 7 * 86_400_000);
         expect(start).not.toHaveBeenCalled();
         expect(() => nextRun("every day")).toThrow("Invalid schedule");
+        // With seconds.
+        expect(() => nextRun("* * * * * *")).toThrow("Invalid schedule");
     });
 
     it("runs on the user's time, wherever the server is", () => {

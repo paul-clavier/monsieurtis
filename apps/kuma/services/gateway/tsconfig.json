@@ -1,0 +1,14 @@
+{
+    "extends": "@monsieurtis/tsconfig/server.json",
+    "compilerOptions": {
+        "noEmit": true,
+        // Repeated from server.json: Bun reads them here for the workspace libs.
+        "experimentalDecorators": true,
+        "emitDecoratorMetadata": true,
+        "noFallthroughCasesInSwitch": true,
+        "paths": {
+            "@/*": ["./src/*"]
+        }
+    },
+    "include": ["src", "prisma.config.ts", "vitest.config.ts"]
+}

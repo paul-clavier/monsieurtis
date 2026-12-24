@@ -1,12 +1,13 @@
 /**
  * Kuma's server: the sessions that run in sandboxes, and what they need of
  * Kuma. One user's, who holds its access key. It answers that user's app, the
- * sandboxes it started, and webhooks; anything else gets a 404.
+ * sandboxes it started, webhooks and its clock; anything else gets a 404.
  */
 import type { ApiMethod, PushMessage } from "#shared/api";
 import type { RemoteSetup } from "#shared/remote";
 import { BRIDGE_URL, SANDBOX } from "#shared/sandbox-protocol";
 import type { Topic } from "#shared/types";
+import { GATEWAY_URL, serverToken } from "#shared/webhook";
 import {
     createCipheriv,
     createDecipheriv,
@@ -24,9 +25,11 @@ import { readBody } from "../main/bridge";
 import { createCore } from "../main/core";
 import { createFolders, paths } from "../main/paths";
 import type { Cipher } from "../main/store";
+import { Clock } from "./clock";
 import { httpMachines } from "./machines";
 import { Sandboxes } from "./sandboxes";
 
+const CLOCK = "clock";
 const MAX_BODY = 10 * 1024 * 1024;
 /** Sandboxes are paid for by the second. */
 const KEEP_WARM_MS = 60_000;
@@ -130,17 +133,9 @@ const main = async () => {
 
     const changed = (...topics: Topic[]) => {
         push({ type: "changed", topics });
-        if (topics.includes("triggers")) tellNextRun();
+        if (topics.includes("triggers")) clock?.update();
     };
-    /** Asleep, the server is woken up for its routines. */
-    const tellNextRun = () => {
-        const times = core.store
-            .triggers()
-            .flatMap((t) => (t.enabled && t.nextRunAt ? [t.nextRunAt] : []));
-        void machines
-            .wakeAt(times.length > 0 ? Math.min(...times) : null)
-            .catch((error: Error) => console.error(error.message));
-    };
+    let clock: Clock | null = null;
 
     let sandboxes!: Sandboxes;
     const core = await createCore({
@@ -193,8 +188,28 @@ const main = async () => {
         },
     });
 
+    /** What the clock shows to be let in, and only opens `/clock`. */
+    const clockSecret =
+        core.store.secret(CLOCK) ?? randomBytes(24).toString("base64url");
+    core.store.setSecret(CLOCK, clockSecret);
+    const clockToken = serverToken(publicUrl, clockSecret);
+    if (clockToken)
+        clock = new Clock(
+            `${GATEWAY_URL}/routines/${clockToken}`,
+            () =>
+                core.store
+                    .triggers()
+                    .flatMap(({ id, cron, timeZone, enabled }) =>
+                        enabled && cron
+                            ? [{ id, cron, timeZone: timeZone ?? "UTC" }]
+                            : [],
+                    ),
+            () => changed("state"),
+        );
+
     const api = createApi({
         ...core,
+        clockError: () => clock?.error ?? null,
         noAuth: true,
         auth: {
             user: () => null,
@@ -217,6 +232,22 @@ const main = async () => {
         const { pathname } = new URL(request.url ?? "/", publicUrl);
         if (/^\/(web)?hooks\//.test(pathname))
             return core.triggers.answer(request, response);
+        const [, secret, routine] =
+            /^\/clock\/([\w-]+)(?:\/([\w-]+))?$/.exec(pathname) ?? [];
+        if (secret === clockSecret) {
+            // Asked back by the gateway, to know that a call came from here.
+            if (!routine) return void response.writeHead(204).end();
+            const delivery = request.headers["x-kuma-delivery"];
+            const known =
+                request.method === "POST" &&
+                core.triggers.due(
+                    routine,
+                    typeof delivery === "string" ? delivery : null,
+                );
+            return known
+                ? json(response, 202, null)
+                : json(response, 404, { error: "Not found" });
+        }
         if (!isUser(request) || request.method !== "POST")
             return json(response, 404, { error: "Not found" });
 
@@ -282,9 +313,11 @@ const main = async () => {
 
     // What was running when the server stopped isn't any more.
     core.hub.mcp.connectAll();
-    core.triggers.watch();
-    tellNextRun();
-    server.listen(Number(process.env.PORT ?? 8000), "0.0.0.0");
+    server.listen(Number(process.env.PORT ?? 8000), "0.0.0.0", () => {
+        if (clock) clock.update();
+        // Not at Modal (a test): it is always up, and its own clock.
+        else core.triggers.watch();
+    });
 
     process.on("SIGTERM", () => {
         core.triggers.close();

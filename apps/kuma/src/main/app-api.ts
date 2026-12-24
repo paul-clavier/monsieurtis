@@ -75,6 +75,7 @@ export const createApi = (app: {
     accounts: Record<Provider, ModelAccount>;
     defaultModel: () => string;
     remote?: () => RemoteState;
+    clockError?: () => string | null;
     /** What only an app with a window can do. */
     desktop: Desktop;
     changed: (...topics: Topic[]) => void;
@@ -106,6 +107,7 @@ export const createApi = (app: {
             remote: app.remote?.() ?? { status: "none", error: null },
             home: homedir(),
             version: REMOTE_VERSION,
+            clockError: app.clockError?.() ?? null,
         }),
         signIn: () => auth.signIn(),
         signOut: () => auth.signOut(),

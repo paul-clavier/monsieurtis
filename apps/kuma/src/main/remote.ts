@@ -41,6 +41,7 @@ export class Remote {
     private setupTimer: NodeJS.Timeout | null = null;
     private lookedAt = 0;
     private outdated = false;
+    private clockError: string | null = null;
 
     constructor(
         private readonly options: {
@@ -61,7 +62,12 @@ export class Remote {
     }
 
     private become(status: RemoteState["status"], error: string | null = null) {
-        this.current = { status, error, outdated: this.outdated };
+        this.current = {
+            status,
+            error,
+            outdated: this.outdated,
+            clockError: this.clockError,
+        };
         this.options.changed("state");
     }
 
@@ -89,6 +95,7 @@ export class Remote {
         this.triggers = [];
         this.artefacts = [];
         this.outdated = false;
+        this.clockError = null;
         this.become("none");
         this.options.changed("sessions", "triggers", "artefacts");
     }
@@ -98,12 +105,16 @@ export class Remote {
         if (!this.access()) return;
         if (this.current.status !== "ready") this.become("connecting");
         try {
-            const [{ version = 1 }] = await Promise.all([
-                this.ask("getState") as Promise<{ version?: number }>,
+            const [{ version = 1, clockError = null }] = await Promise.all([
+                this.ask("getState") as Promise<{
+                    version?: number;
+                    clockError?: string | null;
+                }>,
                 this.refresh(["sessions", "triggers", "artefacts"]),
             ]);
             this.lookedAt = Date.now();
             this.outdated = version < REMOTE_VERSION;
+            this.clockError = clockError;
             this.become("ready");
             this.watch();
             this.setupChanged();
@@ -177,6 +188,14 @@ export class Remote {
     private receive(message: PushMessage) {
         if (message.type === "changed") {
             void this.refresh(message.topics).catch(() => undefined);
+            if (message.topics.includes("state"))
+                void this.ask("getState")
+                    .then(({ clockError = null }) => {
+                        this.clockError = clockError;
+                        if (this.current.status === "ready")
+                            this.become("ready");
+                    })
+                    .catch(() => undefined);
             const own = ["memories"] as const;
             const topics = own.filter((t) => message.topics.includes(t));
             if (topics.length > 0) this.options.changed(...topics);

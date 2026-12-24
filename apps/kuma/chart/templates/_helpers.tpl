@@ -7,3 +7,7 @@ helm.sh/chart: {{ .Chart.Name }}-{{ .Chart.Version }}
 {{- define "kuma.image" -}}
 {{ .root.Values.image.registry }}/{{ .name }}:{{ .root.Values.image.tag }}
 {{- end }}
+
+{{- define "kuma.dbCluster" -}}
+{{ .Release.Name }}-db
+{{- end }}

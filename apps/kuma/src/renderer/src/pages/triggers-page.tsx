@@ -13,11 +13,12 @@ import {
     Section,
     Status,
 } from "#/blocks/rows";
-import { nextTime, ScheduleField } from "#/blocks/schedule-field";
+import { ScheduleField } from "#/blocks/schedule-field";
 import { useNavigation } from "#/hooks/navigation";
 import { Page } from "#/layouts/page";
 import { dateTime, describeCron } from "#/utils/format";
 import { copyAddress, inputOf } from "#/utils/triggers";
+import { nextTime } from "#shared/schedule";
 import type { Trigger, TriggerInput } from "#shared/types";
 import { Button } from "@monsieurtis/ui/components/button";
 import {
@@ -84,6 +85,14 @@ export const TriggersPage = ({ id }: { id?: string }) => {
                 )
             }
         >
+            {kind === "routine" && state?.remote.clockError && (
+                <Rows>
+                    <Row
+                        name="Remote routines don't run for now"
+                        detail={`Their clock at kuma.monsieurtis.com: ${state.remote.clockError.toLowerCase()}. Kuma goes on trying`}
+                    />
+                </Rows>
+            )}
             {kind === "webhook" && state?.remote.outdated && (
                 <Rows>
                     <Row

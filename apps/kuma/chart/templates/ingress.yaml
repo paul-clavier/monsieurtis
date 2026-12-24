@@ -9,12 +9,12 @@ spec:
   entryPoints:
     {{- toYaml .Values.ingress.entryPoints | nindent 4 }}
   routes:
-    - match: Host(`{{ .Values.host }}.{{ .Values.domain }}`) && PathPrefix(`/webhooks/`)
+    - match: Host(`{{ .Values.host }}.{{ .Values.domain }}`) && (PathPrefix(`/webhooks/`) || PathPrefix(`/routines/`))
       kind: Rule
       {{- with .Values.ingress.middlewares }}
       middlewares:
         {{- toYaml . | nindent 8 }}
       {{- end }}
       services:
-        - name: kuma-webhooks
+        - name: kuma-gateway
           port: 80

@@ -288,6 +288,8 @@ export interface AppState {
     remote: RemoteState;
     /** What the app and its server can say to each other. */
     version: number;
+    /** On the server: why the clock doesn't know its routines. */
+    clockError?: string | null;
     home: string;
 }
 
@@ -316,4 +318,6 @@ export interface RemoteState {
     error: string | null;
     /** An earlier version of Kuma put it there. */
     outdated?: boolean;
+    /** Why its routines aren't run, when they aren't. */
+    clockError?: string | null;
 }

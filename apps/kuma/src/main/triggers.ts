@@ -1,6 +1,6 @@
+import { nextTime } from "#shared/schedule";
 import type { Trigger, TriggerInput } from "#shared/types";
 import { webhookUrl } from "#shared/webhook";
-import { Cron } from "croner";
 import { randomBytes } from "node:crypto";
 import type { IncomingMessage, ServerResponse } from "node:http";
 import { readBody } from "./bridge";
@@ -20,15 +20,8 @@ export const nextRun = (
     after = new Date(),
     timeZone: string | null = null,
 ): number => {
-    let next: Date | null;
-    try {
-        next = new Cron(cron, timeZone ? { timezone: timeZone } : {}).nextRun(
-            after,
-        );
-    } catch {
-        throw new Error("Invalid schedule");
-    }
-    if (!next) throw new Error("This schedule never runs");
+    const next = nextTime(cron, after, timeZone);
+    if (!next) throw new Error("Invalid schedule");
     return next.getTime();
 };
 
@@ -62,7 +55,7 @@ export class Triggers {
         private readonly url: string | null = null,
     ) {}
 
-    /** Runs the routines from now on. */
+    /** Runs the routines from now on. A server has another clock: `due`. */
     watch() {
         if (this.timer) return;
         this.timer = setInterval(() => this.tick(), TICK_MS);
@@ -179,10 +172,22 @@ export class Triggers {
         }
     }
 
+    /** The server's clock says that a routine is due. `false`: not one of ours. */
+    due(id: string, delivery: string | null): boolean {
+        const trigger = this.store.triggers().find((t) => t.id === id);
+        if (!trigger?.enabled || !trigger.cron) return false;
+        this.store.updateTrigger(id, {
+            nextRunAt: nextRun(trigger.cron, new Date(), trigger.timeZone),
+        });
+        if (this.isRunning(id)) this.changed();
+        else this.fireOnce(trigger, null, delivery);
+        return true;
+    }
+
     /** A call is sent again when its answer didn't arrive. */
     private fireOnce(
         trigger: StoredTrigger,
-        payload: string,
+        payload: string | null,
         delivery: string | null,
     ): string {
         const key = `${trigger.id} ${delivery}`;
