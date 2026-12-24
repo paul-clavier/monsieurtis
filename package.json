@@ -7,6 +7,7 @@
             "apps/crocus",
             "apps/harley",
             "apps/kuma",
+            "apps/kuma/services/gateway",
             "apps/linlin/interfaces",
             "apps/linlin/linlin-server",
             "apps/linlin/linlin-client",
@@ -44,6 +45,7 @@
                 "@tailwindcss/typography": "0.5.19"
             },
             "build": {
+                "croner": "^9",
                 "vite": "8.0.10",
                 "vitest": "4.1.5",
                 "@vitejs/plugin-react": "6.0.1",
@@ -64,7 +66,10 @@
                 "@nestjs/testing": "11.1.19",
                 "nestjs-zod": "5.6.0",
                 "reflect-metadata": "0.2.2",
-                "rxjs": "7.8.2"
+                "rxjs": "7.8.2",
+                "@swc/cli": "0.7.10",
+                "@swc/core": "1.15.33",
+                "@types/express": "5.0.6"
             },
             "prisma": {
                 "prisma": "7.7.0",

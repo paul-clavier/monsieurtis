@@ -83,8 +83,11 @@ export const RemoteSection = () => {
     const { data: state } = useApi("getState");
     const [deletion, setDeletion] = useState<Deletion | null>(null);
     if (!state) return null;
-    const { status, error } = state.remote;
-    const { tone, label } = STATES[status];
+    const { status, error, outdated } = state.remote;
+    const { tone, label } =
+        status === "ready" && outdated
+            ? ({ tone: "busy", label: "Needs an update" } as const)
+            : STATES[status];
     const busy = status === "deploying";
     return (
         <Section title="Remote">

@@ -1,0 +1,87 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: kuma-gateway
+  labels:
+    {{- include "kuma.labels" . | nindent 4 }}
+    app.kubernetes.io/name: kuma-gateway
+spec:
+  replicas: {{ .Values.gateway.replicas }}
+  selector:
+    matchLabels:
+      app.kubernetes.io/name: kuma-gateway
+  template:
+    metadata:
+      labels:
+        app.kubernetes.io/name: kuma-gateway
+    spec:
+      {{- with .Values.imagePullSecrets }}
+      imagePullSecrets:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
+      # It calls nothing of Kubernetes.
+      automountServiceAccountToken: false
+      # A stop waits for the calls that a sleeping server hasn't taken yet.
+      terminationGracePeriodSeconds: 180
+      # Prisma takes a lock, so two pods at once are safe. Until the database is
+      # ready on the first install, this fails and is tried again.
+      initContainers:
+        - name: migrate
+          image: {{ include "kuma.image" (dict "root" . "name" "kuma-migrate") }}
+          imagePullPolicy: {{ .Values.image.pullPolicy }}
+          securityContext:
+            allowPrivilegeEscalation: false
+            capabilities: { drop: [ALL] }
+          env:
+            - name: DATABASE_URL
+              valueFrom:
+                secretKeyRef:
+                  name: {{ include "kuma.dbCluster" . }}-app
+                  key: uri
+          resources:
+            requests: { cpu: 50m, memory: 128Mi }
+            limits: { cpu: 500m, memory: 512Mi }
+      containers:
+        - name: gateway
+          image: {{ include "kuma.image" (dict "root" . "name" "kuma-gateway") }}
+          imagePullPolicy: {{ .Values.image.pullPolicy }}
+          securityContext:
+            allowPrivilegeEscalation: false
+            runAsNonRoot: true
+            runAsUser: 1000
+            capabilities: { drop: [ALL] }
+          ports:
+            - name: http
+              containerPort: {{ .Values.gateway.port }}
+          env:
+            - name: PORT
+              value: {{ .Values.gateway.port | quote }}
+            - name: DATABASE_URL
+              valueFrom:
+                secretKeyRef:
+                  name: {{ include "kuma.dbCluster" . }}-app
+                  key: uri
+          resources:
+            {{- toYaml .Values.gateway.resources | nindent 12 }}
+          readinessProbe:
+            httpGet: { path: /healthz, port: http }
+            periodSeconds: 5
+          livenessProbe:
+            httpGet: { path: /healthz, port: http }
+            initialDelaySeconds: 20
+            periodSeconds: 20
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: kuma-gateway
+  labels:
+    {{- include "kuma.labels" . | nindent 4 }}
+spec:
+  type: ClusterIP
+  selector:
+    app.kubernetes.io/name: kuma-gateway
+  ports:
+    - name: http
+      port: 80
+      targetPort: http

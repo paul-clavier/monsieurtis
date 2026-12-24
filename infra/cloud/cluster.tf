@@ -39,4 +39,12 @@ resource "civo_kubernetes_cluster" "main" {
   }
 
   applications = ""
+
+  # Civo's default version moves on by itself, so any later apply would have
+  # upgraded the cluster on the way (and, with a change pending here, left the
+  # kubernetes providers without a config: see `civo_instance.exit_node`).
+  # Upgrade on purpose: remove this for the apply that does it.
+  lifecycle {
+    ignore_changes = [kubernetes_version]
+  }
 }

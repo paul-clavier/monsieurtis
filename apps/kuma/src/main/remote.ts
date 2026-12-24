@@ -4,6 +4,7 @@
  */
 import type { ApiMethod, KumaApi, PushMessage } from "#shared/api";
 import type { RemoteSetup } from "#shared/remote";
+import { REMOTE_VERSION } from "#shared/remote";
 import type {
     Artefact,
     RemoteState,
@@ -14,6 +15,7 @@ import type {
 import WebSocket from "ws";
 import type { ServerAccess } from "./modal";
 import type { Store } from "./store";
+import { checkName } from "./triggers";
 
 const SECRET = "remote";
 const RETRY_MS = 5000;
@@ -21,6 +23,9 @@ const RETRY_MS = 5000;
 const CALL_MS = 90_000;
 /** Watching keeps the server awake, which is paid for. */
 const WATCH_IDLE_MS = 2 * 60_000;
+const LOOK_EVERY_MS = 60_000;
+/** A profile is saved in several steps. */
+const SETUP_AFTER_MS = 2000;
 
 type Listed = "listSessions" | "listTriggers" | "listArtefacts";
 
@@ -33,6 +38,10 @@ export class Remote {
     private socket: WebSocket | null = null;
     private idle: NodeJS.Timeout | null = null;
     private sentSetup = "";
+    private setupTimer: NodeJS.Timeout | null = null;
+    private lookedAt = 0;
+    private outdated = false;
+    private clockError: string | null = null;
 
     constructor(
         private readonly options: {
@@ -53,7 +62,12 @@ export class Remote {
     }
 
     private become(status: RemoteState["status"], error: string | null = null) {
-        this.current = { status, error };
+        this.current = {
+            status,
+            error,
+            outdated: this.outdated,
+            clockError: this.clockError,
+        };
         this.options.changed("state");
     }
 
@@ -80,6 +94,8 @@ export class Remote {
         this.sessions = [];
         this.triggers = [];
         this.artefacts = [];
+        this.outdated = false;
+        this.clockError = null;
         this.become("none");
         this.options.changed("sessions", "triggers", "artefacts");
     }
@@ -89,15 +105,48 @@ export class Remote {
         if (!this.access()) return;
         if (this.current.status !== "ready") this.become("connecting");
         try {
-            await this.refresh(["sessions", "triggers", "artefacts"]);
+            const [{ version = 1, clockError = null }] = await Promise.all([
+                this.ask("getState") as Promise<{
+                    version?: number;
+                    clockError?: string | null;
+                }>,
+                this.refresh(["sessions", "triggers", "artefacts"]),
+            ]);
+            this.lookedAt = Date.now();
+            this.outdated = version < REMOTE_VERSION;
+            this.clockError = clockError;
             this.become("ready");
             this.watch();
+            this.setupChanged();
         } catch (error) {
             this.become("error", (error as Error).message);
         }
     }
 
+    /** Reads again what may have run there while nobody was watching. */
+    look() {
+        if (this.socket || !["ready", "error"].includes(this.current.status))
+            return;
+        if (Date.now() - this.lookedAt < LOOK_EVERY_MS) return;
+        this.lookedAt = Date.now();
+        void this.connect();
+    }
+
+    /**
+     * What runs there by itself has to have the profile as it is now, not as it
+     * was when its session was last started from here.
+     */
+    setupChanged() {
+        if (!this.triggers.some((t) => t.enabled)) return;
+        if (this.setupTimer) clearTimeout(this.setupTimer);
+        this.setupTimer = setTimeout(
+            () => void this.sendSetup().catch(() => undefined),
+            SETUP_AFTER_MS,
+        );
+    }
+
     close() {
+        if (this.setupTimer) clearTimeout(this.setupTimer);
         if (this.idle) clearTimeout(this.idle);
         const { socket } = this;
         this.socket = null;
@@ -139,6 +188,14 @@ export class Remote {
     private receive(message: PushMessage) {
         if (message.type === "changed") {
             void this.refresh(message.topics).catch(() => undefined);
+            if (message.topics.includes("state"))
+                void this.ask("getState")
+                    .then(({ clockError = null }) => {
+                        this.clockError = clockError;
+                        if (this.current.status === "ready")
+                            this.become("ready");
+                    })
+                    .catch(() => undefined);
             const own = ["memories"] as const;
             const topics = own.filter((t) => message.topics.includes(t));
             if (topics.length > 0) this.options.changed(...topics);
@@ -289,11 +346,23 @@ export class Remote {
 
             listTriggers: () => [...api.listTriggers(), ...this.triggers],
             saveTrigger: (({ remote, ...input }) => {
-                if (!remote && !(input.id && trigger(input.id)))
-                    return api.saveTrigger(input);
+                // Both places' names are in the same list.
+                checkName(input, joined.listTriggers());
+                const away =
+                    remote ||
+                    input.kind === "webhook" ||
+                    (input.id && trigger(input.id));
+                if (!away) return api.saveTrigger(input);
                 return (async () => {
+                    if (this.outdated)
+                        throw new Error("Update Remote in Settings first");
                     await this.sendSetup();
-                    const id = await this.ask("saveTrigger", input);
+                    const { timeZone } =
+                        Intl.DateTimeFormat().resolvedOptions();
+                    const id = await this.ask("saveTrigger", {
+                        ...input,
+                        timeZone,
+                    });
                     await this.refresh(["triggers"]);
                     return id;
                 })();

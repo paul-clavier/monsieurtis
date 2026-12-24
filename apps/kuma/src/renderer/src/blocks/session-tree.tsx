@@ -1,6 +1,6 @@
 import { act, useApi } from "#/api";
 import { useNavigation } from "#/hooks/navigation";
-import { timeAgo } from "#/utils/format";
+import { dateTime, timeAgo } from "#/utils/format";
 import type { Group, Session } from "#shared/types";
 import {
     ContextMenu,
@@ -29,6 +29,7 @@ import type { Deletion } from "./confirm-delete";
 import { ConfirmDelete } from "./confirm-delete";
 import { RemoteMark } from "./place";
 import { SessionState } from "./session-state";
+import { indent, TriggerKind } from "./trigger-tree";
 
 const DRAG_TYPE = "application/x-kuma";
 
@@ -84,10 +85,12 @@ export const SessionTree = ({
     const [deletion, setDeletion] = useState<Deletion | null>(null);
     const root = useDrop(null);
 
+    const kinds = [
+        ...(routines ? (["routine"] as const) : []),
+        ...(webhooks ? (["webhook"] as const) : []),
+    ];
     const sessions = all.filter(
-        (s) =>
-            (s.kind !== "routine" || routines) &&
-            (s.kind !== "webhook" || webhooks),
+        (s) => s.kind === "session" || kinds.includes(s.kind),
     );
     const favorites = sessions.filter((s) => s.favorite);
 
@@ -96,12 +99,13 @@ export const SessionTree = ({
         if (created.ok) setRenaming(created.value);
     };
 
-    const row = (session: Session, depth: number) => (
+    const row = (session: Session, depth: number, dated = false) => (
         <SessionRow
             key={session.id}
             session={session}
             groups={groups}
             depth={depth}
+            dated={dated}
             renaming={renaming === session.id}
             setRenaming={setRenaming}
             onDelete={setDeletion}
@@ -126,7 +130,12 @@ export const SessionTree = ({
                     </GroupRow>
                 ))}
             {sessions
-                .filter((s) => s.groupId === parentId)
+                .filter(
+                    (s) =>
+                        s.groupId === parentId &&
+                        // The others are under what started them.
+                        (parentId !== null || s.kind === "session"),
+                )
                 .map((s) => row(s, depth))}
         </>
     );
@@ -157,7 +166,19 @@ export const SessionTree = ({
                 >
                     <FolderPlusIcon />
                 </SidebarGroupAction>
-                <SidebarMenu className="gap-px">{level(null, 0)}</SidebarMenu>
+                <SidebarMenu className="gap-px">
+                    {kinds.map((kind) => (
+                        <TriggerKind
+                            key={kind}
+                            kind={kind}
+                            sessions={sessions.filter(
+                                (s) => s.kind === kind && s.groupId === null,
+                            )}
+                            row={(s, depth) => row(s, depth, true)}
+                        />
+                    ))}
+                    {level(null, 0)}
+                </SidebarMenu>
             </SidebarGroup>
             <ConfirmDelete
                 deletion={deletion}
@@ -166,8 +187,6 @@ export const SessionTree = ({
         </>
     );
 };
-
-const indent = (depth: number) => ({ paddingLeft: `${0.5 + depth * 0.75}rem` });
 
 const RenameInput = ({
     name,
@@ -287,6 +306,7 @@ const SessionRow = ({
     session,
     groups,
     depth,
+    dated,
     renaming,
     setRenaming,
     onDelete,
@@ -294,12 +314,16 @@ const SessionRow = ({
     session: Session;
     groups: Group[];
     depth: number;
+    /** Under its trigger, whose name it has: its date says more. */
+    dated: boolean;
     renaming: boolean;
     setRenaming: (id: string | null) => void;
     onDelete: (deletion: Deletion) => void;
 }) => {
     const { view, go } = useNavigation();
     const active = view.page === "session" && view.id === session.id;
+    const { data: triggers = [] } = useApi("listTriggers");
+    const triggerName = triggers.find((t) => t.id === session.triggerId)?.name;
     const running = session.status === "running";
     const update = (change: Parameters<typeof act<"updateSession">>[2]) =>
         void act("updateSession", session.id, change);
@@ -338,7 +362,9 @@ const SessionRow = ({
                                 session.unread && "font-medium",
                             )}
                         >
-                            {session.title}
+                            {dated && session.title === triggerName
+                                ? dateTime(session.createdAt)
+                                : session.title}
                         </span>
                         {session.remote && <RemoteMark />}
                         {running ? (

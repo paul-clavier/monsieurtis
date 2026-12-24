@@ -227,9 +227,11 @@ export interface Trigger {
     enabled: boolean;
     /** Routines only. */
     cron: string | null;
+    /** The one its schedule is in. `null`: this computer's. */
+    timeZone: string | null;
     nextRunAt: number | null;
     lastRunAt: number | null;
-    /** Webhooks only. */
+    /** Webhooks only: its public address. */
     url: string | null;
     /** On the server, not on this computer. */
     remote?: boolean;
@@ -244,7 +246,8 @@ export interface TriggerInput {
     profileId: string;
     enabled: boolean;
     cron: string | null;
-    /** On the server, not on this computer. */
+    timeZone?: string | null;
+    /** On the server, not on this computer. Webhooks always are. */
     remote?: boolean;
 }
 
@@ -282,8 +285,11 @@ export interface AppState {
     /** The ChatGPT plan is used for the first time. */
     welcomeChatGpt: boolean;
     model: string;
-    webhookError: string | null;
     remote: RemoteState;
+    /** What the app and its server can say to each other. */
+    version: number;
+    /** On the server: why the clock doesn't know its routines. */
+    clockError?: string | null;
     home: string;
 }
 
@@ -310,4 +316,8 @@ export type Topic =
 export interface RemoteState {
     status: "none" | "deploying" | "connecting" | "ready" | "error";
     error: string | null;
+    /** An earlier version of Kuma put it there. */
+    outdated?: boolean;
+    /** Why its routines aren't run, when they aren't. */
+    clockError?: string | null;
 }

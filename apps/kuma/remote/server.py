@@ -1,5 +1,5 @@
 """Kuma's server on Modal, and what only Modal's own library can do for it:
-create sandboxes, and wake the server up for its routines.
+create sandboxes.
 
 The app deploys it (`src/main/modal.ts`), after building the sandboxes' image.
 """
@@ -8,9 +8,6 @@ import json
 import os
 import subprocess
 import threading
-import time
-import urllib.error
-import urllib.request
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 
@@ -23,7 +20,6 @@ NODE = "v24.12.0"
 app = modal.App("kuma")
 data = modal.Volume.from_name("kuma-data", create_if_missing=True, version=2)
 work = modal.Volume.from_name("kuma-work", create_if_missing=True, version=2)
-awake = modal.Dict.from_name("kuma-awake", create_if_missing=True)
 
 sandbox_image = modal.Image.from_name("kuma-sandbox")
 server_image = (
@@ -73,9 +69,6 @@ class Machines(BaseHTTPRequestHandler):
         except (FileNotFoundError, modal.exception.NotFoundError):
             pass
 
-    def do_wake_at(self, body):
-        awake["at"] = body["time"]
-
     def log_message(self, *_):
         pass
 
@@ -117,14 +110,3 @@ class Kuma:
         self.server.terminate()
         self.server.wait(timeout=20)
         data.commit()
-
-
-@app.function(schedule=modal.Cron("*/5 * * * *"), cpu=0.125, memory=128)
-def wake():
-    at = awake.get("at")
-    if at and at <= (time.time() + 60) * 1000:
-        # It runs its routines by itself once it is up.
-        try:
-            urllib.request.urlopen(Kuma().web.get_web_url(), timeout=60)
-        except urllib.error.HTTPError:
-            pass

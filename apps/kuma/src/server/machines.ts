@@ -8,7 +8,6 @@ export const httpMachines = (
     url: string,
 ): Machines & {
     forget: (sessionId: string) => Promise<void>;
-    wakeAt: (time: number | null) => Promise<void>;
 } => {
     const call = async (path: string, body: object) => {
         const response = await fetch(`${url}${path}`, {
@@ -26,8 +25,6 @@ export const httpMachines = (
     return {
         start: async (input) => (await call("/start", input)).machine!,
         stop: async (machine) => void (await call("/stop", { machine })),
-        /** When the server has to be awake, whatever happens until then. */
-        wakeAt: async (time) => void (await call("/wake_at", { time })),
         /** Deletes the files of a session. */
         forget: async (sessionId) =>
             void (await call("/forget", { sessionId })),

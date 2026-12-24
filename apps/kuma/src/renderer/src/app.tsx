@@ -64,7 +64,7 @@ const CurrentPage = () => {
         case "artefacts":
             return <ArtefactsPage id={view.id} />;
         case "triggers":
-            return <TriggersPage />;
+            return <TriggersPage key={view.id} id={view.id} />;
         case "profiles":
             return <ProfilesPage key={view.id} id={view.id} />;
         case "connectors":

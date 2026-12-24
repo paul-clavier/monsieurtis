@@ -13,6 +13,11 @@ it.each([
     "30 8 * * 1-5",
     "5 18 * * 0",
     "*/5 * 1 * *",
+    "*/15 * * * *",
+    "*/7 * * * *",
+    "0 7 1 * *",
+    "0 7 31 * *",
+    "0 7 1 * 1",
 ])("%s survives being edited", (cron) =>
     expect(toCron(parseSchedule(cron))).toBe(cron),
 );
@@ -20,6 +25,10 @@ it.each([
 it("says a schedule in words", () => {
     expect(describeCron("30 8 * * 1-5")).toBe("Monday to Friday at 08:30");
     expect(describeCron("*/5 * 1 * *")).toBe("*/5 * 1 * *");
+    expect(describeCron("*/15 * * * *")).toBe("Every 15 minutes");
+    expect(describeCron("0 7 22 * *")).toBe("The 22nd of the month at 07:00");
+    // Not in every month.
+    expect(describeCron("0 7 31 * *")).toBe("0 7 31 * *");
 });
 
 it("shortens only the user's own folder", () => {

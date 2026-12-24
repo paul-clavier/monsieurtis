@@ -106,6 +106,7 @@ export const deleteServer = async (folder: string) => {
     const remove = (kind: string, name: string) =>
         modal([kind, "delete", name, "--yes", "--allow-missing"], folder);
     for (const name of VOLUMES) await remove("volume", name);
+    // Of a server from before its clock was in the gateway.
     await remove("dict", "kuma-awake");
     await remove("secret", SECRET);
 };

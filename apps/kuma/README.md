@@ -25,7 +25,6 @@ kept in `~/.kuma`; `KUMA_HOME` moves it, to try things apart. Read only when run
 | `KUMA_ISSUER_URL`     | Another identity server           |
 | `KUMA_OPENROUTER_URL` | Another server than OpenRouter    |
 | `KUMA_CHATGPT_URL`    | Another server than OpenAI's      |
-| `KUMA_WEBHOOK_PORT`   | Another port for webhooks (47615) |
 | `KUMA_REMOTE`         | A server already running, as JSON |
 
 The sign-in uses the `kuma` client of `infra/identity/variables.tf`. The app is
@@ -165,6 +164,39 @@ A session on this computer has three panels, opened from its top bar or the View
 - **Browser**: a page for the user, with cookies of its own. It gets nothing of Kuma
   (`guardBrowserPanel` in `index.ts`), and isn't the Chromium that agents use.
 
+## Routines and webhooks
+
+A routine starts a session on a schedule, in the user's time zone: remotely by default,
+or on this computer. A webhook starts one for each call, always remotely, with what was
+sent added to its prompt. Each has a name of its own among its kind, and the session list
+groups its sessions under it (`trigger-tree.tsx`).
+
+```
+caller ── kuma.monsieurtis.com ─┐
+                                ├─ the user's own Kuma server (Modal) ── sandbox
+routines' clock ────────────────┘
+└──── services/gateway, a pod ──┘
+```
+
+**`services/gateway`** is MonsieurTis's part, for every user of Kuma. It runs no agent: it
+calls the user's server, which only then starts at Modal.
+
+- **Webhooks**: it keeps nothing of them. The token in the address is `<server>.<secret>`
+  in base64url, written by `shared/webhook.ts`, and only a Kuma server at Modal is ever
+  called.
+- **The clock**: when a remote routine is due, it calls the server. It knows the routine's
+  id, schedule and time zone; its prompt and profile stay on the server. The server sends
+  its routines when it starts and when they change (`server/clock.ts`), and is asked back
+  before they are taken. One missed while the pod was down runs once when it is back. A
+  server that doesn't know a routine ten times in a row has it forgotten.
+- **A sleeping server gets the call when it is up**: it is sent again for about two
+  minutes, under the same id, which the server runs once (`triggers.ts`). A webhook's
+  caller has an answer within 8 seconds, `started` or `pending`. A routine is tried again
+  five minutes later.
+- **`chart/`** deploys it with its database, on a push to `app_kuma_main`, once
+  `infra/cloud` has the `kuma` namespace and address.
+
 Limits: Claude Code keeps its own copy of its conversations in `~/.claude`, which
-deleting a session in Kuma leaves there. Routines run while Kuma is open (one missed runs once at the next
-start), and webhooks only answer on this computer.
+deleting a session in Kuma leaves there. A routine of this computer runs while Kuma is open (one missed
+runs once at the next start). A webhook that is called while the public service restarts
+after a crash is lost.

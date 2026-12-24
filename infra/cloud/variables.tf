@@ -78,7 +78,7 @@ variable "domain" {
 variable "subdomains" {
   description = "Subdomains to expose through the Cloudflare tunnel. Each becomes a proxied CNAME under `var.domain`."
   type        = list(string)
-  default     = ["login", "oauth", "linlin", "api-linlin", "harley"]
+  default     = ["login", "oauth", "linlin", "api-linlin", "harley", "kuma"]
 }
 
 ################################
@@ -138,6 +138,7 @@ variable "apps" {
   }))
   default = {
     linlin = { bucket = true }
+    kuma   = {}
   }
   validation {
     condition     = alltrue([for app in keys(var.apps) : can(regex("^[a-z][a-z0-9-]{1,30}$", app))])

@@ -39,11 +39,27 @@ const DAYS = [
 ];
 
 export interface Schedule {
-    every: "hour" | "day" | "weekday" | "week" | "custom";
+    every: "minutes" | "hour" | "day" | "weekday" | "week" | "month" | "custom";
     time: string;
+    /** Of the week, from Sunday. */
     day: number;
+    /** Of the month. */
+    date: number;
+    minutes: number;
     cron: string;
 }
+
+/** They all divide an hour: the runs are evenly spread. */
+export const MINUTES = [5, 10, 15, 20, 30];
+
+export const ordinal = (day: number): string => {
+    const ending = { one: "st", two: "nd", few: "rd" } as Record<
+        string,
+        string
+    >;
+    const rule = new Intl.PluralRules("en", { type: "ordinal" }).select(day);
+    return `${day}${ending[rule] ?? "th"}`;
+};
 
 const pad = (value: string) => value.padStart(2, "0");
 
@@ -52,13 +68,17 @@ export const parseSchedule = (cron: string): Schedule => {
     const [minute = "", hour = "", date, month, day = "", ...rest] = cron
         .trim()
         .split(/\s+/);
-    const simple =
-        rest.length === 0 &&
-        /^\d+$/.test(minute) &&
-        date === "*" &&
-        month === "*";
+    const simple = rest.length === 0 && /^\d+$/.test(minute) && month === "*";
     const time = `${pad(hour)}:${pad(minute)}`;
-    const base = { time: "09:00", day: 1, cron };
+    const base = { time: "09:00", day: 1, date: 1, minutes: 15, cron };
+    const minutes = MINUTES.find((m) => cron.trim() === `*/${m} * * * *`);
+    if (minutes) return { ...base, every: "minutes", minutes };
+    if (simple && /^\d+$/.test(hour) && day === "*") {
+        const number = Number(date);
+        if (/^\d+$/.test(date ?? "") && number >= 1 && number <= 28)
+            return { ...base, every: "month", time, date: number };
+    }
+    if (date !== "*") return { ...base, every: "custom" };
     if (simple && hour === "*" && day === "*")
         return { ...base, every: "hour", time: `00:${pad(minute)}` };
     if (simple && /^\d+$/.test(hour)) {
@@ -70,9 +90,20 @@ export const parseSchedule = (cron: string): Schedule => {
     return { ...base, every: "custom" };
 };
 
-export const toCron = ({ every, time, day, cron }: Schedule): string => {
+export const toCron = ({
+    every,
+    time,
+    day,
+    date,
+    minutes,
+    cron,
+}: Schedule): string => {
     const [hour = 0, minute = 0] = time.split(":").map(Number);
     switch (every) {
+        case "minutes":
+            return `*/${minutes} * * * *`;
+        case "month":
+            return `${minute} ${hour} ${date} * *`;
         case "hour":
             return `${minute} * * * *`;
         case "day":
@@ -87,8 +118,12 @@ export const toCron = ({ every, time, day, cron }: Schedule): string => {
 };
 
 export const describeCron = (cron: string): string => {
-    const { every, time, day } = parseSchedule(cron);
+    const { every, time, day, date, minutes } = parseSchedule(cron);
     switch (every) {
+        case "minutes":
+            return `Every ${minutes} minutes`;
+        case "month":
+            return `The ${ordinal(date)} of the month at ${time}`;
         case "hour":
             return `Every hour at :${time.slice(3)}`;
         case "day":

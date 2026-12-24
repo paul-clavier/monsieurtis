@@ -123,6 +123,8 @@ const MIGRATIONS = [
     `,
     // Of a session whose process was stopped while it waited for the user.
     `ALTER TABLE sessions ADD COLUMN parked TEXT;`,
+    // The server isn't on the user's time.
+    `ALTER TABLE triggers ADD COLUMN timeZone TEXT;`,
 ];
 
 /** Encrypts secrets with the system keychain (Electron's safeStorage). */

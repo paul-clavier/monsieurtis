@@ -1,6 +1,7 @@
 import { act, useApi } from "#/api";
 import type { View } from "#/hooks/navigation";
 import { useNavigation } from "#/hooks/navigation";
+import { useStoredFlag } from "#/hooks/use-stored-flag";
 import {
     DropdownMenu,
     DropdownMenuContent,
@@ -40,24 +41,12 @@ import {
     UserRoundIcon,
     ZapIcon,
 } from "lucide-react";
-import { useState } from "react";
 import { PawLogo } from "./paws";
 import { SessionTree } from "./session-tree";
 
 const NAV = "h-7 [&:not([data-active=true])>svg]:text-muted-foreground";
 
 /** A yes/no kept by the window from one launch to the next. */
-const useStoredFlag = (key: string, initial: boolean) => {
-    const [value, setValue] = useState(
-        () => (localStorage.getItem(key) ?? String(initial)) === "true",
-    );
-    const store = (next: boolean) => {
-        localStorage.setItem(key, String(next));
-        setValue(next);
-    };
-    return [value, store] as const;
-};
-
 export const AppSidebar = () => {
     const { view, go, openDialog } = useNavigation();
     const { data: state } = useApi("getState");

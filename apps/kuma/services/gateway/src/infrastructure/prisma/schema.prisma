@@ -1,0 +1,26 @@
+generator client {
+  provider = "prisma-client"
+  output   = "./generated"
+}
+
+datasource db {
+  provider = "postgresql"
+}
+
+/// When to call a user's Kuma server. What the routine does stays there.
+model Routine {
+  /// The server's name at Modal.
+  server    String
+  /// The routine's id on that server.
+  id        String   @db.Uuid
+  /// The server's word for this clock.
+  secret    String
+  cron      String
+  timeZone  String
+  nextRunAt DateTime @db.Timestamptz(3)
+  /// Calls in a row answered "no such routine".
+  misses    Int      @default(0)
+
+  @@id([server, id])
+  @@index([nextRunAt])
+}
