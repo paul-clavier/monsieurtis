@@ -1,8 +1,9 @@
-# Kratos configuration, rendered by Terraform into a Secret consumed by the
-# Helm chart. The DSN and secrets come from env vars (see kratos.tf).
+# Kratos configuration. The DSN and the secrets come from env vars (service.tf).
 
 serve:
     public:
+        host: 127.0.0.1
+        port: 4433
         base_url: ${kratos_public_url}
         cors:
             enabled: true
@@ -13,7 +14,10 @@ serve:
             exposed_headers: [Content-Type, Set-Cookie]
             allow_credentials: true
     admin:
-        base_url: http://kratos-admin/
+        # Only for the containers next to it.
+        host: 127.0.0.1
+        port: 4434
+        base_url: http://127.0.0.1:4434/
 
 # Crocus owns every UI surface.
 selfservice:
@@ -36,7 +40,7 @@ selfservice:
                       mapper_url: "base64://${google_jsonnet_b64}"
                       # client_id / client_secret are injected via env vars
                       # (SELFSERVICE_METHODS_OIDC_CONFIG_PROVIDERS_0_CLIENT_ID, _SECRET)
-                      # — see kratos.tf.
+                      # — see service.tf.
                       client_id: ""
                       client_secret: ""
                       scope: [openid, email, profile]
@@ -86,7 +90,7 @@ identity:
     default_schema_id: default
     schemas:
         - id: default
-          url: file:///etc/config/identity.schema.json
+          url: base64://${identity_schema_b64}
 
 courier:
     smtp:
@@ -103,4 +107,4 @@ log:
 # doesn't need this — but the chart accepts an `oauth2_provider` block to drive
 # the post-login redirect dance when a Hydra `login_challenge` arrives.
 oauth2_provider:
-    url: ${hydra_admin_url}
+    url: http://127.0.0.1:4445

@@ -1,8 +1,9 @@
 # Hydra configuration, rendered by Terraform.
-# DSN and SECRETS_SYSTEM come from env vars (see hydra.tf).
+# The DSN and the secrets come from env vars (service.tf).
 
 serve:
     public:
+        host: 127.0.0.1
         port: 4444
         cors:
             enabled: true
@@ -10,6 +11,8 @@ serve:
             allowed_methods: [GET, POST, PUT, DELETE]
             allowed_headers: [Authorization, Content-Type]
     admin:
+        # Only for the containers next to it.
+        host: 127.0.0.1
         port: 4445
         cors:
             enabled: false
@@ -23,7 +26,7 @@ urls:
 
     self:
         issuer: https://${oauth_host}
-        public: ${public_url}
+        public: https://${oauth_host}
 
 oidc:
     # Subject identifier — `public` means stable `sub` = identity ID.

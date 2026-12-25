@@ -1,5 +1,5 @@
 # Keto configuration.
-# DSN comes from env (see keto.tf).
+# The DSN comes from an env var (service.tf).
 #
 # Namespaces define the universe of object types we can write tuples about:
 #   - app          : "this user can access app X"
@@ -13,19 +13,19 @@ version: v0.6.0-alpha.0
 
 serve:
     read:
-        host: 0.0.0.0
+        host: 127.0.0.1
         port: 4466
     write:
-        host: 0.0.0.0
+        host: 127.0.0.1
         port: 4467
     metrics:
-        host: 0.0.0.0
+        host: 127.0.0.1
         port: 4468
 
 namespaces:
-%{ for ns in namespaces }
-    - name: ${ns}
-%{ endfor }
+    - name: app
+    - name: team
+    - name: crocus-admin
 
 log:
     level: info
