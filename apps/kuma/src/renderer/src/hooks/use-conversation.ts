@@ -10,12 +10,28 @@ export const useConversation = (id: string): Conversation | null => {
     useEffect(() => {
         let open = true;
         let loaded = false;
-        let early: ConversationEvent[] = [];
+        let early: { event: ConversationEvent; seq?: number }[] = [];
         const stop = window.kuma.onPush((message) => {
+            if (message.type === "reconnected" && loaded) {
+                loaded = false;
+                // Not read again: what came in the meantime is still true.
+                void load().catch(() => {
+                    loaded = true;
+                    const missed = early;
+                    setConversation(
+                        (state) =>
+                            state &&
+                            missed.reduce<Conversation>(
+                                (now, e) => reduceConversation(now, e.event),
+                                state,
+                            ),
+                    );
+                });
+                return;
+            }
             if (message.type !== "conversation" || message.sessionId !== id)
                 return;
-            // The copy being read may already include these: they are dropped.
-            if (!loaded) early.push(message.event);
+            if (!loaded) early.push(message);
             else
                 setConversation(
                     (state) =>
@@ -23,15 +39,23 @@ export const useConversation = (id: string): Conversation | null => {
                 );
         });
         const load = async () => {
-            // Read again if something moved meanwhile, to neither miss nor
-            // repeat an event.
             for (;;) {
                 early = [];
                 const state = await invoke("openSession", id);
                 if (!open) return;
-                if (early.length > 0) continue;
+                const { seq } = state;
+                // A server of before: read again until nothing moved.
+                if (seq === undefined && early.length > 0) continue;
                 loaded = true;
-                setConversation(state);
+                // The copy already has the earlier ones.
+                setConversation(
+                    early
+                        .filter((e) => (e.seq ?? 0) > (seq ?? 0))
+                        .reduce<Conversation>(
+                            (now, e) => reduceConversation(now, e.event),
+                            state,
+                        ),
+                );
                 return;
             }
         };

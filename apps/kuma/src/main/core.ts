@@ -34,7 +34,7 @@ export interface CoreOptions {
     mockKeychain: boolean;
     openExternal: (url: string) => Promise<void>;
     changed: (...topics: Topic[]) => void;
-    onEvent: (sessionId: string, event: ConversationEvent) => void;
+    onEvent: (sessionId: string, event: ConversationEvent, seq: number) => void;
     /** A session finished, failed or needs an answer. */
     onAttention: (session: StoredSession, message: string) => void;
     place: (parts: {
@@ -55,6 +55,7 @@ export const createCore = async (options: CoreOptions) => {
     const store = new Store(paths.db, options.cipher);
     const skills = new Skills(paths.skills);
     let bridgeUrl = "";
+    let startWaiting = () => {};
 
     const sessions: Sessions = new Sessions({
         store,
@@ -67,7 +68,11 @@ export const createCore = async (options: CoreOptions) => {
         defaultModel: () => defaultModel(),
         onSignedOut: () => void claude.check(),
         onEvent: options.onEvent,
-        onChange: () => changed("sessions"),
+        onChange: () => {
+            changed("sessions");
+            // One that ended makes room for a call that waits.
+            startWaiting();
+        },
         onAttention: options.onAttention,
     });
 
@@ -79,7 +84,11 @@ export const createCore = async (options: CoreOptions) => {
             topic === "localTools"
                 ? changed("localTools", "connectors")
                 : changed(topic),
-        options,
+        {
+            ...options,
+            askUser: (question) => sessions.askUser(question),
+            readFile: (session, path) => place.readFile(session, path),
+        },
     );
 
     /** Read by each Pi process when it starts. */
@@ -200,16 +209,23 @@ export const createCore = async (options: CoreOptions) => {
         (triggerId) =>
             store
                 .sessions()
-                .some(
-                    (s) =>
-                        s.triggerId === triggerId &&
-                        ["running", "waiting"].includes(sessions.status(s.id)),
-                ),
+                .filter((s) => s.triggerId === triggerId)
+                .map((s) => sessions.status(s.id)),
         () => changed("triggers"),
         options.webhooks,
     );
+    startWaiting = () => triggers.next();
 
-    return { store, skills, sessions, hub, accounts, defaultModel, triggers };
+    return {
+        store,
+        skills,
+        sessions,
+        hub,
+        accounts,
+        defaultModel,
+        triggers,
+        place,
+    };
 };
 
 export type Core = Awaited<ReturnType<typeof createCore>>;

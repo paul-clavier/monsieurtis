@@ -1,5 +1,9 @@
 import { act, useApi } from "#/api";
-import { ArtefactFrame } from "#/blocks/artefact-frame";
+import {
+    ArtefactFrame,
+    DownloadArtefact,
+    iconOf,
+} from "#/blocks/artefact-frame";
 import type { Deletion } from "#/blocks/confirm-delete";
 import { ConfirmDelete } from "#/blocks/confirm-delete";
 import { Mark, Row, Rows } from "#/blocks/rows";
@@ -77,6 +81,7 @@ export const ArtefactsPage = ({ id }: { id?: string }) => {
                         )
                     }
                 >
+                    <DownloadArtefact artefact={open} />
                     {open.sessionId && (
                         <Button
                             size="sm"
@@ -98,8 +103,7 @@ export const ArtefactsPage = ({ id }: { id?: string }) => {
                 </PageHeader>
                 <ArtefactFrame
                     key={`${open.id}-${open.updatedAt}`}
-                    id={open.id}
-                    title={open.title}
+                    artefact={open}
                 />
             </div>
         );
@@ -361,7 +365,7 @@ const ArtefactRow = ({
 }) => {
     const { go } = useNavigation();
     const { id, title } = artefact;
-    const mark = <Mark name={title} icon={FileCode2Icon} />;
+    const mark = <Mark name={title} icon={iconOf(artefact)} />;
     if (renaming)
         return (
             <div

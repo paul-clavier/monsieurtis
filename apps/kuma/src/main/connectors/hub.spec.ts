@@ -61,6 +61,8 @@ const setUp = ({ sandboxes = false, beside = false } = {}) => {
             openExternal: () => Promise.resolve(),
             sandboxes,
             mockKeychain: true,
+            askUser: () => Promise.resolve("Blue"),
+            readFile: () => Promise.resolve(Buffer.from("a,b")),
         },
     );
     const { signal } = new AbortController();
@@ -119,11 +121,13 @@ it("lets a side chat read, and nothing else", async () => {
     const { names, piTools, authorize, call } = setUp({ beside: true });
     expect(names()).toEqual([]);
     expect(piTools()).toEqual(["read", "ls", "grep", "find"]);
-    await expect(authorize("read", { path: "a.txt" })).resolves.toBeNull();
+    await expect(authorize("read", { path: "a.txt" })).resolves.toEqual({
+        path: expect.stringMatching(/a\.txt$/) as string,
+    });
     for (const name of ["write", "edit", "bash"])
         await expect(
             authorize(name, { path: "a.txt", command: "ls" }),
-        ).resolves.toBe("Not allowed in this profile.");
+        ).resolves.toEqual({ error: "Not allowed in this profile." });
     await expect(call("create_tool", tool)).rejects.toThrow("available");
     expect(ask).not.toHaveBeenCalled();
 });

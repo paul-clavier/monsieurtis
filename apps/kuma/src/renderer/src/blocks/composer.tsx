@@ -1,4 +1,5 @@
 import { act, invoke, useApi } from "#/api";
+import { useAttachments } from "#/hooks/use-attachments";
 import type { Session } from "#shared/types";
 import { Button } from "@monsieurtis/ui/components/button";
 import {
@@ -10,6 +11,7 @@ import { cn } from "@monsieurtis/ui/lib/utils";
 import { ArrowUpIcon, PaperclipIcon, SquareIcon } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import { toast } from "sonner";
+import { Attachments } from "./attachments";
 import { PlanBadge } from "./chatgpt";
 import { MESSAGE_BOX, MESSAGE_TEXT } from "./message-box";
 import { isUsable, ModelSelect, ProfileSelect } from "./profile-select";
@@ -22,6 +24,8 @@ export const Composer = ({ session }: { session: Session }) => {
     const [text, setText] = useState(
         () => localStorage.getItem(draftKey(session.id)) ?? "",
     );
+    const attachments = useAttachments(session.id);
+    const { files } = attachments;
     const field = useRef<HTMLTextAreaElement>(null);
     const ready = isUsable(state, session.model, session.remote);
     const busy = session.status === "running" || session.status === "waiting";
@@ -34,12 +38,14 @@ export const Composer = ({ session }: { session: Session }) => {
 
     const send = async () => {
         const message = text.trim();
-        if (!message) return;
+        if (!message && files.length === 0) return;
         setText("");
+        attachments.set([]);
         try {
-            await invoke("sendMessage", session.id, message);
+            await invoke("sendMessage", session.id, message, files);
         } catch (error) {
             toast.error((error as Error).message);
+            attachments.set(files);
             setText((typed) => typed || message);
         }
     };
@@ -51,9 +57,12 @@ export const Composer = ({ session }: { session: Session }) => {
             );
     };
     const attach = async () => {
-        const picked = await act("pickFiles");
-        if (!picked.ok || picked.value.length === 0) return;
-        setText((typed) => [typed, ...picked.value].filter(Boolean).join("\n"));
+        const large = await attachments.pick();
+        if (large.length > 0 && session.remote)
+            toast.error("A remote session takes files of 10 MB at most");
+        // The agent can open them where they are.
+        else if (large.length > 0)
+            setText((typed) => [typed, ...large].filter(Boolean).join("\n"));
         field.current?.focus();
     };
 
@@ -87,7 +96,15 @@ export const Composer = ({ session }: { session: Session }) => {
                     ))}
                 </div>
             )}
-            <InputGroup className={MESSAGE_BOX}>
+            <InputGroup className={MESSAGE_BOX} {...attachments.handlers}>
+                {files.length > 0 && (
+                    <InputGroupAddon align="block-start" className="p-0">
+                        <Attachments
+                            files={files}
+                            onRemove={attachments.remove}
+                        />
+                    </InputGroupAddon>
+                )}
                 <InputGroupTextarea
                     ref={field}
                     autoFocus
@@ -148,7 +165,9 @@ export const Composer = ({ session }: { session: Session }) => {
                         size="icon-sm"
                         className={busy ? "" : "ml-auto"}
                         aria-label="Send"
-                        disabled={!text.trim() || !ready}
+                        disabled={
+                            (!text.trim() && files.length === 0) || !ready
+                        }
                         onClick={() => void send()}
                     >
                         <ArrowUpIcon />

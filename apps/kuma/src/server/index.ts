@@ -6,31 +6,33 @@
 import type { ApiMethod, PushMessage } from "#shared/api";
 import type { RemoteSetup } from "#shared/remote";
 import { BRIDGE_URL, SANDBOX } from "#shared/sandbox-protocol";
-import type { Topic } from "#shared/types";
+import type { Topic, Workspace } from "#shared/types";
 import { GATEWAY_URL, serverToken } from "#shared/webhook";
-import {
-    createCipheriv,
-    createDecipheriv,
-    createHash,
-    randomBytes,
-    timingSafeEqual,
-} from "node:crypto";
+import { createHash, randomBytes, timingSafeEqual } from "node:crypto";
 import type { IncomingMessage, ServerResponse } from "node:http";
 import { createServer } from "node:http";
 import { basename, join } from "node:path";
 import type { WebSocket } from "ws";
 import { WebSocketServer } from "ws";
 import { createApi } from "../main/app-api";
+import { attachmentNames, readAttachments } from "../main/attachments";
 import { readBody } from "../main/bridge";
+import { createCipher } from "../main/cipher";
 import { createCore } from "../main/core";
 import { createFolders, paths } from "../main/paths";
-import type { Cipher } from "../main/store";
+import type { StoredSession } from "../main/store";
 import { Clock } from "./clock";
 import { httpMachines } from "./machines";
-import { Sandboxes } from "./sandboxes";
+import { isSessionFile, Sandboxes } from "./sandboxes";
 
 const CLOCK = "clock";
-const MAX_BODY = 10 * 1024 * 1024;
+/** Files that come with a message, in base64. */
+const MAX_BODY = 40 * 1024 * 1024;
+/** What a window is behind by, before it misses some of a terminal. */
+const MAX_UNSENT = 8 * 1024 * 1024;
+/** Nobody reads at the other end. */
+const MAX_LOST = 100 * 1024 * 1024;
+const ALIVE_MS = 20_000;
 /** Sandboxes are paid for by the second. */
 const KEEP_WARM_MS = 60_000;
 /** Then a session waits for the user without its sandbox. */
@@ -48,6 +50,15 @@ const OPEN = new Set<string>([
     "sendMessage",
     "stopSession",
     "answerApproval",
+    "answerQuestion",
+    "readWorkspace",
+    "readDiff",
+    "readSessionFile",
+    "openSideChat",
+    "clearSideChat",
+    "openTerminal",
+    "writeTerminal",
+    "resizeTerminal",
     "search",
     "listProfiles",
     "listMemories",
@@ -58,6 +69,7 @@ const OPEN = new Set<string>([
     "listArtefacts",
     "renameArtefact",
     "deleteArtefact",
+    "readArtefact",
     "getArtefactState",
     "setArtefactState",
     "listTriggers",
@@ -72,34 +84,6 @@ const need = (name: string): string => {
     // No program started from here gets it.
     delete process.env[name];
     return value;
-};
-
-/** AES-256-GCM, with a key that is kept apart from the data. */
-export const createCipher = (key: Buffer): Cipher => {
-    if (key.length !== 32) throw new Error("KUMA_DATA_KEY isn't 32 bytes");
-    return {
-        encrypt: (text) => {
-            const iv = randomBytes(12);
-            const cipher = createCipheriv("aes-256-gcm", key, iv);
-            const data = Buffer.concat([
-                cipher.update(text, "utf8"),
-                cipher.final(),
-            ]);
-            return Buffer.concat([iv, cipher.getAuthTag(), data]);
-        },
-        decrypt: (data) => {
-            const decipher = createDecipheriv(
-                "aes-256-gcm",
-                key,
-                data.subarray(0, 12),
-            );
-            decipher.setAuthTag(data.subarray(12, 28));
-            return Buffer.concat([
-                decipher.update(data.subarray(28)),
-                decipher.final(),
-            ]).toString("utf8");
-        },
-    };
 };
 
 const bearer = (request: IncomingMessage) =>
@@ -126,8 +110,21 @@ const main = async () => {
     const windows = new Set<WebSocket>();
     const push = (message: PushMessage) => {
         const text = JSON.stringify(message);
-        for (const window of windows) window.send(text);
+        for (const window of windows)
+            // A slow connection doesn't fill the memory with what is printed.
+            if (
+                message.type !== "terminal" ||
+                message.data === null ||
+                window.bufferedAmount < MAX_UNSENT
+            )
+                window.send(text);
     };
+    // A computer that slept, or lost its network, sees that it stopped.
+    setInterval(() => {
+        for (const window of windows)
+            if (window.bufferedAmount > MAX_LOST) window.terminate();
+        push({ type: "alive" });
+    }, ALIVE_MS).unref();
     const notHere = () =>
         Promise.reject(new Error("Do this in the app on your computer"));
 
@@ -138,6 +135,24 @@ const main = async () => {
     let clock: Clock | null = null;
 
     let sandboxes!: Sandboxes;
+    const lastWorkspace = (id: string) => `workspace:${id}`;
+    /** A look isn't worth a sandbox: without one, as it was last seen. */
+    const workspaceOf = async (session: StoredSession): Promise<Workspace> => {
+        if (sandboxes.isUp(session.id)) {
+            const seen = await sandboxes.ask<Workspace>(session, {
+                name: "workspace",
+            });
+            core.store.setSetting(
+                lastWorkspace(session.id),
+                JSON.stringify(seen),
+            );
+            return seen;
+        }
+        const kept = core.store.setting(lastWorkspace(session.id));
+        return kept
+            ? (JSON.parse(kept) as Workspace)
+            : { branch: null, files: null, instructions: null };
+    };
     const core = await createCore({
         cipher,
         urls: {
@@ -151,8 +166,8 @@ const main = async () => {
         mockKeychain: false,
         openExternal: notHere,
         changed,
-        onEvent: (sessionId, event) =>
-            push({ type: "conversation", sessionId, event }),
+        onEvent: (sessionId, event, seq) =>
+            push({ type: "conversation", sessionId, event, seq }),
         onAttention: () => undefined,
         keepWarmMs: KEEP_WARM_MS,
         parkMs: Number(process.env.KUMA_PARK_MS ?? PARK_MS),
@@ -163,6 +178,9 @@ const main = async () => {
                 url: `${publicUrl.replace(/^http/, "ws")}/sandbox`,
                 bridge: bridgeUrl,
                 sessions: paths.sessions,
+                attachments: { names: attachmentNames, read: readAttachments },
+                onTerminal: (sessionId, data) =>
+                    push({ type: "terminal", sessionId, data }),
             });
             return {
                 pi: SANDBOX.pi,
@@ -171,17 +189,44 @@ const main = async () => {
                 bridgeUrl: () => BRIDGE_URL,
                 folder: () => SANDBOX.work,
                 env: () => ({}),
-                sessionFile: (file) => join(paths.sessions, basename(file)),
-                launch: (session, { args, env, token }, handlers) =>
+                sessionFile: (file, id) => {
+                    const name = basename(file);
+                    // The sandbox says it: never another session's.
+                    if (!isSessionFile(name, id))
+                        throw new Error("Unexpected file from the sandbox");
+                    return join(paths.sessions, name);
+                },
+                launch: (session, { args, env, secrets, token }, handlers) =>
                     sandboxes.launch(
                         session,
-                        { args, env, token, files: piFiles(BRIDGE_URL) },
+                        {
+                            args,
+                            // Another user than the agent's runs Pi there.
+                            env: { ...env, ...secrets },
+                            token,
+                            files: piFiles(BRIDGE_URL),
+                        },
                         handlers,
                     ),
+                attachment: (_id, name) => `${SANDBOX.attachments}/${name}`,
+                deliver: (id) => sandboxes.deliver(id),
+                readFile: async (session, path) =>
+                    Buffer.from(
+                        await sandboxes.ask<string>(session, {
+                            name: "file",
+                            path,
+                        }),
+                        "base64",
+                    ),
+                away: {
+                    workspace: (session) => workspaceOf(session),
+                    diff: (session, path) =>
+                        sandboxes.ask<string>(session, { name: "diff", path }),
+                },
                 ended: (id) => sandboxes.ended(id),
                 remove: (id) =>
                     void sandboxes
-                        .ended(id)
+                        .close(id)
                         .then(() => machines.forget(id))
                         .catch(() => undefined),
             };
@@ -217,7 +262,26 @@ const main = async () => {
             signIn: notHere,
             signOut: notHere,
         },
-        desktop: { pick: notHere, openExternal: notHere, trash: notHere },
+        desktop: {
+            pick: notHere,
+            openExternal: notHere,
+            trash: notHere,
+            terminals: {
+                open: (id, _folder, columns, rows) =>
+                    sandboxes.openTerminal(
+                        core.store.session(id)!,
+                        columns,
+                        rows,
+                    ),
+                write: (id, data) => sandboxes.writeTerminal(id, data),
+                resize: (id, columns, rows) =>
+                    sandboxes.resizeTerminal(id, columns, rows),
+                close: (id) => {
+                    sandboxes.closeTerminal(id);
+                    core.store.setSetting(lastWorkspace(id), null);
+                },
+            },
+        },
         changed,
     });
 
@@ -255,19 +319,17 @@ const main = async () => {
             const setup = JSON.parse(
                 (await readBody(request, MAX_BODY)).toString(),
             ) as RemoteSetup;
-            if (core.accounts.openrouter.key() !== setup.openrouterKey)
+            if (core.accounts.openrouter.key() !== setup.openrouterKey) {
                 core.accounts.openrouter.adopt(setup.openrouterKey);
+                // A session that starts now needs to know what its model takes.
+                if (setup.openrouterKey)
+                    await core.accounts.openrouter.models();
+            }
             core.store.setSetting("model", setup.model);
             core.store.mirror(setup);
             core.skills.mirror(setup.skills);
             changed("profiles", "skills", "groups");
             return json(response, 200, null);
-        }
-        if (pathname === "/artefact") {
-            const id = JSON.parse(
-                (await readBody(request, 1024)).toString(),
-            ) as string;
-            return json(response, 200, core.store.artefact(id)?.html);
         }
         const method = /^\/api\/(\w+)$/.exec(pathname)?.[1];
         if (!method || !OPEN.has(method))
@@ -295,7 +357,9 @@ const main = async () => {
         maxPayload: 100 * 1024 * 1024,
     });
     server.on("upgrade", (request, socket, head) => {
-        const { pathname } = new URL(request.url ?? "/", publicUrl);
+        // Nothing else listens to it here, and an error would end the server.
+        socket.on("error", () => socket.destroy());
+        const [pathname] = (request.url ?? "/").split("?");
         const forWindow = pathname === "/events" && isUser(request);
         const pass = pathname === "/sandbox" ? bearer(request) : undefined;
         if (!forWindow && !sandboxes.expects(pass))
@@ -306,6 +370,25 @@ const main = async () => {
                 return;
             }
             windows.add(connected);
+            // What is typed comes this way: it is quicker, and in order.
+            connected.on("message", (data: Buffer) => {
+                let typed: { method?: string; args: unknown[] };
+                try {
+                    typed = JSON.parse(data.toString()) as typeof typed;
+                } catch {
+                    return;
+                }
+                const { method, args } = typed;
+                if (!Array.isArray(args) || typeof args[0] !== "string") return;
+                if (method === "writeTerminal")
+                    api.writeTerminal(
+                        ...(args as Parameters<typeof api.writeTerminal>),
+                    );
+                if (method === "resizeTerminal")
+                    api.resizeTerminal(
+                        ...(args as Parameters<typeof api.resizeTerminal>),
+                    );
+            });
             connected.on("error", () => undefined);
             connected.on("close", () => windows.delete(connected));
         });
@@ -313,6 +396,7 @@ const main = async () => {
 
     // What was running when the server stopped isn't any more.
     core.hub.mcp.connectAll();
+    core.triggers.next();
     server.listen(Number(process.env.PORT ?? 8000), "0.0.0.0", () => {
         if (clock) clock.update();
         // Not at Modal (a test): it is always up, and its own clock.

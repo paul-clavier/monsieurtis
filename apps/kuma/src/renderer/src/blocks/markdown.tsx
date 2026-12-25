@@ -1,9 +1,40 @@
 import { act } from "#/api";
-import { memo } from "react";
+import { memo, useEffect, useRef, useState } from "react";
 import ReactMarkdown from "react-markdown";
 import remarkGfm from "remark-gfm";
 
-export const Markdown = memo(({ text }: { text: string }) => (
+/** Above this, showing it would stop the window for seconds. */
+const MAX_SHOWN = 200_000;
+
+/** `text`, less often while it is written: the longer, the more it costs. */
+const useCalm = (text: string): string => {
+    const [shown, setShown] = useState(text);
+    const last = useRef(0);
+    useEffect(() => {
+        if (shown === text) return;
+        const every = Math.min(500, 40 + text.length / 40);
+        const timer = setTimeout(
+            () => {
+                last.current = Date.now();
+                setShown(text);
+            },
+            Math.max(0, last.current + every - Date.now()),
+        );
+        return () => clearTimeout(timer);
+    }, [text, shown]);
+    return shown;
+};
+
+export const Markdown = ({ text }: { text: string }) => {
+    const shown = useCalm(text);
+    return shown.length > MAX_SHOWN ? (
+        <pre className="selectable text-sm whitespace-pre-wrap">{shown}</pre>
+    ) : (
+        <Formatted text={shown} />
+    );
+};
+
+const Formatted = memo(({ text }: { text: string }) => (
     <div className="markdown selectable">
         <ReactMarkdown
             remarkPlugins={[remarkGfm]}

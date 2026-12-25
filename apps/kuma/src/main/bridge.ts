@@ -12,6 +12,7 @@ import type { AddressInfo } from "node:net";
 import { Readable } from "node:stream";
 import type { ReadableStream } from "node:stream/web";
 import { planRequest } from "./chatgpt-account";
+import type { Verdict } from "./connectors/hub";
 
 const MAX_BODY = 50 * 1024 * 1024;
 
@@ -44,7 +45,7 @@ export interface BridgeHandlers {
         name: string,
         args: Record<string, unknown>,
         signal: AbortSignal,
-    ) => Promise<string | null>;
+    ) => Promise<Verdict>;
 }
 
 export const readBody = async (
@@ -135,19 +136,15 @@ export class Bridge {
                             json(response, 200, { error: error.message }),
                     );
             case "/session/authorize": {
-                const refused = await this.handlers
+                const verdict = await this.handlers
                     .authorize(
                         sessionId,
                         body.name,
                         body.args ?? {},
                         abort.signal,
                     )
-                    .catch((error: Error) => error.message);
-                return json(
-                    response,
-                    200,
-                    refused === null ? {} : { error: refused },
-                );
+                    .catch((error: Error) => ({ error: error.message }));
+                return json(response, 200, verdict);
             }
             default:
                 return json(response, 404, { error: "Not found" });

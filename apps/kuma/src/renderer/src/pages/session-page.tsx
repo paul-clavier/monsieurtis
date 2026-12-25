@@ -1,5 +1,5 @@
 import { act, useApi } from "#/api";
-import { ArtefactFrame } from "#/blocks/artefact-frame";
+import { ArtefactFrame, DownloadArtefact } from "#/blocks/artefact-frame";
 import { Composer } from "#/blocks/composer";
 import { ConversationView } from "#/blocks/conversation-view";
 import { EnvironmentPanel } from "#/blocks/environment-panel";
@@ -23,7 +23,7 @@ export const SessionPage = ({ id }: { id: string }) => {
     const conversation = useConversation(id);
     const [artefactId, setArtefactId] = useState<string | null>(null);
     const artefact = artefacts.find((a) => a.id === artefactId);
-    const { panels, toggle } = usePanels(id, session?.remote !== true);
+    const { panels, toggle } = usePanels(id, session?.remote === true);
 
     // Reading it is what marks it as read.
     const unread = session?.unread;
@@ -42,7 +42,12 @@ export const SessionPage = ({ id }: { id: string }) => {
 
     return (
         <div className="@container/session relative flex h-full min-h-0">
-            <SessionLayout panels={panels} sessionId={id} onClose={toggle}>
+            <SessionLayout
+                panels={panels}
+                sessionId={id}
+                remote={session.remote === true}
+                onClose={toggle}
+            >
                 <div className="flex h-full min-w-0 flex-1 flex-col">
                     <PageHeader title={session.title} divided>
                         {session.remote && <RemoteMark />}
@@ -74,11 +79,7 @@ export const SessionPage = ({ id }: { id: string }) => {
                                 )}
                             />
                         </Button>
-                        <PanelToggles
-                            panels={panels}
-                            available={!session.remote}
-                            onToggle={toggle}
-                        />
+                        <PanelToggles panels={panels} onToggle={toggle} />
                     </PageHeader>
                     <ConversationView
                         conversation={conversation}
@@ -105,6 +106,7 @@ export const SessionPage = ({ id }: { id: string }) => {
                         <span className="min-w-0 flex-1 truncate text-sm font-medium">
                             {artefact.title}
                         </span>
+                        <DownloadArtefact artefact={artefact} />
                         <Button
                             size="icon-sm"
                             variant="ghost"
@@ -116,8 +118,7 @@ export const SessionPage = ({ id }: { id: string }) => {
                     </header>
                     <ArtefactFrame
                         key={`${artefact.id}-${artefact.updatedAt}`}
-                        id={artefact.id}
-                        title={artefact.title}
+                        artefact={artefact}
                     />
                 </aside>
             )}

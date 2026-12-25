@@ -130,6 +130,20 @@ export class OpenRouterAccount extends ProviderAccount {
         if (key) void this.models().catch(() => undefined);
     }
 
+    /** A key the user made on OpenRouter, once OpenRouter has taken it. */
+    async useKey(key: string) {
+        const response = await fetch(`${this.siteUrl}/api/v1/key`, {
+            headers: { Authorization: `Bearer ${key}` },
+            signal: AbortSignal.timeout(15_000),
+        }).catch(() => null);
+        if (!response) throw new Error("OpenRouter can't be reached");
+        if ([401, 403].includes(response.status))
+            throw new Error("OpenRouter doesn't take this key");
+        if (!response.ok)
+            throw new Error(`OpenRouter didn't answer (${response.status})`);
+        this.adopt(key);
+    }
+
     /** OpenRouter no longer takes the key: it was deleted there. */
     refused() {
         this.signedOut();

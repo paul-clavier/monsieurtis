@@ -27,7 +27,6 @@ import { randomBytes } from "node:crypto";
 import { listenForRedirect, SignInCancelled } from "../loopback";
 import { expandHome } from "../paths";
 import type { Store, StoredConnector } from "../store";
-import { KUMA_AT_GOOGLE } from "./google-client";
 import type { HostedConnector } from "./types";
 
 const REDIRECT = new URL(MCP_REDIRECT_URL);
@@ -117,7 +116,7 @@ const googleScope = (host: string): string | null =>
         .join(" ") ?? null;
 
 /** One registration serves all of Google's servers. */
-const GOOGLE_CLIENT = "google:client";
+export const GOOGLE_CLIENT = "google:client";
 
 /** Keeps a server's sign-in in the keychain-encrypted secrets. */
 class StoredSignIn implements OAuthClientProvider {
@@ -141,7 +140,6 @@ class StoredSignIn implements OAuthClientProvider {
         private readonly ownClient: string,
         /** What to ask for, instead of what the server lists. */
         private readonly scope: string | null,
-        private readonly kumaAtGoogle: OAuthClient | null,
         private readonly browse: (url: string) => Promise<void>,
         private readonly opened: () => void,
     ) {}
@@ -149,13 +147,8 @@ class StoredSignIn implements OAuthClientProvider {
     state = () => this.expectedState;
     clientInformation = (): OAuthClientInformationMixed | undefined => {
         const own = this.store.secret(this.ownClient);
-        const client = own
-            ? (JSON.parse(own) as OAuthClient)
-            : this.ownClient === GOOGLE_CLIENT
-              ? this.kumaAtGoogle
-              : null;
-        if (!client) return this.read<OAuthClientInformationMixed>("client");
-        const { id, secret } = client;
+        if (!own) return this.read<OAuthClientInformationMixed>("client");
+        const { id, secret } = JSON.parse(own) as OAuthClient;
         return { client_id: id, client_secret: secret };
     };
     saveClientInformation = (info: OAuthClientInformationMixed) =>
@@ -236,7 +229,6 @@ export class McpConnectors {
         private readonly store: Store,
         private readonly changed: () => void,
         private readonly browse: (url: string) => Promise<void>,
-        private readonly kumaAtGoogle = KUMA_AT_GOOGLE,
     ) {}
 
     connectAll() {
@@ -244,8 +236,7 @@ export class McpConnectors {
             void this.connect(connector, false);
     }
 
-    hasGoogleClient = () =>
-        this.kumaAtGoogle !== null || this.store.secret(GOOGLE_CLIENT) !== null;
+    hasGoogleClient = () => this.store.secret(GOOGLE_CLIENT) !== null;
 
     add(input: NewMcpConnector): string {
         const google = isGoogle(input.config);
@@ -280,12 +271,6 @@ export class McpConnectors {
     async remove(id: string) {
         this.cancelSignIn(id);
         await this.disconnect(id);
-        // Asked for again with the next one: it may have been the wrong one.
-        const google = this.stored().filter((c) =>
-            isGoogle(c.config as McpConfig),
-        );
-        if (google.length === 1 && google[0]?.id === id)
-            this.store.setSecret(GOOGLE_CLIENT, null);
     }
 
     private async disconnect(id: string) {
@@ -411,7 +396,6 @@ export class McpConnectors {
             interactive,
             google ? GOOGLE_CLIENT : `${stored.id}:own-client`,
             googleScope(url.hostname),
-            this.kumaAtGoogle,
             this.browse,
             waiting,
         );

@@ -2,6 +2,7 @@
  * A conversation as the window shows it, built from Pi's messages. The same
  * functions read a stored session and follow a live one, in both processes.
  */
+import { splitFiles } from "./attachments";
 import type { Approval, RunStatus } from "./types";
 
 export interface ToolBlock {
@@ -19,7 +20,15 @@ export type Block =
     | ToolBlock;
 
 export type Item =
-    | { type: "user"; id: string; text: string }
+    | {
+          type: "user";
+          id: string;
+          text: string;
+          /** Where the files that came with it are. */
+          files?: string[];
+          /** As `data:` URLs. */
+          images?: string[];
+      }
     | {
           type: "assistant";
           id: string;
@@ -51,7 +60,11 @@ export const transcriptOf = (
 ): string =>
     items
         .map((item) => {
-            if (item.type === "user") return `User: ${item.text}`;
+            if (item.type === "user")
+                return [
+                    `User: ${item.text}`,
+                    ...(item.files ?? []).map((path) => `[file: ${path}]`),
+                ].join("\n");
             if (item.type !== "assistant") return "";
             const said = item.blocks
                 .map((block) => {
@@ -163,6 +176,27 @@ const otherModel = (message: Json): string | undefined => {
         : undefined;
 };
 
+const userItem = (id: string, content: unknown): Item => {
+    const parts = Array.isArray(content) ? (content as Json[]) : [];
+    const { text, files } = splitFiles(
+        textOf(
+            parts.length > 0
+                ? parts.filter((p) => p.type !== "image")
+                : content,
+        ),
+    );
+    const images = parts
+        .filter((p) => p.type === "image" && p.data)
+        .map((p) => `data:${p.mimeType};base64,${p.data}`);
+    return {
+        type: "user",
+        id,
+        text,
+        ...(files.length > 0 ? { files } : {}),
+        ...(images.length > 0 ? { images } : {}),
+    };
+};
+
 /** Adds a completed message, or replaces the one that was being written. */
 const applyMessage = (
     state: Conversation,
@@ -173,10 +207,7 @@ const applyMessage = (
         case "user":
             return {
                 ...state,
-                items: [
-                    ...state.items,
-                    { type: "user", id, text: textOf(message.content) },
-                ],
+                items: [...state.items, userItem(id, message.content)],
             };
         case "assistant": {
             const aborted = message.stopReason === "aborted";

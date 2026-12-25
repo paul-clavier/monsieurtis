@@ -1,6 +1,7 @@
 import type { ChildProcess } from "node:child_process";
 import { spawn } from "node:child_process";
-import { rmSync } from "node:fs";
+import { rmSync, writeFileSync } from "node:fs";
+import { join } from "node:path";
 import { passingFolder } from "../paths";
 import { ensureProgram } from "../programs";
 import { runCommand } from "./run-command";
@@ -20,6 +21,25 @@ export const readToken = (output: string): string => {
     return token;
 };
 
+/**
+ * Signs gh in for the time a folder is there. Any program of the user can read
+ * the environment of another, so the token isn't in it.
+ */
+export const ghLogin = (folder: string, token: string): NodeJS.ProcessEnv => {
+    const write = (name: string, lines: string[]) =>
+        writeFileSync(join(folder, name), `${lines.join("\n")}\n`, {
+            mode: 0o600,
+        });
+    // Without its version, gh would first change the other file.
+    write("config.yml", ['version: "1"', "git_protocol: https"]);
+    write("hosts.yml", [
+        "github.com:",
+        `    oauth_token: ${JSON.stringify(token)}`,
+        "    git_protocol: https",
+    ]);
+    return { GH_CONFIG_DIR: folder };
+};
+
 /** Who a token belongs to. */
 export const githubUser = async (
     token: string,
@@ -30,7 +50,7 @@ export const githubUser = async (
         const out = await runCommand(gh, ["api", "user"], {
             cwd: folder,
             signal: AbortSignal.timeout(20_000),
-            env: { HOME: folder, GH_CONFIG_DIR: folder, GH_TOKEN: token },
+            env: { HOME: folder, ...ghLogin(folder, token) },
         });
         const user = JSON.parse(out) as { login: string; id: number };
         return { login: user.login, userId: user.id };

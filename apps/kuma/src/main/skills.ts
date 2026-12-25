@@ -33,17 +33,42 @@ const field = (header: string, name: string): string => {
     return value.replace(/^'(.*)'$/, "$1").replaceAll("''", "'");
 };
 
+/** `tags: [a, b]`, `tags: a, b`, or one a line. */
+const tagsOf = (header: string): string[] =>
+    cleanTags(
+        field(header, "tags")
+            .replace(/^\[|\]$/g, "")
+            .replace(/(^|\s)-\s+/g, ",")
+            .split(",")
+            .map((tag) => tag.trim().replace(/^(["'])(.*)\1$/, "$2")),
+    );
+
+const cleanTags = (tags: string[]): string[] => [
+    ...new Set(
+        tags
+            .map((tag) =>
+                tag
+                    .toLowerCase()
+                    .replace(/[[\],"'\n]/g, " ")
+                    .trim(),
+            )
+            .filter(Boolean),
+    ),
+];
+
 export const parseSkill = (name: string, file: string): Skill => {
     const header = FRONTMATTER.exec(file);
+    const tags = header ? tagsOf(header[1]!) : [];
     return {
         name,
         description: header ? field(header[1]!, "description") : "",
+        ...(tags.length > 0 ? { tags } : {}),
         content: header ? file.slice(header[0].length).trimStart() : file,
     };
 };
 
 export const formatSkill = (skill: Skill): string =>
-    `---\nname: ${skill.name}\ndescription: ${JSON.stringify(skill.description)}\n---\n\n${skill.content.trim()}\n`;
+    `---\nname: ${skill.name}\ndescription: ${JSON.stringify(skill.description)}\n${skill.tags?.length ? `tags: [${cleanTags(skill.tags).join(", ")}]\n` : ""}---\n\n${skill.content.trim()}\n`;
 
 /** Skills are folders with a SKILL.md, the format Claude Code and Pi share. */
 export class Skills {

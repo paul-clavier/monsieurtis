@@ -1,5 +1,5 @@
 # One session: Pi, and the machine its commands run on.
-FROM node:24-bookworm-slim
+FROM node:24-trixie-slim
 RUN apt-get update \
  && apt-get install -y --no-install-recommends ca-certificates curl git jq python3 ripgrep fd-find unzip \
  && ln -s /usr/bin/fdfind /usr/local/bin/fd \
