@@ -37,6 +37,27 @@ resource "cloudflare_zone_setting" "hsts" {
   }
 }
 
+# For every hostname, before a Worker or a service is called: someone who sends
+# too much gets a 429 for 10 seconds. The free plan has one such rule, with these
+# periods.
+resource "cloudflare_ruleset" "rate_limit" {
+  zone_id = var.cloudflare_zone_id
+  name    = "Rate limit"
+  kind    = "zone"
+  phase   = "http_ratelimit"
+  rules = [{
+    description = "300 calls in 10 seconds from one address"
+    expression  = "starts_with(http.request.uri.path, \"/\")"
+    action      = "block"
+    ratelimit = {
+      characteristics     = ["ip.src", "cf.colo.id"]
+      period              = 10
+      requests_per_period = 300
+      mitigation_timeout  = 10
+    }
+  }]
+}
+
 ################################
 #       EMAIL ROUTING.         #
 ################################

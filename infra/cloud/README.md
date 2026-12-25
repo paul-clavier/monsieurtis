@@ -2,11 +2,11 @@
 
 The domain, its mail, and what each app finds ready before its first deploy.
 
-| File            | Purpose                                                              |
-| --------------- | -------------------------------------------------------------------- |
-| `apps.tf`       | A landing zone per app of `var.apps`, with `modules/landing-zone`    |
-| `cloudflare.tf` | The security settings of the domain, and the mail that arrives there |
-| `backup/`       | The image that dumps the databases every night                       |
+| File            | Purpose                                                                              |
+| --------------- | ------------------------------------------------------------------------------------ |
+| `apps.tf`       | A landing zone per app of `var.apps`, with `modules/landing-zone`                    |
+| `cloudflare.tf` | The security settings of the domain, its rate limit, and the mail that arrives there |
+| `backup/`       | The image that dumps the databases every night                                       |
 
 From scratch: [BOOTSTRAP.md](BOOTSTRAP.md). What belongs here or elsewhere: [APPS.md](../APPS.md).
 

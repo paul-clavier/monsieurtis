@@ -34,6 +34,7 @@ Use `tis.monsieurtis@gmail.com` everywhere.
 | Account API Tokens: Edit      | Zone Settings: Edit       |
 | Email Routing Addresses: Edit | Workers Routes: Edit      |
 |                               | Email Routing Rules: Edit |
+|                               | Zone WAF: Edit            |
 
 ## 2. Secrets
 

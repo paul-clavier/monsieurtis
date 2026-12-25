@@ -18,7 +18,7 @@ variables {
   image_tag             = "abc"
   neon_org_id           = "org"
   cloudflare_account_id = "account"
-  cloudflare_zone_id    = "zone"
+  cloudflare_zone_id    = "00000000000000000000000000000000"
 }
 
 run "plan" {
