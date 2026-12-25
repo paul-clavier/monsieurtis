@@ -1,4 +1,5 @@
 import { useApi } from "#/api";
+import { FirstStart } from "#/blocks/first-start";
 import { NewSessionForm } from "#/blocks/new-session-form";
 import { PawLogo } from "#/blocks/paws";
 import { Row, Rows, Section } from "#/blocks/rows";
@@ -12,6 +13,10 @@ const RECENT = 5;
 export const HomePage = () => {
     const { go } = useNavigation();
     const { data: sessions = [] } = useApi("listSessions");
+    const { data: state } = useApi("getState");
+    const hasModel =
+        !state ||
+        Object.values(state.accounts).some((a) => a.status === "ready");
     const waiting = sessions.filter((s) => s.status === "waiting");
     const recent = sessions
         .filter((s) => s.status !== "waiting")
@@ -44,13 +49,13 @@ export const HomePage = () => {
         <div className="flex h-full flex-col">
             <PageHeader />
             <div className="min-h-0 flex-1 overflow-y-auto">
-                <div className="mx-auto flex w-full max-w-2xl flex-col gap-10 px-8 pt-[7vh] pb-12">
+                <div className="mx-auto flex w-full max-w-3xl flex-col gap-10 px-8 pt-[7vh] pb-12">
                     <div className="flex flex-col gap-6">
                         <h1 className="flex items-center gap-3 text-3xl font-semibold tracking-tight">
                             <PawLogo className="size-9 text-paw" />
                             Kuma
                         </h1>
-                        <NewSessionForm />
+                        {hasModel ? <NewSessionForm /> : <FirstStart />}
                     </div>
                     {list("Needs you", waiting)}
                     {list("Recent", recent)}

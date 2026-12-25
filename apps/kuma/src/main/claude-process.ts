@@ -3,7 +3,7 @@ import type { ConversationEvent } from "#shared/conversation";
 import { conversationFromSession, transcriptOf } from "#shared/conversation";
 import { randomUUID } from "node:crypto";
 import { appendFileSync, existsSync, readFileSync } from "node:fs";
-import type { AgentProcess } from "./agent-process";
+import type { AgentProcess, Prompt } from "./agent-process";
 import { ClaudeEvents, SERVER } from "./claude-events";
 import { claudeEnv, ClaudeProgram } from "./claude-program";
 import type { JsonLine } from "./json-lines";
@@ -115,7 +115,7 @@ export class ClaudeProcess implements AgentProcess {
     private busy = false;
     private stopping: (() => void) | null = null;
     private ending = false;
-    private queued: { uuid: string; message: string }[] = [];
+    private queued: { uuid: string; prompt: Prompt }[] = [];
     /** Goes with the next message only, and isn't shown. */
     private earlier = "";
 
@@ -217,26 +217,39 @@ export class ClaudeProcess implements AgentProcess {
         return this.ending || this.program.exited;
     }
 
-    async send(message: string) {
+    async send(prompt: Prompt) {
         if (this.spent) throw new Error("Claude Code stopped");
         const uuid = randomUUID();
         if (this.busy) {
-            this.queued.push({ uuid, message });
+            this.queued.push({ uuid, prompt });
             this.showQueue();
         } else {
             this.busy = true;
-            this.said(message);
+            this.said(prompt);
         }
-        const content = this.earlier
-            ? `<earlier_conversation>\n${this.earlier}\n</earlier_conversation>\n\n${message}`
-            : message;
+        const text = this.earlier
+            ? `<earlier_conversation>\n${this.earlier}\n</earlier_conversation>\n\n${prompt.text}`
+            : prompt.text;
         this.earlier = "";
         this.program.write({
             type: "user",
             uuid,
             session_id: this.record.id,
             parent_tool_use_id: null,
-            message: { role: "user", content },
+            message: {
+                role: "user",
+                content: [
+                    { type: "text", text },
+                    ...prompt.images.map(({ mimeType, data }) => ({
+                        type: "image",
+                        source: {
+                            type: "base64",
+                            media_type: mimeType,
+                            data,
+                        },
+                    })),
+                ],
+            },
         });
     }
 
@@ -245,7 +258,7 @@ export class ClaudeProcess implements AgentProcess {
      * next one resumes the conversation.
      */
     async stop() {
-        const waiting = this.queued.map((q) => q.message);
+        const waiting = this.queued.map((q) => q.prompt.text);
         if (!this.busy || this.spent) return waiting;
         this.queued = [];
         this.showQueue();
@@ -275,7 +288,7 @@ export class ClaudeProcess implements AgentProcess {
             if (index < 0) return;
             const [taken] = this.queued.splice(index, 1);
             this.showQueue();
-            this.said(taken!.message);
+            this.said(taken!.prompt);
             return;
         }
         this.events.handle(message);
@@ -293,10 +306,13 @@ export class ClaudeProcess implements AgentProcess {
         this.stopping = null;
     }
 
-    private said(message: string) {
+    private said({ text, images }: Prompt) {
         const event = {
             type: "message_end",
-            message: { role: "user", content: message },
+            message: {
+                role: "user",
+                content: [{ type: "text", text }, ...images],
+            },
         };
         this.events.pass(event);
     }
@@ -304,7 +320,7 @@ export class ClaudeProcess implements AgentProcess {
     private showQueue() {
         this.events.pass({
             type: "queue_update",
-            steering: this.queued.map((q) => q.message),
+            steering: this.queued.map((q) => q.prompt.text),
             followUp: [],
         });
     }

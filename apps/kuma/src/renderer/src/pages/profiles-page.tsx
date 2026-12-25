@@ -2,6 +2,7 @@ import { act, useApi } from "#/api";
 import type { Deletion } from "#/blocks/confirm-delete";
 import { ConfirmDelete } from "#/blocks/confirm-delete";
 import { ConnectorAccess } from "#/blocks/connector-access";
+import { History } from "#/blocks/history";
 import { Mark, Row, RowAction, RowDelete, Rows, Section } from "#/blocks/rows";
 import { useNavigation } from "#/hooks/navigation";
 import { Page } from "#/layouts/page";
@@ -133,6 +134,15 @@ const ProfileForm = ({
             title={initial.name || "New profile"}
             actions={
                 <>
+                    {profile.id && (
+                        <ProfileHistory
+                            id={profile.id}
+                            current={profile}
+                            onRestore={(before) =>
+                                setProfile({ ...before, id: profile.id })
+                            }
+                        />
+                    )}
                     <Button size="sm" variant="outline" onClick={onDone}>
                         Cancel
                     </Button>
@@ -233,6 +243,30 @@ const ProfileForm = ({
         </Page>
     );
 };
+
+const ProfileHistory = ({
+    id,
+    ...props
+}: {
+    id: string;
+    current: ProfileInput;
+    onRestore: (profile: ProfileInput) => void;
+}) => {
+    const { data: versions = [] } = useApi("listProfileVersions", id);
+    return <History versions={versions} textOf={profileText} {...props} />;
+};
+
+const profileText = (profile: ProfileInput) =>
+    [
+        `Name: ${profile.name}`,
+        `Memory: ${profile.memory ? "on" : "off"}`,
+        `New connectors and skills: ${profile.includeAll ? "on" : "off"}`,
+        "",
+        profile.prompt,
+        "",
+        `Connectors: ${JSON.stringify(profile.connectors, null, 2)}`,
+        `Skills: ${JSON.stringify(profile.skills, null, 2)}`,
+    ].join("\n");
 
 const SwitchRow = ({
     label,

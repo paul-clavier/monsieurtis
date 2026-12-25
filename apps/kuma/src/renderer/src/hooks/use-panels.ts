@@ -14,11 +14,7 @@ const CLOSED: Panels = {
 const key = (id: string) => `panels:${id}`;
 
 /** Which panels are open next to a session: kept for each one. */
-export const usePanels = (
-    id: string,
-    /** All but the environment are about this computer. */
-    available: boolean,
-) => {
+export const usePanels = (id: string) => {
     const [panels, setPanels] = useState<Panels>(() => ({
         ...CLOSED,
         environment: window.innerWidth >= WIDE,
@@ -36,8 +32,7 @@ export const usePanels = (
         const name = /^toggle-(environment|side-chat|terminal|browser)$/.exec(
             command,
         )?.[1];
-        if (name && (available || name === "environment"))
-            toggle(name as PanelName);
+        if (name) toggle(name as PanelName);
     });
     useEffect(
         () =>
@@ -46,10 +41,5 @@ export const usePanels = (
             }),
         [],
     );
-    return {
-        panels: available
-            ? panels
-            : { ...CLOSED, environment: panels.environment },
-        toggle,
-    };
+    return { panels, toggle };
 };

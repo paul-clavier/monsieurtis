@@ -11,7 +11,7 @@ import { Readable, Transform } from "node:stream";
 import { pipeline } from "node:stream/promises";
 import { paths } from "./paths";
 
-export type ProgramName = "gh" | "git" | "kubectl";
+export type ProgramName = "gh" | "git" | "kubectl" | "uv";
 
 interface Release {
     version: string;
@@ -24,7 +24,16 @@ interface Release {
 const gh = "https://github.com/cli/cli/releases/download/v2.108.0/gh_2.108.0";
 const git =
     "https://github.com/desktop/dugite-native/releases/download/v2.56.1-1/dugite-native-v2.56.1-43cd244";
+const uv = "https://github.com/astral-sh/uv/releases/download/0.14.0/uv";
 const kubectl = "https://dl.k8s.io/release/v1.38.0/bin";
+
+/** The names that uv's builds go by. */
+const UV_BUILDS: Record<string, string> = {
+    "darwin-arm64": "aarch64-apple-darwin",
+    "darwin-x64": "x86_64-apple-darwin",
+    "linux-arm64": "aarch64-unknown-linux-gnu",
+    "linux-x64": "x86_64-unknown-linux-gnu",
+};
 
 const RELEASES: Record<ProgramName, Release> = {
     gh: {
@@ -70,6 +79,29 @@ const RELEASES: Record<ProgramName, Release> = {
             "linux-x64": [
                 `${git}-ubuntu-x64.tar.gz`,
                 "ec5d29407d0cf0a0cbd00bbd89b79a91a8213c03581893fcc5e3709387c9ca19",
+            ],
+        },
+    },
+    // It runs Modal's CLI, and gets the Python that it needs.
+    uv: {
+        version: "0.14.0",
+        binary: (platform) => `uv-${UV_BUILDS[platform]}/uv`,
+        files: {
+            "darwin-arm64": [
+                `${uv}-${UV_BUILDS["darwin-arm64"]}.tar.gz`,
+                "9f29a3f22aff771cb5695eb5e3f77e359177e6d09ea0278b0aa3928ec6b63fb1",
+            ],
+            "darwin-x64": [
+                `${uv}-${UV_BUILDS["darwin-x64"]}.tar.gz`,
+                "07fdb9ee2c47f75a690aa112499a47795d16f4d4c6003e1fb039d129a7f75f45",
+            ],
+            "linux-arm64": [
+                `${uv}-${UV_BUILDS["linux-arm64"]}.tar.gz`,
+                "8c02faed8eca1fba99194a9ee56c4795ff78d894bb28559cc2898257d7a88fef",
+            ],
+            "linux-x64": [
+                `${uv}-${UV_BUILDS["linux-x64"]}.tar.gz`,
+                "5ef099434875a9c9178db4c6d058b829f9b0619aaf9258ee38dec848acc216b9",
             ],
         },
     },

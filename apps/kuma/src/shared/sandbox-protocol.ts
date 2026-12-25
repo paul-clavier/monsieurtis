@@ -12,8 +12,15 @@ export const SANDBOX = {
     sessions: "/kuma/sessions",
     extension: "/kuma/pi-extension.js",
     work: "/work",
+    attachments: "/work/attachments",
     home: "/home/agent",
 };
+
+/** What the user's window asks about the session's folder. */
+export type Task =
+    | { name: "workspace" }
+    | { name: "diff"; path: string }
+    | { name: "file"; path: string };
 
 export type ToSandbox =
     | {
@@ -24,7 +31,15 @@ export type ToSandbox =
           files: Record<string, string>;
       }
     | { type: "input"; text: string }
+    /** Pi only: the sandbox ends with its connection. */
     | { type: "stop" }
+    /** Files that the user gave, by name. */
+    | { type: "attach"; files: Record<string, string> }
+    | { type: "terminal"; columns: number; rows: number }
+    | { type: "terminal-input"; data: string }
+    | { type: "terminal-size"; columns: number; rows: number }
+    | { type: "terminal-end" }
+    | { type: "task"; id: number; task: Task }
     | {
           type: "answer";
           id: number;
@@ -42,7 +57,11 @@ export type FromSandbox =
     | { type: "session"; name: string; at: number; data: string }
     | { type: "ask"; id: number; path: string; body: string }
     | { type: "ask-cancel"; id: number }
-    | { type: "exit"; reason: string | null };
+    /** Pi has ended. */
+    | { type: "exit"; reason: string | null }
+    /** Null once the shell has ended. */
+    | { type: "terminal"; data: string | null }
+    | { type: "task-end"; id: number; result?: unknown; error?: string };
 
 /** Modal carries 2 MiB in one message at most. */
 const PIECE = 1024 * 1024;

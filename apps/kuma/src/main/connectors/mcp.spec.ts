@@ -4,7 +4,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, expect, it, vi } from "vitest";
 import { Store } from "../store";
-import { accessOf, MCP_CATALOG, McpConnectors } from "./mcp";
+import { accessOf, GOOGLE_CLIENT, MCP_CATALOG, McpConnectors } from "./mcp";
 
 const cipher = {
     encrypt: (text: string) => Buffer.from(text),
@@ -64,9 +64,10 @@ const google = (request: Request, body: string): Response => {
 afterEach(() => vi.unstubAllGlobals());
 
 it.each([
-    ["Kuma's registration", { id: "kuma", secret: "secret" }, undefined],
-    ["the user's own", null, { id: "own", secret: "secret" }],
-])("signs in to Google with %s", async (_name, kuma, own) => {
+    ["a client from Settings", true],
+    ["a client given with the first connector", false],
+])("signs in to Google with %s", async (_name, fromSettings) => {
+    const own = { id: "own", secret: "secret" };
     const realFetch = fetch;
     vi.stubGlobal("fetch", async (input: string | URL, init?: RequestInit) => {
         const request = new Request(input, init);
@@ -76,6 +77,7 @@ it.each([
         join(mkdtempSync(join(tmpdir(), "kuma-")), "kuma.db"),
         cipher,
     );
+    if (fromSettings) store.setSecret(GOOGLE_CLIENT, JSON.stringify(own));
     let asked: URL | undefined;
     const mcp = new McpConnectors(
         store,
@@ -87,18 +89,17 @@ it.each([
             back.searchParams.set("state", asked.searchParams.get("state")!);
             await realFetch(back);
         },
-        kuma,
     );
-    expect(mcp.hasGoogleClient()).toBe(kuma !== null);
+    expect(mcp.hasGoogleClient()).toBe(fromSettings);
     const status = () => mcp.list()[0]?.info.status;
 
     const id = mcp.add({
         name: drive.name,
         config: { transport: "http", url: drive.url },
-        client: own,
+        client: fromSettings ? undefined : own,
     });
     await vi.waitFor(() => expect(status()).toBe("ready"));
-    expect(asked?.searchParams.get("client_id")).toBe((kuma ?? own).id);
+    expect(asked?.searchParams.get("client_id")).toBe(own.id);
     expect(asked?.searchParams.get("access_type")).toBe("offline");
     expect(asked?.searchParams.get("scope")).toBe(
         "https://www.googleapis.com/auth/drive.readonly https://www.googleapis.com/auth/drive.file",

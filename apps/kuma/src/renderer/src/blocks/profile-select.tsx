@@ -6,16 +6,30 @@ import {
     serverModel,
 } from "#shared/models";
 import type { AppState } from "#shared/types";
+import { Button } from "@monsieurtis/ui/components/button";
+import {
+    Command,
+    CommandEmpty,
+    CommandGroup,
+    CommandInput,
+    CommandItem,
+    CommandList,
+} from "@monsieurtis/ui/components/command";
+import {
+    Popover,
+    PopoverContent,
+    PopoverTrigger,
+} from "@monsieurtis/ui/components/popover";
 import {
     Select,
     SelectContent,
-    SelectGroup,
     SelectItem,
-    SelectLabel,
     SelectTrigger,
     SelectValue,
 } from "@monsieurtis/ui/components/select";
 import { cn } from "@monsieurtis/ui/lib/utils";
+import { CheckIcon, ChevronDownIcon } from "lucide-react";
+import { useState } from "react";
 
 /** Without a box, for the bar under a message. */
 export const QUIET =
@@ -76,44 +90,86 @@ export const ModelSelect = ({
 }) => {
     const { data: state } = useApi("getState");
     const { data: models = [] } = useApi("listModels");
+    const [open, setOpen] = useState(false);
     const chosen = value ?? state?.model ?? null;
     const current = (remote ? serverModel(chosen) : chosen) ?? "";
-    const known = models.some((m) => m.id === current);
+    const pick = (model: string) => {
+        setOpen(false);
+        onChange(model);
+    };
     return (
-        <Select value={current} onValueChange={onChange}>
-            <SelectTrigger
-                size="sm"
-                className={cn("max-w-52", quiet && QUIET)}
-                aria-label="Model"
-            >
-                <SelectValue />
-            </SelectTrigger>
-            <SelectContent>
-                {!known && current && (
-                    <SelectItem value={current}>{current}</SelectItem>
-                )}
-                {PROVIDERS.filter(
-                    (provider) => !remote || provider === "openrouter",
-                ).map((provider) => {
-                    const own = models.filter(
-                        (m) => providerOf(m.id) === provider,
-                    );
-                    return (
-                        own.length > 0 && (
-                            <SelectGroup key={provider}>
-                                <SelectLabel>
-                                    {PROVIDER_NAMES[provider]}
-                                </SelectLabel>
-                                {own.map((model) => (
-                                    <SelectItem key={model.id} value={model.id}>
-                                        {model.name}
-                                    </SelectItem>
-                                ))}
-                            </SelectGroup>
-                        )
-                    );
-                })}
-            </SelectContent>
-        </Select>
+        <Popover open={open} onOpenChange={setOpen}>
+            <PopoverTrigger asChild>
+                <Button
+                    type="button"
+                    size="sm"
+                    variant="outline"
+                    aria-label="Model"
+                    aria-expanded={open}
+                    className={cn(
+                        "max-w-52 min-w-0 shrink font-normal",
+                        quiet && QUIET,
+                    )}
+                >
+                    <span className="truncate">
+                        {models.find((m) => m.id === current)?.name ?? current}
+                    </span>
+                    <ChevronDownIcon className="opacity-50" />
+                </Button>
+            </PopoverTrigger>
+            <PopoverContent align="start" className="w-80 p-0">
+                <Command
+                    defaultValue={current}
+                    // All the words, in any order.
+                    filter={(id, search, keywords) => {
+                        const text = [id, ...(keywords ?? [])]
+                            .join(" ")
+                            .toLowerCase();
+                        return search
+                            .toLowerCase()
+                            .split(/\s+/)
+                            .every((word) => text.includes(word))
+                            ? 1
+                            : 0;
+                    }}
+                >
+                    <CommandInput placeholder="Search models" />
+                    <CommandList>
+                        <CommandEmpty>No results</CommandEmpty>
+                        {PROVIDERS.filter(
+                            (provider) => !remote || provider === "openrouter",
+                        ).map((provider) => {
+                            const own = models.filter(
+                                (m) => providerOf(m.id) === provider,
+                            );
+                            return (
+                                own.length > 0 && (
+                                    <CommandGroup
+                                        key={provider}
+                                        heading={PROVIDER_NAMES[provider]}
+                                    >
+                                        {own.map(({ id, name }) => (
+                                            <CommandItem
+                                                key={id}
+                                                value={id}
+                                                keywords={[name]}
+                                                onSelect={() => pick(id)}
+                                            >
+                                                <span className="min-w-0 flex-1 truncate">
+                                                    {name}
+                                                </span>
+                                                {id === current && (
+                                                    <CheckIcon />
+                                                )}
+                                            </CommandItem>
+                                        ))}
+                                    </CommandGroup>
+                                )
+                            );
+                        })}
+                    </CommandList>
+                </Command>
+            </PopoverContent>
+        </Popover>
     );
 };

@@ -43,6 +43,7 @@ import {
 } from "lucide-react";
 import { PawLogo } from "./paws";
 import { SessionTree } from "./session-tree";
+import { UpdateNotice } from "./update";
 
 const NAV = "h-7 [&:not([data-active=true])>svg]:text-muted-foreground";
 
@@ -180,6 +181,7 @@ export const AppSidebar = () => {
                     <SessionTree routines={routines} webhooks={webhooks} />
                 </SidebarContent>
                 <SidebarFooter className="border-t border-sidebar-border">
+                    <UpdateNotice />
                     <SidebarMenu>
                         <SidebarMenuItem>
                             <DropdownMenu>

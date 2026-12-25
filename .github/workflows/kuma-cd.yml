@@ -1,7 +1,8 @@
 name: kuma-cd
 
-# Builds Kuma's gateway (webhooks and the routines' clock) and deploys the Helm chart (apps/kuma/chart) on
-# every push to app_kuma_main. Apps deploy with Helm; the platform (cluster,
+# Builds Kuma's page and its gateway (webhooks and the routines' clock), and
+# deploys the Helm chart (apps/kuma/chart) on every push to app_kuma_main. The
+# app itself is released by kuma-release.yml. Apps deploy with Helm; the platform (cluster,
 # Traefik, CNPG operator, …) stays in OpenTofu — see tofu-cd.yml.
 on:
     push:
@@ -25,9 +26,14 @@ jobs:
             matrix:
                 include:
                     - image: kuma-gateway
+                      file: apps/kuma/services/gateway/Dockerfile
                       target: prod
                     - image: kuma-migrate
+                      file: apps/kuma/services/gateway/Dockerfile
                       target: migrate
+                    - image: kuma-site
+                      file: apps/kuma/site/Dockerfile
+                      target: runtime
         steps:
             - uses: actions/checkout@v4
 
@@ -44,7 +50,7 @@ jobs:
             - uses: docker/build-push-action@v6
               with:
                   context: .
-                  file: apps/kuma/services/gateway/Dockerfile
+                  file: ${{ matrix.file }}
                   target: ${{ matrix.target }}
                   push: true
                   tags: |

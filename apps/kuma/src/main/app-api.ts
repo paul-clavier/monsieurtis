@@ -1,4 +1,5 @@
 import type { KumaApi } from "#shared/api";
+import { MAX_FILE, withFiles } from "#shared/attachments";
 import {
     readLocalTools,
     removeLocalTool,
@@ -7,21 +8,27 @@ import {
 import type { Provider } from "#shared/models";
 import { PROVIDERS } from "#shared/models";
 import { REMOTE_VERSION } from "#shared/remote";
-import type { RemoteState, Topic } from "#shared/types";
+import type { Attachment, RemoteState, Topic } from "#shared/types";
 import { existsSync, readFileSync, writeFileSync } from "node:fs";
 import { readFile, stat } from "node:fs/promises";
 import { homedir } from "node:os";
-import { join, resolve } from "node:path";
+import { basename, join, resolve } from "node:path";
+import { isDeepStrictEqual } from "node:util";
+import { keepAttachments } from "./attachments";
 import type { Auth } from "./auth";
 import { readDiff, readWorkspace } from "./changes";
 import type { ConnectorHub } from "./connectors/hub";
-import { MCP_CATALOG } from "./connectors/mcp";
+import { GOOGLE_CLIENT, MCP_CATALOG } from "./connectors/mcp";
+import { checkKey, MODAL_TOKEN } from "./keys";
+import type { OpenRouterAccount } from "./openrouter-account";
 import { paths } from "./paths";
+import type { Place } from "./place";
 import type { ModelAccount } from "./provider-account";
 import type { Sessions } from "./sessions";
 import type { Skills } from "./skills";
 import type { Store } from "./store";
 import type { Triggers } from "./triggers";
+import type { Updates } from "./updates";
 
 const MAX_STATE = 5 * 1024 * 1024;
 
@@ -48,6 +55,8 @@ export interface Desktop {
         )[];
     }) => Promise<string[]>;
     openExternal: (url: string) => Promise<void>;
+    /** Asks the user where. */
+    save?: (name: string, data: Buffer) => Promise<void>;
     trash: (path: string) => Promise<void>;
     /** Selects a file in its folder. */
     reveal?: (path: string) => void;
@@ -57,7 +66,7 @@ export interface Desktop {
             folder: string,
             columns: number,
             rows: number,
-        ) => string;
+        ) => string | Promise<string>;
         write: (id: string, data: string) => void;
         resize: (id: string, columns: number, rows: number) => void;
         close: (id: string) => void;
@@ -72,12 +81,16 @@ export const createApi = (app: {
     sessions: Sessions;
     hub: ConnectorHub;
     triggers: Triggers;
-    accounts: Record<Provider, ModelAccount>;
+    accounts: Record<Provider, ModelAccount> & {
+        openrouter: Pick<OpenRouterAccount, "key" | "useKey">;
+    };
     defaultModel: () => string;
+    place: Pick<Place, "attachment" | "deliver" | "readFile" | "away">;
     remote?: () => RemoteState;
     clockError?: () => string | null;
     /** What only an app with a window can do. */
     desktop: Desktop;
+    updates?: Pick<Updates, "state" | "check" | "download" | "restart">;
     changed: (...topics: Topic[]) => void;
 }): KumaApi => {
     const { accounts, store, auth, skills, sessions, hub, triggers, changed } =
@@ -85,10 +98,21 @@ export const createApi = (app: {
 
     const { pick } = app.desktop;
 
-    const folderOf = (id: string): string => {
+    const sessionOf = (id: string) => {
         const session = store.session(id);
         if (!session) throw new Error("This session isn't on this computer");
-        return sessions.folder(session);
+        return session;
+    };
+    const folderOf = (id: string): string => sessions.folder(sessionOf(id));
+
+    /** A message, with where its files are kept. */
+    const given = (id: string, text: string, files: Attachment[]) => {
+        const names = keepAttachments(id, files);
+        if (names.length > 0) app.place.deliver?.(id);
+        return withFiles(
+            text,
+            names.map((name) => app.place.attachment(id, name)),
+        );
     };
 
     return {
@@ -100,11 +124,17 @@ export const createApi = (app: {
                 chatgpt: accounts.chatgpt.state(),
                 claude: accounts.claude.state(),
             },
+            keys: {
+                openrouter: accounts.openrouter.key() !== null,
+                modal: store.secret(MODAL_TOKEN) !== null,
+                google: store.secret(GOOGLE_CLIENT) !== null,
+            },
             model: app.defaultModel(),
             welcomeChatGpt:
                 accounts.chatgpt.state().status === "ready" &&
                 !store.setting(WELCOMED),
             remote: app.remote?.() ?? { status: "none", error: null },
+            release: app.updates?.state() ?? null,
             home: homedir(),
             version: REMOTE_VERSION,
             clockError: app.clockError?.() ?? null,
@@ -121,6 +151,29 @@ export const createApi = (app: {
         setModel: (model) => {
             store.setSetting("model", model);
             changed("state");
+        },
+        checkUpdate: async () => (await app.updates?.check()) ?? null,
+        downloadUpdate: async () => app.updates?.download(),
+        restartToUpdate: () => app.updates?.restart(),
+        saveKey: async (name, input) => {
+            const key = checkKey(name, input);
+            if (name === "openrouter")
+                await accounts.openrouter.useKey(key.secret);
+            else
+                store.setSecret(
+                    name === "modal" ? MODAL_TOKEN : GOOGLE_CLIENT,
+                    JSON.stringify(key),
+                );
+            changed("state", "connectors");
+        },
+        removeKey: (name) => {
+            if (name === "openrouter") accounts.openrouter.signOut();
+            else
+                store.setSecret(
+                    name === "modal" ? MODAL_TOKEN : GOOGLE_CLIENT,
+                    null,
+                );
+            changed("state", "connectors");
         },
         // The app on a computer answers these (`remote.ts`).
         deployRemote: () => Promise.reject(new Error("Not available")),
@@ -140,23 +193,40 @@ export const createApi = (app: {
             (
                 await pick({ properties: ["openDirectory", "createDirectory"] })
             )[0] ?? null,
-        pickFiles: () => pick({ properties: ["openFile", "multiSelections"] }),
+        pickFiles: async () => {
+            const files: Attachment[] = [];
+            const large: string[] = [];
+            for (const path of await pick({
+                properties: ["openFile", "multiSelections"],
+            }))
+                if ((await stat(path)).size > MAX_FILE) large.push(path);
+                else
+                    files.push({
+                        name: basename(path),
+                        data: (await readFile(path)).toString("base64"),
+                    });
+            return { files, large };
+        },
+        saveFile: async (name, data, encoding) =>
+            app.desktop.save?.(basename(name), Buffer.from(data, encoding)),
         openExternal: async (url) => {
             if (/^(https?|mailto):/i.test(url))
                 await app.desktop.openExternal(url);
         },
 
         listSessions: () => sessions.list(),
-        createSession: async ({ prompt, ...input }) => {
+        createSession: async ({ prompt, files = [], ...input }) => {
             const { id } = store.addSession({
                 ...input,
                 kind: "session",
-                title: titleOf(prompt),
+                title: titleOf(prompt || (files[0]?.name ?? "")),
                 triggerId: null,
             });
             changed("sessions");
             // A failure shows in the session itself.
-            void sessions.send(id, prompt).catch(() => undefined);
+            void sessions
+                .send(id, given(id, prompt, files))
+                .catch(() => undefined);
             return id;
         },
         updateSession: (id, change) => {
@@ -181,9 +251,11 @@ export const createApi = (app: {
             changed("sessions", "artefacts");
         },
         openSession: (id) => sessions.conversation(id),
-        sendMessage: (id, text) => sessions.send(id, text),
+        sendMessage: async (id, text, files = []) =>
+            sessions.send(id, given(id, text, files)),
         stopSession: (id) => sessions.stop(id),
         answerApproval: (id, answer) => sessions.answer(id, answer),
+        answerQuestion: (id, text) => sessions.answerQuestion(id, text),
         search: (query) =>
             store.searchSessions(query).map(({ session, text }) => {
                 const at =
@@ -202,6 +274,7 @@ export const createApi = (app: {
             }),
 
         readWorkspace: async (id) => {
+            if (app.place.away) return app.place.away.workspace(sessionOf(id));
             const folder = folderOf(id);
             // An empty folder of its own has nothing to compare.
             const own = store.session(id)?.folder === null;
@@ -218,7 +291,12 @@ export const createApi = (app: {
                     : null,
             };
         },
-        readDiff: (id, path) => readDiff(hub.cli.look, folderOf(id), path),
+        readDiff: async (id, path) =>
+            app.place.away
+                ? app.place.away.diff(sessionOf(id), path)
+                : readDiff(hub.cli.look, folderOf(id), path),
+        readSessionFile: async (id, path) =>
+            (await app.place.readFile(sessionOf(id), path)).toString("base64"),
         saveInstructions: (id, content) => {
             const folder = folderOf(id);
             writeFileSync(
@@ -231,7 +309,7 @@ export const createApi = (app: {
 
         openSideChat: (id) => sessions.openSideChat(id),
         clearSideChat: (id) => sessions.clearSideChat(id),
-        openTerminal: (id, columns, rows) => {
+        openTerminal: async (id, columns, rows) => {
             const session = store.session(id);
             if (!session || !app.desktop.terminals)
                 throw new Error("This session has no terminal here");
@@ -263,14 +341,23 @@ export const createApi = (app: {
 
         listProfiles: () => store.profiles(),
         saveProfile: (input) => {
+            if (input.id) {
+                const { id, isDefault: _, ...before } = store.profile(input.id);
+                const { id: __, ...after } = input;
+                // Not in the same order: as what they mean.
+                if (id === input.id && !isDeepStrictEqual(before, after))
+                    store.addVersion("profile", id, before);
+            }
             const id = store.saveProfile(input);
             changed("profiles");
             return id;
         },
         deleteProfile: (id) => {
             store.deleteProfile(id);
+            store.moveVersions("profile", id, null);
             changed("profiles", "sessions", "triggers");
         },
+        listProfileVersions: (id) => store.versions("profile", id),
         listMemories: (profileId) => store.memories(profileId),
         deleteMemory: (id) => {
             store.deleteMemory(id);
@@ -324,11 +411,18 @@ export const createApi = (app: {
 
         listSkills: () => skills.list(),
         saveSkill: (skill, previousName) => {
+            const before = previousName ? skills.read(previousName) : null;
             skills.save(skill, previousName);
+            if (before && previousName !== skill.name)
+                store.moveVersions("skill", before.name, skill.name);
+            if (before && !isDeepStrictEqual(before, skills.read(skill.name)))
+                store.addVersion("skill", skill.name, before);
             changed("skills");
         },
+        listSkillVersions: (name) => store.versions("skill", name),
         deleteSkill: async (name) => {
             await app.desktop.trash(skills.path(name));
+            store.moveVersions("skill", name, null);
             changed("skills");
         },
         importSkills: async () => {
@@ -347,6 +441,10 @@ export const createApi = (app: {
         deleteArtefact: (id) => {
             store.deleteArtefact(id);
             changed("artefacts");
+        },
+        readArtefact: (id) => {
+            const found = store.artefact(id);
+            return found && { kind: found.kind, content: found.html };
         },
         getArtefactState: (id) => store.artefact(id)?.state ?? null,
         setArtefactState: (id, state) => {

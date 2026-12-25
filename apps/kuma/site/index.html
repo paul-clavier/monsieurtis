@@ -1,0 +1,137 @@
+<!doctype html>
+<html lang="en">
+    <head>
+        <meta charset="UTF-8" />
+        <meta name="viewport" content="width=device-width, initial-scale=1" />
+        <meta name="theme-color" content="#ddd0ea" />
+        <meta
+            name="description"
+            content="Kuma, personal agents on your Mac. Download it, or install it from the terminal."
+        />
+        <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
+        <title>Kuma</title>
+        <link rel="stylesheet" href="/src/styles.css" />
+    </head>
+    <body>
+        <div class="ground" aria-hidden="true">
+            <svg class="print" viewBox="-2 0 36 32">
+                <path
+                    d="M15.600 12.200c3.900 0 6.700 2.900 6.900 7 .2 4.900-2.300 10.300-6.800 10.300S8.700 24.300 8.800 19.400c.1-4.200 2.900-7.200 6.800-7.200Z"
+                />
+                <ellipse
+                    cx="4.600"
+                    cy="14.600"
+                    rx="2.800"
+                    ry="3.400"
+                    transform="rotate(-28 4.600 14.600)"
+                />
+                <ellipse
+                    cx="10.700"
+                    cy="6.300"
+                    rx="2.900"
+                    ry="3.600"
+                    transform="rotate(-20 10.700 6.300)"
+                />
+                <ellipse
+                    cx="20.400"
+                    cy="6.200"
+                    rx="2.900"
+                    ry="3.600"
+                    transform="rotate(16 20.400 6.200)"
+                />
+                <ellipse
+                    cx="27.300"
+                    cy="14"
+                    rx="2.800"
+                    ry="3.400"
+                    transform="rotate(24 27.300 14)"
+                />
+            </svg>
+        </div>
+
+        <main>
+            <header>
+                <h1>Kuma</h1>
+                <p class="lead">
+                    Personal agents on your Mac, with only the tools you give
+                    them.
+                </p>
+
+                <div class="downloads">
+                    <a
+                        class="button"
+                        href="https://github.com/paul-clavier/monsieurtis/releases/latest/download/Kuma-arm64.dmg"
+                        >Download for Mac</a
+                    >
+                    <a
+                        class="other"
+                        href="https://github.com/paul-clavier/monsieurtis/releases/latest/download/Kuma-x64.dmg"
+                        >Intel Mac</a
+                    >
+                </div>
+
+                <p class="or">Or in the terminal</p>
+                <div class="command">
+                    <code id="command"
+                        >curl -fsSL https://kuma.monsieurtis.com/install.sh |
+                        bash</code
+                    >
+                    <button type="button" id="copy">Copy</button>
+                </div>
+            </header>
+
+            <img
+                class="window"
+                src="/kuma.png"
+                width="1800"
+                height="1153"
+                alt="Kuma’s window: sessions in groups on the left, and one that plans the week’s dinners."
+            />
+
+            <section aria-labelledby="first">
+                <h2 id="first">The first time</h2>
+                <dl>
+                    <div>
+                        <dt>Open it</dt>
+                        <dd>
+                            Installed from the terminal, Kuma opens at once.
+                            With the download, macOS stops it: go to System
+                            Settings, Privacy &amp; Security, then
+                            <b>Open Anyway</b>.
+                        </dd>
+                    </div>
+                    <div>
+                        <dt>Sign in</dt>
+                        <dd>
+                            With your MonsieurTis account, once it has access to
+                            Kuma.
+                        </dd>
+                    </div>
+                    <div>
+                        <dt>Choose a model</dt>
+                        <dd>
+                            OpenRouter’s free models, your ChatGPT plan, or the
+                            Claude Code on your Mac.
+                        </dd>
+                    </div>
+                    <div>
+                        <dt>Add your keys</dt>
+                        <dd>
+                            Kuma comes with none. Yours go in Settings, under
+                            Keys, and stay encrypted on your Mac.
+                        </dd>
+                    </div>
+                </dl>
+            </section>
+        </main>
+
+        <footer>
+            <a href="https://monsieurtis.com">MonsieurTis</a>
+            <a
+                href="https://github.com/paul-clavier/monsieurtis/tree/main/apps/kuma"
+                >Source</a
+            >
+        </footer>
+        <script type="module" src="/src/copy.ts"></script>
+    </body>
+</html>

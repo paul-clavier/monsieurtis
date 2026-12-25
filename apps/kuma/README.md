@@ -30,6 +30,26 @@ kept in `~/.kuma`; `KUMA_HOME` moves it, to try things apart. Read only when run
 The sign-in uses the `kuma` client of `infra/identity/variables.tf`. The app is
 gated: a person needs access to it, like Linlin.
 
+## Release it
+
+```bash
+bun run package             # release/Kuma-<this Mac's kind>.dmg
+bun run package arm64 x64   # for both
+```
+
+`scripts/package.ts` puts together what was built and the packages `bun.lock` names,
+and refuses to run when an env file has values: the app comes with no key. To release,
+raise the version in `package.json` and push to `app_kuma_main`: `kuma-release.yml`
+makes the GitHub release, which `site/` (kuma.monsieurtis.com) and its `install.sh`
+download from.
+
+The app isn't signed by Apple. Downloaded by a browser, it only opens after "Open
+Anyway" in System Settings; `install.sh` has no such step.
+
+An installed Kuma looks for a new release when it starts and every four hours
+(`updates.ts`). On the user's click it downloads the image, checks it against the
+release's checksums, and takes the old app's place when Kuma restarts.
+
 ## How it works
 
 ```
@@ -54,11 +74,15 @@ from Connectors. Its profile is in `~/.kuma`, apart from the user's browser.
 What to keep true when changing it:
 
 - **Every credential is a secret of the store**: encrypted in `kuma.db` with a
-  key that the keychain holds ("Kuma Safe Storage"). The window can't
-  read them back. `gh` only signs in through a file: it is in `runtime/passing`
+  key that the login keychain holds ("Kuma secrets", `keychain.ts`). macOS's `security`
+  reads it, so an update that Apple didn't sign asks for no password. The other side
+  of it: a program that the user runs outside of the sandbox could ask `security` too.
+  The window can't read the secrets back. `gh` only signs in through a file: it is in `runtime/passing`
   until the sign-in ends. `kubectl` gets its login in a variable. The browser's
   sign-ins are encrypted by Chromium, with its own keychain entry ("Chromium
   Safe Storage").
+- **Kuma ships with no key.** The user's own (OpenRouter, Modal, Google) are entered in
+  Settings, under Keys (`keys.ts`). The window is only told which ones are set.
 - **No provider's key or login reaches Pi**, nor what Pi runs: the bridge adds it.
 - **Free models run on OpenRouter**, signed in to in the browser, where Google
   is one of the ways in (`openrouter-account.ts`). MonsieurTis SSO can't do that
@@ -80,8 +104,8 @@ What to keep true when changing it:
   are the same as with Pi. `claude-events.ts` turns its messages into Pi's. A
   conversation stays with the program that started it.
 - **Nothing else comes from this computer's logins.** Each access (a GitHub account, a
-  cluster, a CLI's keys) is set up in Connectors and kept encrypted. `gh`, `git`
-  and `kubectl` are Kuma's own copies (`programs.ts`, pinned with their
+  cluster, a CLI's keys) is set up in Connectors and kept encrypted. `gh`, `git`,
+  `kubectl` and `uv` are Kuma's own copies (`programs.ts`, pinned with their
   checksums), given their secret for the time of a call. Other CLIs run the
   program found on this computer, with a home folder of their own.
 - **A profile grants tools in two packages, Read and Write** (`shared/access.ts`): a
@@ -99,16 +123,23 @@ What to keep true when changing it:
   programs it names: a token takes their place.
 - **Groups of artefacts are kept on this computer**, for the server's artefacts too. An
   agent that saves an artefact again leaves the name the user gave it.
-- **An artefact has no network and no access to the app.** It is shown in a
-  sandboxed frame and only gets `kuma.getState()` and `kuma.setState()`.
+- **An artefact has no network and no access to the app.** A page is shown in a
+  sandboxed frame and only gets `kuma.getState()` and `kuma.setState()`. The other
+  kinds (`artefact-kinds.ts`: text, tables, images, PDF) run nothing.
+- **What a webhook was sent isn't the user's word.** The agent is told so, and gets
+  12,000 characters of it at most (`payloadBlock` in `triggers.ts`).
+- **Files given with a message are kept next to the session** (`attachments.ts`), and the
+  message ends with their paths. Images also go to the model. The session can read that
+  folder without asking.
+- **A question of the agent (`ask_user`) waits like an approval does**, and a message
+  written meanwhile answers it. Triggered sessions and side chats can't ask.
+- **A profile or a skill keeps its last 50 versions**, in the `versions` table.
 - **A tool written by an agent is read by the user first.** `create_tool` adds one to
   the `kuma` CLI: its script is always shown in the session, whatever the profile
   allows, and `run_tool` runs it at once. Tools run outside the sandbox.
 
 Apps sign in through the browser, one at a time. Google's need an OAuth client of
-one's own (a "Desktop app" client), asked for once: or Kuma's, when it is built with
-`MAIN_VITE_GOOGLE_CLIENT_ID` and `MAIN_VITE_GOOGLE_CLIENT_SECRET` in `.env.local`
-(`google-client.ts`), and connecting is then only signing in. They answer without a sign-in
+one's own (a "Desktop app" client), asked for once, there or in Settings. They answer without a sign-in
 until a tool is called, so Kuma signs in before connecting to them.
 
 Next to a session, the Environment panel shows where it runs, what it made and what it
@@ -122,8 +153,9 @@ The window has a light and a dark theme, each with its own colour
 
 Sessions, routines and webhooks can run on the user's own
 [Modal](https://modal.com) account, and go on with the computer closed. "Set up"
-in Settings puts Kuma's server there, with Modal's CLI (run by `uvx`), signed in
-to with `modal token new`.
+in Settings puts Kuma's server there, with Modal's CLI, run by Kuma's own copy of
+`uv`. It signs in with the token entered under Keys, or else as Modal's CLI already is on
+this computer.
 
 ```
 app ──https, wss── server (one small container, asleep when idle)
@@ -140,6 +172,11 @@ app ──https, wss── server (one small container, asleep when idle)
 - **`src/sandbox/runner.ts`** calls the server, with a pass that works once. The
   bridge's calls go through that connection.
 - **No key or sign-in enters a sandbox**: the server adds it to the call.
+- **A session has one sandbox**, for Pi, the user's terminal and what the panels ask
+  (`sandbox-protocol.ts`). It ends 30 seconds after its last use, or 15 minutes after the
+  terminal's. To only look at the changes starts none: the last ones seen are shown.
+  What the user's panels run there runs as the agent's user, which can't read Pi's files.
+- **The server is updated from Settings** when `REMOTE_VERSION` was raised.
 - **A question can wait for days**: after 10 minutes the sandbox stops, and what
   waits is kept in the database (`parked.ts`), so the server can sleep too. The
   answer starts another sandbox, which is given the same calls again: no model
@@ -155,12 +192,14 @@ Modal bills what is over the month's free credits: set a budget in its settings.
 
 `remote/` is built into `dist/remote` (`scripts/build-remote.sh`).
 
-A session on this computer has three panels, opened from its top bar or the View menu:
+A session has three panels, opened from its top bar or the View menu:
 
 - **Side chat** (`openSideChat` in `sessions.ts`): a hidden session next to this one.
   It is told what was said there, adds nothing to it, and can only read files.
+  A remote one has a sandbox of its own, with the session's folder.
 - **Terminal** (`terminal.ts`): the user's own shell, outside of the sandbox. No agent
   reads it or writes in it. It goes on while its panel is closed, until Kuma quits.
+  That of a remote session is in its sandbox.
 - **Browser**: a page for the user, with cookies of its own. It gets nothing of Kuma
   (`guardBrowserPanel` in `index.ts`), and isn't the Chromium that agents use.
 

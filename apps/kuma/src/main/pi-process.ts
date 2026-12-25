@@ -1,4 +1,4 @@
-import type { AgentProcess } from "./agent-process";
+import type { AgentProcess, Prompt } from "./agent-process";
 import type { JsonLine } from "./json-lines";
 import { jsonLines } from "./json-lines";
 import type { PiHandlers, PiLink } from "./place";
@@ -72,10 +72,11 @@ export class PiProcess implements AgentProcess {
         return this.exited;
     }
 
-    async send(message: string) {
+    async send({ text, images }: Prompt) {
         await this.request({
             type: "prompt",
-            message,
+            message: text,
+            ...(images.length > 0 ? { images } : {}),
             streamingBehavior: "steer",
         });
     }

@@ -1,4 +1,5 @@
 /** Runs the sessions: one process each, Pi or Claude Code, started when there is work. */
+import { asTyped, splitFiles } from "#shared/attachments";
 import type { Conversation, ConversationEvent } from "#shared/conversation";
 import {
     conversationFromSession,
@@ -14,13 +15,14 @@ import { randomBytes, randomUUID } from "node:crypto";
 import { appendFileSync, existsSync, readFileSync, rmSync } from "node:fs";
 import { join } from "node:path";
 import type { AgentProcess } from "./agent-process";
+import { promptOf, removeAttachments } from "./attachments";
 import type { Bridge } from "./bridge";
 import { ClaudeProcess, ClaudeRecord } from "./claude-process";
 import { findClaude } from "./claude-program";
 import { projectInstructions } from "./claude-tools";
-import type { Ask, ConnectorHub } from "./connectors/hub";
+import type { Ask, AskUser, ConnectorHub, Question } from "./connectors/hub";
 import { hasSkill } from "./grants";
-import type { Parked } from "./parked";
+import type { Answer, Parked } from "./parked";
 import { answerWith, markOf, parkedConversation, takeBack } from "./parked";
 import { paths } from "./paths";
 import { PiProcess } from "./pi-process";
@@ -50,12 +52,12 @@ interface PendingApproval extends Approval {
     key: string;
     mark: string;
     first: boolean;
-    resolve: (allowed: boolean) => void;
+    resolve: (answer: Omit<Answer, "mark">) => void;
 }
 
 /** What is known of the calls of the agent's last message. */
 interface Batch {
-    granted: string[];
+    granted: Answer[];
     finished: Parked["finished"];
 }
 
@@ -170,6 +172,11 @@ export class Sessions {
     /** Sends a message; one sent during a run reaches the agent mid-run. */
     async send(id: string, message: string): Promise<void> {
         const session = this.get(id);
+        // While the agent waits for an answer, that is what is written.
+        const asked = [...this.approvals.values()].find(
+            (a) => a.sessionId === id && a.question,
+        );
+        if (asked) return asked.resolve({ allowed: true, text: message });
         const later = this.parked.get(id) ?? this.resuming.get(id);
         if (later) {
             later.messages.push(message);
@@ -194,7 +201,7 @@ export class Sessions {
         this.options.onChange();
         try {
             const { agent } = await this.process(session, busy);
-            await agent.send(message);
+            await agent.send(promptOf(id, message));
         } catch (error) {
             // During a run, only this message failed.
             if (!busy) this.fail(id, (error as Error).message);
@@ -213,12 +220,12 @@ export class Sessions {
                 conversation: this.conversation(id),
             });
             this.options.onChange();
-            return later.messages;
+            return later.messages.map(asTyped);
         }
         this.dropApprovals(id);
         const running = this.running.get(id);
         if (!running) return [];
-        return running.agent.stop();
+        return (await running.agent.stop()).map(asTyped);
     }
 
     /** A conversation stays with the program that has it. */
@@ -245,6 +252,7 @@ export class Sessions {
         const file = this.options.store.session(id)?.piFile;
         this.options.store.deleteSession(id);
         if (file) rmSync(file, { force: true });
+        removeAttachments(id);
         this.options.place().remove(id);
     }
 
@@ -259,21 +267,53 @@ export class Sessions {
 
     // ---- approvals ---------------------------------------------------------
 
-    ask: Ask = ({ session, title, detail, key, first, signal }) => {
+    ask: Ask = async (question) => (await this.pose(question)).allowed;
+
+    askUser: AskUser = async ({
+        session,
+        title,
+        options,
+        multiple,
+        signal,
+    }) => {
+        const { allowed, text } = await this.pose({
+            session,
+            title,
+            detail: options.map((o) => `- ${o.label}`).join("\n"),
+            // Never remembered for the next one.
+            key: randomUUID(),
+            question: { options, multiple },
+            signal,
+        });
+        return allowed ? (text ?? "") : null;
+    };
+
+    private pose({
+        session,
+        title,
+        detail,
+        key,
+        first,
+        diff,
+        question,
+        signal,
+    }: Question): Promise<Omit<Answer, "mark">> {
         const mark = markOf(title, detail);
         const known = this.decide(session.id, key, mark);
         if (known !== null) {
-            if (known) this.batch(session.id).granted.push(mark);
+            if (known.allowed)
+                this.batch(session.id).granted.push({ ...known, mark });
             return Promise.resolve(known);
         }
         return new Promise((resolve) => {
             const id = randomUUID();
-            const finish = (allowed: boolean) => {
+            const finish = (answer: Omit<Answer, "mark">) => {
                 if (this.approvals.get(id)?.resolve !== finish) return;
                 this.approvals.delete(id);
-                if (allowed) this.batch(session.id).granted.push(mark);
+                if (answer.allowed)
+                    this.batch(session.id).granted.push({ ...answer, mark });
                 this.pushApprovals(session.id);
-                resolve(allowed);
+                resolve(answer);
             };
             this.approvals.set(id, {
                 id,
@@ -283,18 +323,20 @@ export class Sessions {
                 key,
                 mark,
                 first: first ?? false,
+                ...(diff ? { diff } : {}),
+                ...(question ? { question } : {}),
                 resolve: finish,
             });
-            signal.addEventListener("abort", () => finish(false));
+            signal.addEventListener("abort", () => finish({ allowed: false }));
             this.pushApprovals(session.id);
             this.options.onAttention(this.shown(session), title);
         });
-    };
+    }
 
     answer(id: string, answer: "once" | "session" | "deny") {
         const approval = this.approvals.get(id);
         if (!approval) return;
-        if (answer === "session") {
+        if (answer === "session" && !approval.question) {
             const keys = this.allowed.get(approval.sessionId) ?? new Set();
             this.allowed.set(approval.sessionId, keys.add(approval.key));
             // The same question may be waiting more than once.
@@ -303,24 +345,35 @@ export class Sessions {
                     other.sessionId === approval.sessionId &&
                     other.key === approval.key
                 )
-                    other.resolve(true);
+                    other.resolve({ allowed: true });
             return;
         }
-        approval.resolve(answer === "once");
+        approval.resolve({ allowed: answer === "once" && !approval.question });
+    }
+
+    answerQuestion(id: string, text: string) {
+        const asked = this.approvals.get(id);
+        if (asked?.question && text.trim())
+            asked.resolve({ allowed: true, text: text.trim() });
     }
 
     private dropApprovals(sessionId: string) {
         for (const approval of [...this.approvals.values()])
-            if (approval.sessionId === sessionId) approval.resolve(false);
+            if (approval.sessionId === sessionId)
+                approval.resolve({ allowed: false });
     }
 
     /** The answer to a question that needn't be asked, or null. */
-    private decide(id: string, key: string, mark: string): boolean | null {
+    private decide(
+        id: string,
+        key: string,
+        mark: string,
+    ): Omit<Answer, "mark"> | null {
         const answers = this.decided.get(id);
         const index = answers?.findIndex((a) => a.mark === mark) ?? -1;
         // Each is for one call.
-        if (index >= 0) return answers!.splice(index, 1)[0]!.allowed;
-        return this.allowed.get(id)?.has(key) ? true : null;
+        if (index >= 0) return answers!.splice(index, 1)[0]!;
+        return this.allowed.get(id)?.has(key) ? { allowed: true } : null;
     }
 
     private batch(id: string): Batch {
@@ -335,7 +388,15 @@ export class Sessions {
         this.parkLater(sessionId, this.options.parkMs);
         const approvals = [...this.approvals.values()]
             .filter((a) => a.sessionId === sessionId)
-            .map(({ id, title, detail }) => ({ id, sessionId, title, detail }));
+            .map(
+                ({
+                    key: _,
+                    mark: __,
+                    first: ___,
+                    resolve: ____,
+                    ...approval
+                }) => approval,
+            );
         this.push(sessionId, { type: "kuma_approvals", approvals });
         const status = this.status(sessionId);
         if (approvals.length > 0 && status === "running")
@@ -383,14 +444,10 @@ export class Sessions {
         )
             return false;
         this.parked.set(id, {
-            approvals: waiting.map(({ id: own, title, detail, key, mark }) => ({
-                id: own,
-                title,
-                detail,
-                key,
-                mark,
-            })),
-            answers: granted.map((mark) => ({ mark, allowed: true })),
+            approvals: waiting.map(
+                ({ sessionId: _, first: __, resolve: ___, ...asked }) => asked,
+            ),
+            answers: [...granted],
             finished,
             call: open[0]!.id,
             messages: [...conversation.queued],
@@ -436,21 +493,17 @@ export class Sessions {
     /** Its questions are now answered here, not in a process. */
     private awaitParked(id: string) {
         const parked = this.parked.get(id)!;
-        for (const { id: own, title, detail, key, mark } of parked.approvals)
-            this.approvals.set(own, {
-                id: own,
+        for (const asked of parked.approvals)
+            this.approvals.set(asked.id, {
+                ...asked,
                 sessionId: id,
-                title,
-                detail,
-                key,
-                mark,
                 first: true,
-                resolve: (allowed) => {
-                    this.approvals.delete(own);
+                resolve: (answer) => {
+                    this.approvals.delete(asked.id);
                     parked.approvals = parked.approvals.filter(
-                        (a) => a.id !== own,
+                        (a) => a.id !== asked.id,
                     );
-                    parked.answers.push({ mark, allowed });
+                    parked.answers.push({ ...answer, mark: asked.mark });
                     this.keepParked(id);
                     this.pushApprovals(id);
                     if (parked.approvals.length === 0) void this.resume(id);
@@ -499,7 +552,7 @@ export class Sessions {
                     queued: going.messages,
                 },
             });
-            await agent.send(`/${RESUME_COMMAND}`);
+            await agent.send({ text: `/${RESUME_COMMAND}`, images: [] });
         } catch (error) {
             if (isStopped()) return;
             this.unpark(id);
@@ -521,7 +574,7 @@ export class Sessions {
         for (const message of going.messages)
             void this.running
                 .get(id)
-                ?.agent.send(message)
+                ?.agent.send(promptOf(id, message))
                 .catch(() => undefined);
         return going.calls;
     }
@@ -790,7 +843,7 @@ export class Sessions {
             if (role === "assistant") this.batches.delete(id);
             // The calls are over, and with them what was answered about them.
             if (role === "toolResult") this.decided.delete(id);
-            const text = textOf(content).trim();
+            const text = splitFiles(textOf(content)).text.trim();
             if (text && (role === "user" || role === "assistant"))
                 this.options.store.addMessage(id, text);
         }

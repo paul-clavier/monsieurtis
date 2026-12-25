@@ -1,0 +1,256 @@
+@import "@fontsource/rammetto-one/latin-400.css";
+@import "@fontsource/abril-fatface/latin-400.css";
+
+:root {
+    --ink: #2a1708;
+    --straw: #ffd257;
+    --red: #d6281f;
+    --paper: #ecd9ad;
+    /* Where the sea meets the sky, for sea.ts and the ship. */
+    --horizon: 56svh;
+}
+
+* {
+    box-sizing: border-box;
+}
+
+html {
+    /* The sea without WebGL. */
+    background: linear-gradient(
+            #1579d3,
+            #8fd6f7 var(--horizon),
+            #0f7fc4 var(--horizon),
+            #06467f
+        )
+        fixed;
+}
+
+body {
+    margin: 0;
+    min-height: 100svh;
+    overflow-x: hidden;
+    color: var(--ink);
+    font-family: "Abril Fatface", "Times New Roman", serif;
+}
+
+#sea {
+    position: fixed;
+    inset: 0;
+    width: 100%;
+    height: 100svh;
+}
+
+.ship {
+    position: fixed;
+    top: var(--horizon);
+    right: 7vw;
+    width: clamp(120px, 21vw, 330px);
+    translate: 0 -86%;
+    transform-origin: 50% 90%;
+    animation: sail 6s ease-in-out infinite alternate;
+}
+
+.ship svg {
+    display: block;
+    width: 100%;
+    /* The waterline: the sea covers what is under it. */
+    clip-path: inset(0 0 7% 0);
+}
+
+@keyframes sail {
+    from {
+        transform: rotate(-2.4deg) translateY(1.5%);
+    }
+    to {
+        transform: rotate(2deg) translateY(-1.5%);
+    }
+}
+
+main {
+    position: relative;
+    display: flex;
+    min-height: 100svh;
+    flex-direction: column;
+    justify-content: space-between;
+    gap: 2.5rem;
+    padding: clamp(3.5rem, 11svh, 7rem) clamp(1.25rem, 6vw, 6rem)
+        clamp(1.75rem, 5svh, 3.5rem);
+}
+
+h1 {
+    margin: 0;
+    color: #fff;
+    font:
+        400 clamp(2.6rem, 9.2vw, 8.6rem) / 0.98 "Rammetto One",
+        sans-serif;
+    letter-spacing: -0.01em;
+    paint-order: stroke fill;
+    -webkit-text-stroke: 0.13em var(--ink);
+    filter: drop-shadow(0 0.055em 0 var(--ink));
+}
+
+.line {
+    display: block;
+}
+
+.line + .line {
+    color: var(--straw);
+}
+
+.hatted {
+    position: relative;
+}
+
+.hat {
+    position: absolute;
+    left: 50%;
+    bottom: 68%;
+    width: 1.22em;
+    translate: -52% 0;
+    rotate: -9deg;
+    overflow: visible;
+}
+
+nav {
+    display: flex;
+    flex-wrap: wrap;
+    gap: clamp(1rem, 2.4vw, 2rem);
+}
+
+.poster {
+    display: flex;
+    width: clamp(9.4rem, 15vw, 12.5rem);
+    flex-direction: column;
+    align-items: center;
+    padding: 0.7rem 0.8rem 0.75rem;
+    background:
+        radial-gradient(circle at 12% 8%, #b98a4a55, transparent 32%),
+        radial-gradient(circle at 92% 96%, #a8753a66, transparent 38%),
+        var(--paper);
+    box-shadow:
+        inset 0 0 1.4rem #a4713866,
+        0 1rem 1.6rem -0.6rem #04203b99;
+    color: #3a2412;
+    line-height: 1;
+    text-align: center;
+    text-decoration: none;
+    rotate: -2.5deg;
+    transition:
+        rotate 0.25s,
+        translate 0.25s cubic-bezier(0.2, 1.6, 0.4, 1);
+}
+
+.poster + .poster {
+    rotate: 2deg;
+}
+
+.poster:is(:hover, :focus-visible) {
+    rotate: 0deg;
+    translate: 0 -0.6rem;
+}
+
+.poster:focus-visible {
+    outline: 4px solid #fff;
+    outline-offset: 4px;
+}
+
+.wanted {
+    font-size: clamp(1.75rem, 2.9vw, 2.4rem);
+    letter-spacing: 0.02em;
+}
+
+.photo {
+    display: grid;
+    width: 100%;
+    aspect-ratio: 1.42;
+    margin: 0.45rem 0;
+    place-items: center;
+    border: 3px solid #3a2412;
+}
+
+.photo svg {
+    width: 100%;
+    height: 100%;
+}
+
+.photo.linlin {
+    background: #7cc7e8;
+}
+
+.photo.kuma {
+    background: #1b1925;
+}
+
+.small {
+    font-size: 0.8rem;
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+}
+
+.poster strong {
+    margin: 0.2rem 0 0.25rem;
+    font-size: clamp(1.7rem, 2.7vw, 2.25rem);
+    font-weight: 400;
+    text-transform: uppercase;
+}
+
+.bounty {
+    font-size: 1.02rem;
+}
+
+/* The berry sign, which fonts don't have. */
+.bounty::before {
+    content: "฿ ";
+    font-family: "Times New Roman", serif;
+    font-weight: 700;
+}
+
+.what {
+    width: 100%;
+    margin-top: 0.55rem;
+    padding-top: 0.5rem;
+    border-top: 2px solid #3a2412;
+    font:
+        600 0.82rem / 1.2 ui-sans-serif,
+        system-ui,
+        sans-serif;
+}
+
+@media (max-width: 640px) {
+    :root {
+        --horizon: 48svh;
+    }
+
+    h1 {
+        font-size: 12.2vw;
+    }
+
+    .ship {
+        right: 4vw;
+        width: 44vw;
+    }
+
+    nav {
+        justify-content: center;
+        flex-wrap: nowrap;
+    }
+
+    .poster {
+        width: min(46%, 12rem);
+        padding-inline: 0.6rem;
+    }
+
+    .bounty {
+        font-size: 0.88rem;
+    }
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .ship {
+        animation: none;
+    }
+
+    .poster {
+        transition: none;
+    }
+}

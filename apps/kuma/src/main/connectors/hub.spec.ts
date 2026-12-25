@@ -61,6 +61,8 @@ const setUp = ({ sandboxes = false, beside = false } = {}) => {
             openExternal: () => Promise.resolve(),
             sandboxes,
             mockKeychain: true,
+            askUser: () => Promise.resolve("Blue"),
+            readFile: () => Promise.resolve(Buffer.from("a,b")),
         },
     );
     const { signal } = new AbortController();

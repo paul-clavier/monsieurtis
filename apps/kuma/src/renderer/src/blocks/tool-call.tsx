@@ -1,5 +1,6 @@
 import { useApi } from "#/api";
 import type { ToolBlock } from "#shared/conversation";
+import { diffOfCall } from "#shared/diff";
 import { Button } from "@monsieurtis/ui/components/button";
 import {
     Collapsible,
@@ -15,6 +16,7 @@ import {
     FileTextIcon,
     FolderSearchIcon,
     GlobeIcon,
+    MessageCircleQuestionIcon,
     PencilIcon,
     PlugIcon,
     SearchIcon,
@@ -23,6 +25,8 @@ import {
     WrenchIcon,
     XIcon,
 } from "lucide-react";
+import { iconOf } from "./artefact-frame";
+import { DiffView } from "./diff-view";
 import { Mark } from "./rows";
 
 const LABELS: Record<string, string> = {
@@ -43,6 +47,7 @@ const LABELS: Record<string, string> = {
     artefact_save: "Artefact",
     artefact_read: "Read artefact",
     create_tool: "Add a tool",
+    ask_user: "Question",
     tool_search: "Search tools",
 };
 
@@ -64,14 +69,16 @@ const ICONS: Record<string, LucideIcon> = {
     artefact_save: FileCode2Icon,
     artefact_read: FileCode2Icon,
     create_tool: WrenchIcon,
+    ask_user: MessageCircleQuestionIcon,
     tool_search: SearchIcon,
 };
 
 /** What a call is about, in a few words. */
-const summaryOf = ({ args }: ToolBlock): string => {
+export const summaryOf = ({ args }: ToolBlock): string => {
     const value =
         args.command ??
         args.path ??
+        args.question ??
         args.url ??
         args.pattern ??
         args.title ??
@@ -83,83 +90,113 @@ const summaryOf = ({ args }: ToolBlock): string => {
     return typeof value === "string" ? value : "";
 };
 
-const savedArtefact = (
-    tool: ToolBlock,
-): { id: string; title: string } | null => {
+export const labelOf = ({ name }: ToolBlock): string =>
+    LABELS[name] ??
+    name
+        .replace(/^mcp__/, "")
+        .replace("__", ": ")
+        .replaceAll("_", " ");
+
+const savedId = (tool: ToolBlock): string | null => {
     if (tool.name !== "artefact_save" || tool.status !== "done") return null;
     try {
-        return JSON.parse(tool.output) as { id: string; title: string };
+        return (JSON.parse(tool.output) as { id: string }).id;
     } catch {
         return null;
     }
 };
 
-export const ToolCall = ({
-    tool,
-    onOpenArtefact,
+/** The artefacts that these calls made, to open them. */
+export const SavedArtefacts = ({
+    tools,
+    onOpen,
 }: {
-    tool: ToolBlock;
-    onOpenArtefact: (id: string) => void;
+    tools: ToolBlock[];
+    onOpen: (id: string) => void;
 }) => {
     const { data: artefacts = [] } = useApi("listArtefacts");
-    const saved = savedArtefact(tool);
-    const artefact = saved && artefacts.find((a) => a.id === saved.id);
+    const ids = new Set(tools.map(savedId));
+    return artefacts
+        .filter((a) => ids.has(a.id))
+        .map((artefact) => (
+            <Button
+                key={artefact.id}
+                variant="outline"
+                className="h-auto max-w-full justify-start gap-3 self-start bg-card py-2 pr-5 pl-2 has-[>svg]:pl-2 dark:bg-card"
+                onClick={() => onOpen(artefact.id)}
+            >
+                <Mark name={artefact.title} icon={iconOf(artefact)} />
+                <span className="truncate">{artefact.title}</span>
+            </Button>
+        ));
+};
+
+export const LINE =
+    "group -mx-2 flex w-[calc(100%+1rem)] items-center gap-2 rounded-md px-2 py-1 text-left text-sm text-muted-foreground outline-none hover:bg-accent/60 focus-visible:ring-2 focus-visible:ring-ring";
+
+export const LineChevron = () => (
+    <ChevronRightIcon className="ml-auto size-3.5 shrink-0 opacity-0 transition-[rotate,opacity] group-hover:opacity-100 group-focus-visible:opacity-100 group-data-[state=open]:rotate-90 group-data-[state=open]:opacity-100" />
+);
+
+export const ToolCall = ({ tool }: { tool: ToolBlock }) => {
     const Icon = ICONS[tool.name] ?? PlugIcon;
     return (
-        <div className="flex flex-col gap-2">
-            <Collapsible>
-                <CollapsibleTrigger className="group -mx-2 flex w-[calc(100%+1rem)] items-center gap-2 rounded-md px-2 py-1 text-left text-sm text-muted-foreground outline-none hover:bg-accent/60 focus-visible:ring-2 focus-visible:ring-ring">
-                    {tool.status === "done" ? (
-                        <Icon
-                            role="img"
-                            aria-label="Done"
-                            className="size-4 shrink-0"
-                        />
-                    ) : tool.status === "error" ? (
-                        <XIcon
-                            role="img"
-                            aria-label="Failed"
-                            className="size-4 shrink-0 text-destructive"
-                        />
-                    ) : (
-                        <Spinner className="size-4 shrink-0" />
-                    )}
-                    <span className="shrink-0 font-medium text-foreground">
-                        {LABELS[tool.name] ??
-                            tool.name
-                                .replace(/^mcp__/, "")
-                                .replace("__", ": ")
-                                .replaceAll("_", " ")}
-                    </span>
-                    <span className="truncate font-mono text-xs">
-                        {summaryOf(tool)}
-                    </span>
-                    <ChevronRightIcon className="ml-auto size-3.5 shrink-0 opacity-0 transition-[rotate,opacity] group-hover:opacity-100 group-focus-visible:opacity-100 group-data-[state=open]:rotate-90 group-data-[state=open]:opacity-100" />
-                </CollapsibleTrigger>
-                <CollapsibleContent>
-                    <div className="selectable mt-1.5 flex flex-col gap-3 rounded-lg bg-muted p-3 font-mono text-xs/relaxed">
-                        <pre className="max-h-60 overflow-auto whitespace-pre-wrap">
-                            {typeof tool.args.command === "string"
-                                ? tool.args.command
-                                : JSON.stringify(tool.args, null, 2)}
-                        </pre>
-                        {tool.output && (
-                            <pre className="max-h-80 overflow-auto border-t pt-3 whitespace-pre-wrap">
-                                {tool.output}
-                            </pre>
-                        )}
-                    </div>
-                </CollapsibleContent>
-            </Collapsible>
-            {artefact && (
-                <Button
-                    variant="outline"
-                    className="h-auto max-w-full justify-start gap-3 self-start bg-card py-2 pr-5 pl-2 has-[>svg]:pl-2 dark:bg-card"
-                    onClick={() => onOpenArtefact(artefact.id)}
-                >
-                    <Mark name={artefact.title} icon={FileCode2Icon} />
-                    <span className="truncate">{artefact.title}</span>
-                </Button>
+        <Collapsible>
+            <CollapsibleTrigger className={LINE}>
+                {tool.status === "done" ? (
+                    <Icon
+                        role="img"
+                        aria-label="Done"
+                        className="size-4 shrink-0"
+                    />
+                ) : tool.status === "error" ? (
+                    <XIcon
+                        role="img"
+                        aria-label="Failed"
+                        className="size-4 shrink-0 text-destructive"
+                    />
+                ) : (
+                    <Spinner className="size-4 shrink-0" />
+                )}
+                <span className="shrink-0 font-medium text-foreground">
+                    {labelOf(tool)}
+                </span>
+                <span className="truncate font-mono text-xs">
+                    {summaryOf(tool)}
+                </span>
+                <LineChevron />
+            </CollapsibleTrigger>
+            <CollapsibleContent>
+                <CallDetail tool={tool} />
+            </CollapsibleContent>
+        </Collapsible>
+    );
+};
+
+const CallDetail = ({ tool }: { tool: ToolBlock }) => {
+    const diff = diffOfCall(tool.name, tool.args);
+    if (diff !== null)
+        return (
+            <div className="mt-1.5 flex flex-col gap-2">
+                <DiffView text={diff} className="max-h-80" />
+                {tool.status === "error" && (
+                    <pre className="selectable font-mono text-xs/relaxed whitespace-pre-wrap text-destructive">
+                        {tool.output}
+                    </pre>
+                )}
+            </div>
+        );
+    return (
+        <div className="selectable mt-1.5 flex flex-col gap-3 rounded-lg bg-muted p-3 font-mono text-xs/relaxed">
+            <pre className="max-h-60 overflow-auto whitespace-pre-wrap">
+                {typeof tool.args.command === "string"
+                    ? tool.args.command
+                    : JSON.stringify(tool.args, null, 2)}
+            </pre>
+            {tool.output && (
+                <pre className="max-h-80 overflow-auto border-t pt-3 whitespace-pre-wrap">
+                    {tool.output}
+                </pre>
             )}
         </div>
     );

@@ -12,6 +12,7 @@ import type {
     Topic,
     Trigger,
 } from "#shared/types";
+import { basename } from "node:path";
 import WebSocket from "ws";
 import type { ServerAccess } from "./modal";
 import type { Store } from "./store";
@@ -34,6 +35,10 @@ export class Remote {
     private triggers: Trigger[] = [];
     private artefacts: Artefact[] = [];
     private readonly approvals = new Set<string>();
+    /** Side chats of its sessions, which are in no list. */
+    private readonly sides = new Set<string>();
+    /** Sessions whose terminal is open there. */
+    private readonly terminals = new Set<string>();
     private current: RemoteState = { status: "none", error: null };
     private socket: WebSocket | null = null;
     private idle: NodeJS.Timeout | null = null;
@@ -155,7 +160,10 @@ export class Remote {
 
     private get busy() {
         // One that waits for the user does so without the server.
-        return this.sessions.some((s) => s.status === "running");
+        return (
+            this.terminals.size > 0 ||
+            this.sessions.some((s) => s.status === "running")
+        );
     }
 
     private watch() {
@@ -179,6 +187,9 @@ export class Remote {
         socket.on("close", () => {
             if (this.socket !== socket) return;
             this.socket = null;
+            for (const sessionId of this.terminals)
+                this.options.push({ type: "terminal", sessionId, data: null });
+            this.terminals.clear();
             setTimeout(() => {
                 if (!this.socket && this.busy) void this.connect();
             }, RETRY_MS).unref();
@@ -201,7 +212,13 @@ export class Remote {
             if (topics.length > 0) this.options.changed(...topics);
             return;
         }
+        if (message.type === "terminal") {
+            if (message.data === null) this.terminals.delete(message.sessionId);
+            return this.options.push(message);
+        }
         if (message.type !== "conversation") return;
+        // It goes on: a side chat is in no list that would say so.
+        this.watch();
         const { event } = message;
         if (event.type === "kuma_approvals")
             for (const { id } of event.approvals) this.approvals.add(id);
@@ -262,12 +279,6 @@ export class Remote {
         >;
     }
 
-    /** The HTML of one of the server's artefacts. */
-    async artefact(id: string): Promise<string | null> {
-        if (!this.artefacts.some((a) => a.id === id)) return null;
-        return (await this.post("/artefact", id)) as string | null;
-    }
-
     /** The profiles, skills and groups are this computer's. */
     private async sendSetup() {
         const setup = this.options.setup();
@@ -279,7 +290,8 @@ export class Remote {
 
     /** `api`, with what the server has added to it. */
     join(api: KumaApi): KumaApi {
-        const session = (id: string) => this.sessions.some((s) => s.id === id);
+        const session = (id: string) =>
+            this.sides.has(id) || this.sessions.some((s) => s.id === id);
         const trigger = (id: string) => this.triggers.some((t) => t.id === id);
         const artefact = (id: string) =>
             this.artefacts.some((a) => a.id === id);
@@ -306,6 +318,31 @@ export class Remote {
                     return answer;
                 })();
             }) as KumaApi[TMethod];
+
+        /** What is typed goes on the open connection: quicker, and in order. */
+        const typed = <TMethod extends "writeTerminal" | "resizeTerminal">(
+            method: TMethod,
+        ): KumaApi[TMethod] => {
+            const send = by(method, session) as (...args: unknown[]) => unknown;
+            return ((...args: [string, ...unknown[]]) => {
+                if (
+                    !session(args[0]) ||
+                    this.socket?.readyState !== WebSocket.OPEN
+                )
+                    return send(...args);
+                this.socket.send(JSON.stringify({ method, args }));
+                this.watch();
+            }) as KumaApi[TMethod];
+        };
+        const beside = (method: "openSideChat" | "clearSideChat") =>
+            (async (id: string) => {
+                if (!session(id)) return api[method](id);
+                await this.sendSetup();
+                const side = await this.ask(method, id);
+                this.sides.add(side);
+                this.watch();
+                return side;
+            }) as unknown as KumaApi["openSideChat"];
 
         const joined: KumaApi = {
             ...api,
@@ -338,9 +375,49 @@ export class Remote {
                 this.approvals.has(id),
             ),
 
+            answerQuestion: by("answerQuestion", (id) =>
+                this.approvals.has(id),
+            ),
+
+            readWorkspace: by("readWorkspace", session),
+            readDiff: by("readDiff", session),
+            readSessionFile: by("readSessionFile", session),
+            reveal: async (id, path) => {
+                if (!session(id)) return api.reveal(id, path);
+                if (!path) return;
+                const data = await joined.readSessionFile(id, path);
+                await api.saveFile(basename(path), data, "base64");
+            },
+            openSideChat: beside("openSideChat"),
+            clearSideChat: beside("clearSideChat"),
+            openTerminal: async (id, columns, rows) => {
+                if (!session(id)) return api.openTerminal(id, columns, rows);
+                // First: what it prints may come before the answer.
+                this.terminals.add(id);
+                this.watch();
+                try {
+                    return await this.ask("openTerminal", id, columns, rows);
+                } catch (error) {
+                    this.terminals.delete(id);
+                    throw error;
+                }
+            },
+            writeTerminal: typed("writeTerminal"),
+            resizeTerminal: typed("resizeTerminal"),
+
             listArtefacts: () => [...api.listArtefacts(), ...this.artefacts],
             renameArtefact: by("renameArtefact", artefact, "artefacts"),
             deleteArtefact: by("deleteArtefact", artefact, "artefacts"),
+            readArtefact: ((id: string) => {
+                if (!artefact(id)) return api.readArtefact(id);
+                if (!this.outdated) return this.ask("readArtefact", id);
+                // It only had pages.
+                return this.post("/artefact", id).then((content) =>
+                    typeof content === "string"
+                        ? { kind: "html", content }
+                        : null,
+                );
+            }) as KumaApi["readArtefact"],
             getArtefactState: by("getArtefactState", artefact),
             setArtefactState: by("setArtefactState", artefact),
 

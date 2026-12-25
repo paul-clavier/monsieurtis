@@ -3,6 +3,8 @@
  * whether each call runs, asks the user first, or is refused.
  */
 import { modeOf } from "#shared/access";
+import { ARTEFACT_KINDS, kindOfFile } from "#shared/artefact-kinds";
+import { diffOfCall } from "#shared/diff";
 import {
     checkLocalTool,
     readLocalTools,
@@ -10,10 +12,19 @@ import {
     toVariables,
     writeLocalTool,
 } from "#shared/local-tools";
-import type { Connector, LocalTool, Profile, ToolMode } from "#shared/types";
+import type {
+    Approval,
+    ArtefactContent,
+    ArtefactKind,
+    Connector,
+    LocalTool,
+    Profile,
+    ToolMode,
+} from "#shared/types";
 import { randomUUID } from "node:crypto";
 import { writeFileSync } from "node:fs";
 import { basename, isAbsolute, join, resolve } from "node:path";
+import { attachmentsOf } from "../attachments";
 import {
     decideFile,
     hasSkill,
@@ -38,7 +49,7 @@ import type {
 } from "./types";
 import { objectSchema, text } from "./types";
 
-export type Ask = (question: {
+export interface Question {
     session: StoredSession;
     title: string;
     detail: string;
@@ -46,13 +57,25 @@ export type Ask = (question: {
     key: string;
     /** Asked before any call of the same message has run. */
     first?: boolean;
+    diff?: boolean;
+    question?: Approval["question"];
     signal: AbortSignal;
-}) => Promise<boolean>;
+}
+
+export type Ask = (question: Question) => Promise<boolean>;
+
+/** What the user answers, or null when they'd rather not. */
+export type AskUser = (
+    question: Pick<Question, "session" | "title" | "signal"> &
+        NonNullable<Approval["question"]>,
+) => Promise<string | null>;
 
 /** What an approval shows: past this, the user would not see it all. */
 const MAX_REVIEW = 10_000;
 
 const DENIED = "The user declined this. Don't try it another way.";
+
+const ASK_USER = "ask_user";
 
 export interface App {
     name: string;
@@ -147,6 +170,9 @@ export class ConnectorHub {
             /** Sessions run in sandboxes of their own, away from Kuma. */
             sandboxes: boolean;
             mockKeychain: boolean;
+            askUser: AskUser;
+            /** A file of the session's folder, wherever that is. */
+            readFile: (session: StoredSession, path: string) => Promise<Buffer>;
         },
     ) {
         this.hasTerminal = options.sandboxes || process.platform === "darwin";
@@ -202,6 +228,7 @@ export class ConnectorHub {
         const used = new Set([
             ...this.piTools(profile),
             ...this.ownTools(profile).map((t) => t.name),
+            ASK_USER,
         ]);
         return this.hosted()
             .flatMap(({ info, tools }) =>
@@ -239,7 +266,9 @@ export class ConnectorHub {
                 ...granted.map(({ connector, tool }) =>
                     describe(tool, defer && connector.type === "mcp"),
                 ),
-                ...this.ownTools(profile).map((t) => describe(t, false)),
+                ...this.ownTools(profile, session).map((t) =>
+                    describe(t, false),
+                ),
             ],
             shell: this.shell(session, profile),
         };
@@ -272,7 +301,9 @@ export class ConnectorHub {
     ): Promise<string> {
         const { session, signal } = context;
         const profile = this.profile(session);
-        const own = this.ownTools(profile).find((t) => t.name === name);
+        const own = this.ownTools(profile, session).find(
+            (t) => t.name === name,
+        );
         if (own) return own.run(args, context);
 
         const found = this.granted(profile).find((t) => t.tool.name === name);
@@ -337,6 +368,16 @@ export class ConnectorHub {
         const path = realPath(
             isAbsolute(given) ? given : resolve(realFolder, given),
         );
+        // What the user gave the session is the session's to read.
+        if (
+            grant === "read" &&
+            modeOf(profile, FILES, "read") !== "off" &&
+            isInside(
+                realPath(attachmentsOf(session.parentId ?? session.id)),
+                path,
+            )
+        )
+            return null;
         const outcome = decideFile({
             mode: modeOf(profile, FILES, grant),
             path,
@@ -348,16 +389,19 @@ export class ConnectorHub {
         if (outcome.decision === "deny") return outcome.reason;
         if (outcome.decision === "allow") return null;
         const inside = isInside(realFolder, path);
+        const diff = diffOfCall(name, args);
         const allowed = await this.ask({
             session,
             title: `${grant === "read" ? "Read" : "Change"} ${basename(path)}`,
             detail: [
                 path,
-                args.content ??
+                diff ??
+                    args.content ??
                     (args.edits ? JSON.stringify(args.edits, null, 2) : null),
             ]
                 .filter(Boolean)
                 .join("\n\n"),
+            diff: diff !== null,
             key: inside ? `files:${grant}` : `files:${grant}:${path}`,
             first: true,
             signal,
@@ -409,7 +453,11 @@ export class ConnectorHub {
             file,
             sandboxProfile({
                 protectedPaths: protectedPaths().map(realPath),
-                readablePaths: [realPath(paths.skills), realPath(gitConfig)],
+                readablePaths: [
+                    realPath(paths.skills),
+                    realPath(gitConfig),
+                    realPath(attachmentsOf(session.id)),
+                ],
                 allowedPaths: session.folder
                     ? []
                     : [realPath(join(paths.workspaces, session.id))],
@@ -449,7 +497,8 @@ export class ConnectorHub {
                 id: "artefacts",
                 type: "builtin",
                 name: "Artefacts",
-                description: "Pages and small apps, kept on this computer",
+                description:
+                    "Pages, documents, tables and images, kept in Kuma",
                 status: "ready",
                 detail: null,
                 removable: false,
@@ -469,18 +518,29 @@ export class ConnectorHub {
                     name: "artefact_save",
                     label: "Save artefact",
                     description:
-                        "Create an artefact, or replace one when `id` is given: a self-contained HTML page the user can open and use, for a document, a tracker, a chart or a small app. Put all CSS and JavaScript inline: it has no network access. To remember data between openings, call `await kuma.getState()` (null at first) and `await kuma.setState(value)` with any JSON value; localStorage doesn't work.",
+                        "Create an artefact the user can open and download, or replace one when `id` is given. Give its text as `content`, or a `file` of the session's folder. Its kind: `markdown` for a document, `csv` for a table, `text` for code or plain text, `image` or `pdf` from a file (an SVG may also be given as content), and `html` for a page to use: a tracker, a chart, a small app. An HTML page is self-contained, with all CSS and JavaScript inline: it has no network access. To remember data between openings, it calls `await kuma.getState()` (null at first) and `await kuma.setState(value)` with any JSON value; localStorage doesn't work.",
                     parameters: objectSchema(
                         {
                             id: text("The artefact to replace"),
                             title: text("A short title"),
-                            html: text("The whole HTML document"),
+                            kind: {
+                                type: "string",
+                                enum: ARTEFACT_KINDS,
+                                description:
+                                    "Without it: the file's own, or html",
+                            },
+                            content: text("The whole content"),
+                            file: text(
+                                "Instead of content: the path of a file",
+                            ),
                         },
-                        ["title", "html"],
+                        ["title"],
                     ),
-                    run: async (args, { session }) => {
+                    run: async (args, context) => {
+                        const { session } = context;
                         let title = String(args.title);
-                        const html = String(args.html);
+                        const { kind, content: html } =
+                            await this.artefactContent(args, context);
                         let id: string;
                         if (args.id) {
                             const known = find(args.id);
@@ -489,6 +549,7 @@ export class ConnectorHub {
                             this.store.updateArtefact(id, {
                                 title,
                                 html,
+                                kind,
                                 updatedAt: Date.now(),
                             });
                         } else
@@ -496,6 +557,7 @@ export class ConnectorHub {
                                 session.id,
                                 title,
                                 html,
+                                kind,
                             );
                         this.changed("artefacts");
                         return JSON.stringify({ id, title });
@@ -506,19 +568,26 @@ export class ConnectorHub {
                     name: "artefact_read",
                     label: "Read artefact",
                     description:
-                        "Read an artefact's HTML and the data it saved. Without `id`, list the artefacts.",
+                        "Read an artefact's content and the data it saved. Without `id`, list the artefacts.",
                     parameters: objectSchema({ id: text("The artefact") }),
                     run: async (args) => {
                         if (!args.id)
                             return JSON.stringify(
                                 this.store
                                     .artefacts()
-                                    .map(({ id, title }) => ({ id, title })),
+                                    .map(({ id, title, kind }) => ({
+                                        id,
+                                        title,
+                                        kind,
+                                    })),
                             );
-                        const { title, html, state } = find(args.id);
+                        const { title, kind, html, state } = find(args.id);
                         return JSON.stringify({
                             title,
-                            html,
+                            kind,
+                            content: html.startsWith("data:")
+                                ? "(not text)"
+                                : html,
                             state: state
                                 ? (JSON.parse(state) as unknown)
                                 : null,
@@ -529,7 +598,43 @@ export class ConnectorHub {
         };
     }
 
-    /** The user's own tools: what `kuma run` runs. */
+    private async artefactContent(
+        args: Record<string, unknown>,
+        context: ToolContext,
+    ): Promise<ArtefactContent> {
+        const kind = args.kind as ArtefactKind | undefined;
+        if (kind && !ARTEFACT_KINDS.includes(kind))
+            throw new Error("Unknown kind");
+        if (args.file) {
+            const path = String(args.file);
+            const refused = await this.authorize("read", { path }, context);
+            if (refused !== null) throw new Error(refused);
+            const data = await this.options.readFile(context.session, path);
+            const known = kindOfFile(path);
+            if (known.type)
+                return {
+                    kind: known.kind,
+                    content: `data:${known.type};base64,${data.toString("base64")}`,
+                };
+            if (kind === "image" || kind === "pdf")
+                throw new Error("This file isn't an image or a PDF");
+            if (data.includes(0)) throw new Error("This file isn't text");
+            return { kind: kind ?? known.kind, content: data.toString() };
+        }
+        // `html` is what it was called when there was nothing else.
+        const content = args.content ?? args.html;
+        if (typeof content !== "string")
+            throw new Error("Give its content, or a file");
+        if (kind === "pdf") throw new Error("Give a PDF as a file");
+        if (kind !== "image") return { kind: kind ?? "html", content };
+        if (!/<svg[\s>]/i.test(content))
+            throw new Error("Give an image as a file, or as SVG");
+        return {
+            kind,
+            content: `data:image/svg+xml;base64,${Buffer.from(content).toString("base64")}`,
+        };
+    }
+
     /** The tool an agent wants to add. It only replaces one an agent wrote. */
     private draftTool(args: Record<string, unknown>): LocalTool {
         const tool: LocalTool = {
@@ -550,6 +655,7 @@ export class ConnectorHub {
         return tool;
     }
 
+    /** The user's own tools: what `kuma run` runs. */
     private localTools(): HostedConnector {
         const tools = readLocalTools(paths.tools).filter((t) => t.enabled);
         const params = {
@@ -707,13 +813,75 @@ export class ConnectorHub {
     }
 
     /** Skills and memory: granted by the profile itself, never asked about. */
-    private ownTools(profile: Profile): HostedTool[] {
+    private ownTools(profile: Profile, session?: StoredSession): HostedTool[] {
         const always = {
             grants: [],
             grantFor: () => "",
             describe: () => "",
         };
         const tools: HostedTool[] = [];
+        // Nobody may be there for one that a trigger started.
+        if (session?.kind === "session" && !session.parentId)
+            tools.push({
+                ...always,
+                name: ASK_USER,
+                label: "Question",
+                description:
+                    "Ask the user one question, when what you do next depends on their answer and you can't find it yourself. They click one of the options, or write something else. Don't use it to ask if you may go on.",
+                parameters: objectSchema(
+                    {
+                        question: text("The question, short and complete"),
+                        options: {
+                            type: "array",
+                            minItems: 2,
+                            maxItems: 6,
+                            items: objectSchema(
+                                {
+                                    label: text("The answer, in a few words"),
+                                    description: text("What it means"),
+                                },
+                                ["label"],
+                            ),
+                        },
+                        multiple: {
+                            type: "boolean",
+                            description: "They may choose several",
+                        },
+                    },
+                    ["question", "options"],
+                ),
+                run: async (args, { signal }) => {
+                    const given = Array.isArray(args.options)
+                        ? (args.options as unknown[])
+                        : [];
+                    const options = given.slice(0, 6).map((option) => {
+                        const { label, description } =
+                            typeof option === "object" && option
+                                ? (option as Record<string, unknown>)
+                                : { label: option };
+                        return {
+                            label: String(label).slice(0, 200),
+                            ...(typeof description === "string"
+                                ? { description: description.slice(0, 500) }
+                                : {}),
+                        };
+                    });
+                    const question = String(args.question ?? "").trim();
+                    if (!question || options.length === 0)
+                        throw new Error("Give a question and its options");
+                    const answer = await this.options.askUser({
+                        session,
+                        title: question.slice(0, 1000),
+                        options,
+                        multiple: args.multiple === true,
+                        signal,
+                    });
+                    return (
+                        answer ??
+                        "The user skipped this question. Decide yourself, and say what you chose."
+                    );
+                },
+            });
         if (this.skills.list().some((s) => hasSkill(profile, s.name)))
             tools.push({
                 ...always,

@@ -4,7 +4,8 @@
  * connection, so no address and no key is in the sandbox. The model's commands
  * run as another user, who can't look into this process nor into Pi.
  */
-import type { FromSandbox, ToSandbox } from "#shared/sandbox-protocol";
+import { MAX_FILE } from "#shared/attachments";
+import type { FromSandbox, Task, ToSandbox } from "#shared/sandbox-protocol";
 import {
     assemble,
     BRIDGE_TOKEN,
@@ -13,12 +14,13 @@ import {
     SANDBOX,
 } from "#shared/sandbox-protocol";
 import type { ChildProcess } from "node:child_process";
-import { spawn } from "node:child_process";
+import { execFile, spawn } from "node:child_process";
 import { randomBytes } from "node:crypto";
 import {
     chmodSync,
     chownSync,
     closeSync,
+    existsSync,
     mkdirSync,
     openSync,
     readdirSync,
@@ -29,7 +31,9 @@ import {
 import type { ServerResponse } from "node:http";
 import { createServer } from "node:http";
 import type { AddressInfo } from "node:net";
-import { dirname, join } from "node:path";
+import { dirname, join, resolve as resolvePath } from "node:path";
+import { StringDecoder } from "node:string_decoder";
+import { readDiff, readWorkspace } from "../main/changes";
 
 const PI = "/kuma/node_modules/@earendil-works/pi-coding-agent/dist/cli.js";
 const AGENT_UID = 1000;
@@ -83,6 +87,9 @@ const bridge = createServer((request, response) => {
 });
 // An approval can take hours.
 bridge.requestTimeout = 0;
+const listening = new Promise<void>((resolve) =>
+    bridge.listen(0, "127.0.0.1", resolve),
+);
 
 // ---- the conversation's file ----------------------------------------------
 
@@ -121,11 +128,11 @@ let pi: ChildProcess | null = null;
 const early: string[] = [];
 
 const end = (reason: string | null) => {
+    if (!pi) return;
+    pi = null;
     save();
+    // The server says when this sandbox is of no more use, by hanging up.
     say({ type: "exit", reason });
-    socket.close();
-    // It closes once all was sent; not for ever if the server is gone.
-    setTimeout(() => process.exit(), 5000).unref();
 };
 
 const start = (
@@ -149,10 +156,6 @@ const start = (
         if (dirname(path) === SANDBOX.sessions)
             sent.set(path.slice(SANDBOX.sessions.length + 1), content.length);
     }
-    // New files take the folder's group, so both users can change them.
-    chownSync(SANDBOX.work, AGENT_UID, AGENT_UID);
-    chmodSync(SANDBOX.work, 0o2775);
-
     pi = spawn(process.execPath, [PI, ...args], {
         cwd: SANDBOX.work,
         env: {
@@ -174,21 +177,181 @@ const start = (
         say({ type: "errors", text: chunk.toString() }),
     );
     pi.stdin!.on("error", () => undefined);
-    pi.on("error", (error) => end(error.message));
-    pi.on("close", () => end(null));
+    const started = pi;
+    pi.on("error", (error) => pi === started && end(error.message));
+    pi.on("close", () => pi === started && end(null));
     for (const text of early.splice(0)) pi.stdin!.write(text);
 };
 
 const stop = () => {
-    if (!pi) return process.exit();
-    pi.kill("SIGTERM");
-    setTimeout(() => pi?.kill("SIGKILL"), 3000).unref();
+    const stopped = pi;
+    stopped?.kill("SIGTERM");
+    setTimeout(() => stopped?.kill("SIGKILL"), 3000).unref();
+};
+
+// ---- what the user looks at ------------------------------------------------
+
+/** Runs a program as the user that the model's commands run as. */
+const AS_AGENT = [
+    "--reuid=agent",
+    "--regid=agent",
+    "--init-groups",
+    "--no-new-privs",
+    "--inh-caps=-all",
+];
+const AGENT_ENV = {
+    HOME: SANDBOX.home,
+    LANG: "C.UTF-8",
+    PATH: process.env.PATH,
+    USER: "agent",
+};
+
+const asAgent = (
+    cwd: string,
+    args: string[],
+    maxBuffer = 32 * 1024 * 1024,
+): Promise<Buffer> =>
+    new Promise((resolve, reject) =>
+        execFile(
+            "setpriv",
+            [...AS_AGENT, ...args],
+            { cwd, env: AGENT_ENV, encoding: "buffer", maxBuffer },
+            (error, stdout, stderr) =>
+                error
+                    ? reject(
+                          new Error(stderr.toString().trim() || error.message),
+                      )
+                    : resolve(stdout),
+        ),
+    );
+
+const git = async (folder: string, args: string[]) =>
+    (await asAgent(folder, ["git", ...args])).toString();
+
+/** The repository worked in last: the folder itself, or one inside. */
+const repository = async (): Promise<string> => {
+    const found = await asAgent(SANDBOX.work, [
+        "find",
+        SANDBOX.work,
+        "-maxdepth",
+        "3",
+        "-name",
+        ".git",
+        "-prune",
+        "-printf",
+        "%T@ %h\n",
+    ]);
+    const [last] = found
+        .toString()
+        .split("\n")
+        .filter(Boolean)
+        .sort((a, b) => parseFloat(b) - parseFloat(a));
+    return last ? last.slice(last.indexOf(" ") + 1) : SANDBOX.work;
+};
+
+const perform = async (task: Task): Promise<unknown> => {
+    switch (task.name) {
+        case "workspace":
+            return {
+                ...(await readWorkspace(git, await repository())),
+                instructions: null,
+            };
+        case "diff":
+            return readDiff(git, await repository(), task.path);
+        case "file":
+            // Not by this process, which could read more than the agent.
+            return (
+                await asAgent(
+                    SANDBOX.work,
+                    ["cat", "--", resolvePath(SANDBOX.work, task.path)],
+                    MAX_FILE,
+                )
+            ).toString("base64");
+    }
+};
+
+let terminal: ChildProcess | null = null;
+let terminalDevice = "";
+
+const sizeOf = (columns: number, rows: number) => [
+    "cols",
+    String(Math.max(2, Math.floor(columns))),
+    "rows",
+    String(Math.max(1, Math.floor(rows))),
+];
+
+let terminalSize: string[] = [];
+
+/** Once there is a terminal, and a size that isn't its first one. */
+const applySize = () => {
+    if (terminalDevice && terminalSize.length > 0)
+        execFile(
+            "stty",
+            ["-F", terminalDevice, ...terminalSize],
+            () => undefined,
+        );
+};
+
+const resizeTerminal = (columns: number, rows: number) => {
+    terminalSize = sizeOf(columns, rows);
+    applySize();
+};
+
+/** A shell on a terminal of its own, which `script` makes. */
+const openTerminal = (columns: number, rows: number) => {
+    const command = [
+        // Its first line says which one it is, and isn't shown.
+        "tty",
+        `stty sane ${sizeOf(columns, rows).join(" ")}`,
+        'chown agent "$(tty)"',
+        `exec setpriv ${AS_AGENT.join(" ")} bash -i`,
+    ].join("; ");
+    const shell = spawn("script", ["-qfec", command, "/dev/null"], {
+        cwd: SANDBOX.work,
+        env: { ...AGENT_ENV, TERM: "xterm-256color", SHELL: "/bin/bash" },
+        stdio: ["pipe", "pipe", "ignore"],
+    });
+    terminal = shell;
+    terminalDevice = "";
+    terminalSize = [];
+    let first = "";
+    const decoder = new StringDecoder("utf8");
+    shell.stdout.on("data", (chunk: Buffer) => {
+        let data = decoder.write(chunk);
+        if (!terminalDevice) {
+            first += data;
+            const at = first.indexOf("\n");
+            if (at < 0) return;
+            terminalDevice = first.slice(0, at).trim();
+            data = first.slice(at + 1);
+            applySize();
+        }
+        if (data && terminal === shell) say({ type: "terminal", data });
+    });
+    shell.stdin.on("error", () => undefined);
+    const over = () => {
+        if (terminal !== shell) return;
+        terminal = null;
+        say({ type: "terminal", data: null });
+    };
+    shell.on("error", over);
+    shell.on("close", over);
+};
+
+const attach = (files: Record<string, string>) => {
+    if (Object.keys(files).length === 0) return;
+    mkdirSync(SANDBOX.attachments, { recursive: true });
+    for (const [name, data] of Object.entries(files)) {
+        const file = join(SANDBOX.attachments, name);
+        // The agent may have changed it since.
+        if (!existsSync(file)) writeFileSync(file, Buffer.from(data, "base64"));
+    }
 };
 
 const receive = (message: ToSandbox) => {
     switch (message.type) {
         case "start":
-            return void bridge.listen(0, "127.0.0.1", () =>
+            return void listening.then(() =>
                 start((bridge.address() as AddressInfo).port, message),
             );
         case "input":
@@ -197,6 +360,26 @@ const receive = (message: ToSandbox) => {
             return;
         case "stop":
             return stop();
+        case "attach":
+            return attach(message.files);
+        case "terminal":
+            return openTerminal(message.columns, message.rows);
+        case "terminal-input":
+            return void terminal?.stdin?.write(message.data);
+        case "terminal-size":
+            return resizeTerminal(message.columns, message.rows);
+        case "terminal-end":
+            return void terminal?.kill("SIGTERM");
+        case "task":
+            return void perform(message.task).then(
+                (result) => say({ type: "task-end", id: message.id, result }),
+                (error: Error) =>
+                    say({
+                        type: "task-end",
+                        id: message.id,
+                        error: error.message.slice(0, 500),
+                    }),
+            );
         case "answer":
             return void asked
                 .get(message.id)
@@ -214,6 +397,10 @@ const receive = (message: ToSandbox) => {
     }
 };
 
+// New files take the folder's group, so both users can change them.
+chownSync(SANDBOX.work, AGENT_UID, AGENT_UID);
+chmodSync(SANDBOX.work, 0o2775);
+
 const put = assemble<ToSandbox>(receive);
 socket.addEventListener("message", ({ data }) => put(String(data)));
 socket.addEventListener("error", () => process.exit(1));
@@ -224,4 +411,7 @@ socket.addEventListener("close", () => {
 });
 // So that nothing on the way takes a long silence for the end.
 setInterval(() => say({ type: "errors", text: "" }), PING_MS).unref();
-process.on("SIGTERM", stop);
+process.on("SIGTERM", () => {
+    save();
+    process.exit();
+});

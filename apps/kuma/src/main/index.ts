@@ -14,13 +14,15 @@ import {
     shell,
 } from "electron";
 import { chmodSync, rmSync, writeFileSync } from "node:fs";
-import { dirname, join } from "node:path";
+import { dirname, join, resolve as resolvePath } from "node:path";
 import { fileURLToPath } from "node:url";
 import { createApi } from "./app-api";
 import { ARTEFACT_SCHEME, serveArtefact } from "./artefacts";
 import { Auth } from "./auth";
 import { MOCK_KEYCHAIN } from "./connectors/browser";
 import { createCore } from "./core";
+import { keychainCipher, keychainKey } from "./keychain";
+import { modalToken } from "./keys";
 import { createMenu } from "./menu";
 import type { ServerAccess } from "./modal";
 import { deleteServer, deployServer } from "./modal";
@@ -28,6 +30,7 @@ import { createFolders, loadShellPath, paths } from "./paths";
 import { thisComputer } from "./place";
 import { Remote } from "./remote";
 import { Terminals } from "./terminal";
+import { RELEASES, Updates } from "./updates";
 
 /** Read only when running from the sources, never by the packaged app. */
 const dev = app.isPackaged ? {} : process.env;
@@ -44,6 +47,9 @@ if (dev.KUMA_HOME) app.setPath("userData", join(dev.KUMA_HOME, "electron"));
 protocol.registerSchemesAsPrivileged([
     { scheme: ARTEFACT_SCHEME, privileges: { standard: true, secure: true } },
 ]);
+
+/** The one that comes with Chromium. It is on this computer. */
+const PDF_VIEWER = "chrome-extension://mhjfbmdgcfjbbpaeojofohoefgiehjai/";
 
 let window: BrowserWindow | null = null;
 
@@ -111,6 +117,8 @@ const openWindow = () => {
             contextIsolation: true,
             // The browser panel. What it may be is set below.
             webviewTag: true,
+            // Shows PDF files.
+            plugins: true,
         },
     });
     window.once("ready-to-show", () => window?.show());
@@ -122,7 +130,8 @@ const openWindow = () => {
     });
     window.webContents.on("will-frame-navigate", (event) => {
         // An artefact can't leave for a page of its choice, its data in the URL.
-        if (event.isMainFrame || !event.url.startsWith(`${ARTEFACT_SCHEME}:`))
+        const allowed = [`${ARTEFACT_SCHEME}://`, PDF_VIEWER];
+        if (event.isMainFrame || !allowed.some((a) => event.url.startsWith(a)))
             event.preventDefault();
     });
     window.webContents.session.setPermissionRequestHandler(
@@ -164,46 +173,66 @@ const start = async () => {
     await loadShellPath();
     installCli();
 
-    const { store, skills, sessions, hub, accounts, defaultModel, triggers } =
-        await createCore({
-            cipher: {
-                encrypt: (text) => safeStorage.encryptString(text),
-                decrypt: (data) => safeStorage.decryptString(data),
-            },
-            urls: { openrouter: openrouterUrl, chatgpt: chatgptUrls },
-            sandboxes: false,
-            mockKeychain: app.commandLine.hasSwitch(MOCK_KEYCHAIN),
-            openExternal: (url) => shell.openExternal(url),
-            changed,
-            onEvent: (sessionId, event) =>
-                push({ type: "conversation", sessionId, event }),
-            onAttention: (session, message) => {
-                if (window?.isFocused()) return;
-                const notification = new Notification({
-                    title: session.title,
-                    body: message,
-                });
-                notification.on("click", () => {
-                    openWindow();
-                    push({ type: "open-session", sessionId: session.id });
-                });
-                notification.show();
-            },
-            place: (parts) =>
-                thisComputer({
-                    piCli: join(
-                        dirname(
-                            fileURLToPath(
-                                import.meta
-                                    .resolve("@earendil-works/pi-coding-agent"),
-                            ),
+    const electronCipher = {
+        encrypt: (text: string) => safeStorage.encryptString(text),
+        decrypt: (data: Buffer) => safeStorage.decryptString(data),
+    };
+    const mockKeychain = app.commandLine.hasSwitch(MOCK_KEYCHAIN);
+    const ownCipher =
+        process.platform === "darwin" && !mockKeychain
+            ? keychainCipher(() => keychainKey(paths.root), electronCipher)
+            : null;
+
+    const core = await createCore({
+        cipher: ownCipher ?? electronCipher,
+        urls: { openrouter: openrouterUrl, chatgpt: chatgptUrls },
+        sandboxes: false,
+        mockKeychain,
+        openExternal: (url) => shell.openExternal(url),
+        changed,
+        onEvent: (sessionId, event) =>
+            push({ type: "conversation", sessionId, event }),
+        onAttention: (session, message) => {
+            if (window?.isFocused()) return;
+            const notification = new Notification({
+                title: session.title,
+                body: message,
+            });
+            notification.on("click", () => {
+                openWindow();
+                push({ type: "open-session", sessionId: session.id });
+            });
+            notification.show();
+        },
+        place: (parts) =>
+            thisComputer({
+                piCli: join(
+                    dirname(
+                        fileURLToPath(
+                            import.meta
+                                .resolve("@earendil-works/pi-coding-agent"),
                         ),
-                        "cli.js",
                     ),
-                    extension: join(import.meta.dirname, "pi-extension.js"),
-                    ...parts,
-                }),
-        });
+                    "cli.js",
+                ),
+                extension: join(import.meta.dirname, "pi-extension.js"),
+                ...parts,
+            }),
+    });
+
+    const { store, skills, sessions, hub, accounts, defaultModel, triggers } =
+        core;
+    if (ownCipher) store.renewSecrets(ownCipher.isCurrent);
+
+    const updates = new Updates({
+        version: app.getVersion(),
+        // …/Kuma.app/Contents/MacOS/Kuma
+        app: app.isPackaged ? resolvePath(process.execPath, "../../..") : null,
+        folder: paths.updates,
+        releases: RELEASES,
+        changed: () => changed("state"),
+        quit: () => app.quit(),
+    });
 
     const terminals = new Terminals((sessionId, data) =>
         push({ type: "terminal", sessionId, data }),
@@ -244,9 +273,10 @@ const start = async () => {
         deploy: async (earlier) =>
             dev.KUMA_REMOTE
                 ? (JSON.parse(dev.KUMA_REMOTE) as ServerAccess)
-                : deployServer(remoteFolder, earlier),
+                : deployServer(remoteFolder, earlier, modalToken(store)),
         delete: async () => {
-            if (!dev.KUMA_REMOTE) await deleteServer(remoteFolder);
+            if (!dev.KUMA_REMOTE)
+                await deleteServer(remoteFolder, modalToken(store));
         },
     });
 
@@ -262,6 +292,7 @@ const start = async () => {
         triggers,
         accounts,
         defaultModel,
+        place: core.place,
         remote: () => remote.state(),
         desktop: {
             pick: async (options) => {
@@ -272,9 +303,19 @@ const start = async () => {
             },
             openExternal: (url) => shell.openExternal(url),
             trash: (path) => shell.trashItem(path),
+            save: async (name, data) => {
+                const options = {
+                    defaultPath: join(app.getPath("downloads"), name),
+                };
+                const { filePath } = window
+                    ? await dialog.showSaveDialog(window, options)
+                    : await dialog.showSaveDialog(options);
+                if (filePath) writeFileSync(filePath, data);
+            },
             reveal: (path) => shell.showItemInFolder(path),
             terminals,
         },
+        updates,
         changed,
     });
     const api = remote.join(local);
@@ -293,10 +334,7 @@ const start = async () => {
     );
 
     protocol.handle(ARTEFACT_SCHEME, ({ url }) =>
-        serveArtefact(
-            async (id) => store.artefact(id)?.html ?? remote.artefact(id),
-            url,
-        ),
+        serveArtefact((id) => Promise.resolve(api.readArtefact(id)), url),
     );
     createMenu((command) => {
         openWindow();
@@ -310,6 +348,7 @@ const start = async () => {
 
     hub.cli.refreshAccounts();
     hub.mcp.connectAll();
+    updates.watch();
     void auth.check();
     void accounts.claude.check();
     // Triggers act for the user: they wait for a sign-in, like the window.

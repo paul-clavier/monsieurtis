@@ -1,3 +1,5 @@
+import type { ArtefactContent } from "#shared/types";
+
 export const ARTEFACT_SCHEME = "kuma-artefact";
 
 /**
@@ -45,15 +47,25 @@ export const artefactPage = (html: string): string => {
     return `${doctype || "<!doctype html>"}${CLIENT}${html.slice(doctype.length)}`;
 };
 
-/** `find` gives the HTML of an artefact, wherever it is kept. */
+/** A page or a PDF. The window shows the other kinds itself. */
 export const serveArtefact = async (
-    find: (id: string) => Promise<string | null>,
+    find: (id: string) => Promise<ArtefactContent | null>,
     url: string,
 ): Promise<Response> => {
-    const html = await find(new URL(url).hostname).catch(() => null);
-    return html === null
+    const found = await find(new URL(url).hostname).catch(() => null);
+    if (found?.kind === "pdf")
+        return new Response(
+            Buffer.from(found.content.replace(/^[^,]*,/, ""), "base64"),
+            {
+                headers: {
+                    "Content-Type": "application/pdf",
+                    "Cache-Control": "no-store",
+                },
+            },
+        );
+    return found?.kind !== "html"
         ? new Response("Not found", { status: 404 })
-        : new Response(artefactPage(html), {
+        : new Response(artefactPage(found.content), {
               headers: {
                   "Content-Type": "text/html; charset=utf-8",
                   "Content-Security-Policy": POLICY,

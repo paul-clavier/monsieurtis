@@ -79,7 +79,11 @@ export const createCore = async (options: CoreOptions) => {
             topic === "localTools"
                 ? changed("localTools", "connectors")
                 : changed(topic),
-        options,
+        {
+            ...options,
+            askUser: (question) => sessions.askUser(question),
+            readFile: (session, path) => place.readFile(session, path),
+        },
     );
 
     /** Read by each Pi process when it starts. */
@@ -209,7 +213,16 @@ export const createCore = async (options: CoreOptions) => {
         options.webhooks,
     );
 
-    return { store, skills, sessions, hub, accounts, defaultModel, triggers };
+    return {
+        store,
+        skills,
+        sessions,
+        hub,
+        accounts,
+        defaultModel,
+        triggers,
+        place,
+    };
 };
 
 export type Core = Awaited<ReturnType<typeof createCore>>;

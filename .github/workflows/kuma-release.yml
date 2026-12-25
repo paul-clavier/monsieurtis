@@ -1,0 +1,53 @@
+name: kuma-release
+
+# Builds the app for both kinds of Mac and releases it on GitHub, on a push to
+# app_kuma_main that has a new version in apps/kuma/package.json. Kuma's page
+# and its installer download from the repo's latest release: another app that
+# makes releases here has to pass `--latest=false`.
+on:
+    push:
+        branches:
+            - app_kuma_main
+    workflow_dispatch:
+
+permissions:
+    contents: write
+
+concurrency:
+    group: kuma-release
+    cancel-in-progress: false
+
+jobs:
+    release:
+        runs-on: macos-latest
+        env:
+            GH_TOKEN: ${{ github.token }}
+        steps:
+            - uses: actions/checkout@v4
+
+            - id: version
+              run: |
+                  tag="kuma-v$(jq -r .version apps/kuma/package.json)"
+                  echo "tag=$tag" >> "$GITHUB_OUTPUT"
+                  if gh release view "$tag" >/dev/null 2>&1; then
+                    echo "::notice::$tag is released already: raise the version in apps/kuma/package.json to release again"
+                  else
+                    echo "new=true" >> "$GITHUB_OUTPUT"
+                  fi
+
+            - if: steps.version.outputs.new
+              uses: ./.github/actions/setup-bun
+
+            - if: steps.version.outputs.new
+              run: bun run --filter kuma package arm64 x64
+
+            - if: steps.version.outputs.new
+              run: |
+                  gh release create "${{ steps.version.outputs.tag }}" \
+                      apps/kuma/release/*.dmg apps/kuma/release/SHA256SUMS.txt \
+                      --target "$GITHUB_SHA" \
+                      --title "Kuma ${TAG#kuma-v}" \
+                      --notes "https://kuma.monsieurtis.com" \
+                      --latest
+              env:
+                  TAG: ${{ steps.version.outputs.tag }}

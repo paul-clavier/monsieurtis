@@ -1,10 +1,16 @@
 /** Where the sessions' Pi processes run: on this computer, or in sandboxes. */
+import { MAX_FILE } from "#shared/attachments";
+import type { Workspace } from "#shared/types";
 import { spawn } from "node:child_process";
 import { existsSync, mkdirSync, rmSync } from "node:fs";
-import { join } from "node:path";
+import { readFile, stat } from "node:fs/promises";
+import { join, resolve } from "node:path";
+import { attachmentsOf } from "./attachments";
 import { terminalEnv } from "./claude-tools";
 import type { ConnectorHub } from "./connectors/hub";
-import { paths } from "./paths";
+import { isInside, realPath } from "./grants";
+import { protectedPaths } from "./laptop-logins";
+import { expandHome, paths } from "./paths";
 import type { StoredSession } from "./store";
 
 export interface Launch {
@@ -42,6 +48,17 @@ export interface Place {
         launch: Launch,
         handlers: PiHandlers,
     ) => PiLink;
+    /** Where the agent finds a file that the user gave the session. */
+    attachment: (sessionId: string, name: string) => string;
+    /** New ones are there, for a process that may be running. */
+    deliver?: (sessionId: string) => void;
+    /** What the window shows of a folder that isn't on this computer. */
+    away?: {
+        workspace: (session: StoredSession) => Promise<Workspace>;
+        diff: (session: StoredSession, path: string) => Promise<string>;
+    };
+    /** A file of the session's folder. */
+    readFile: (session: StoredSession, path: string) => Promise<Buffer>;
     /** Resolves once the session's last process has handed over its file. */
     ended?: (sessionId: string) => Promise<void>;
     /** Deletes what a session leaves behind. */
@@ -94,6 +111,21 @@ export const thisComputer = (options: {
                 }, 3000).unref();
             },
         };
+    },
+    attachment: (id, name) => join(attachmentsOf(id), name),
+    readFile: async (session, path) => {
+        const folder = realPath(
+            session.folder ?? join(paths.workspaces, session.id),
+        );
+        const file = realPath(resolve(folder, expandHome(path)));
+        if (!isInside(folder, file))
+            throw new Error("This file isn't in the session's folder");
+        const own = !session.folder;
+        if (!own && protectedPaths().some((p) => isInside(realPath(p), file)))
+            throw new Error("This path holds credentials or Kuma's own data.");
+        if ((await stat(file)).size > MAX_FILE)
+            throw new Error("This file is too large");
+        return readFile(file);
     },
     remove: (id) => {
         rmSync(join(paths.runtime, `${id}.sb`), { force: true });

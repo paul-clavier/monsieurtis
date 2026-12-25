@@ -1,9 +1,11 @@
 import { act, useApi } from "#/api";
 import type { Deletion } from "#/blocks/confirm-delete";
 import { ConfirmDelete } from "#/blocks/confirm-delete";
+import { History } from "#/blocks/history";
 import { Row, RowAction, RowDelete, Rows } from "#/blocks/rows";
 import { Page } from "#/layouts/page";
 import type { Skill } from "#shared/types";
+import { Badge } from "@monsieurtis/ui/components/badge";
 import { Button } from "@monsieurtis/ui/components/button";
 import {
     Dialog,
@@ -41,6 +43,23 @@ export const SkillsPage = () => {
     const [editing, setEditing] = useState<Skill | null>(null);
     const [deletion, setDeletion] = useState<Deletion | null>(null);
 
+    const [search, setSearch] = useState("");
+    const [tag, setTag] = useState<string | null>(null);
+
+    const tags = [...new Set(skills?.flatMap((s) => s.tags ?? []))].sort();
+    // Its last skill may be gone.
+    const on = tag && tags.includes(tag) ? tag : null;
+    const words = search.toLowerCase().split(/\s+/).filter(Boolean);
+    const shown = skills?.filter((skill) => {
+        const text = [skill.name, skill.description, ...(skill.tags ?? [])]
+            .join(" ")
+            .toLowerCase();
+        return (
+            (!on || skill.tags?.includes(on)) &&
+            words.every((word) => text.includes(word))
+        );
+    });
+
     const importFolder = async () => {
         const imported = await act("importSkills");
         if (imported.ok && imported.value.length > 0)
@@ -75,12 +94,41 @@ export const SkillsPage = () => {
                     </EmptyHeader>
                 </Empty>
             )}
-            <Rows>
-                {skills?.map((skill) => (
+            {skills && skills.length > 0 && (
+                <div className="flex flex-wrap items-center gap-2">
+                    <Input
+                        type="search"
+                        aria-label="Search skills"
+                        placeholder="Search"
+                        className="h-8 w-56"
+                        value={search}
+                        onChange={(e) => setSearch(e.target.value)}
+                    />
+                    {tags.map((name) => (
+                        <Button
+                            key={name}
+                            size="sm"
+                            variant={on === name ? "default" : "outline"}
+                            aria-pressed={on === name}
+                            className="h-7 rounded-full px-3 text-xs"
+                            onClick={() => setTag(on === name ? null : name)}
+                        >
+                            {name}
+                        </Button>
+                    ))}
+                </div>
+            )}
+            <Rows empty={skills?.length ? "No results" : undefined}>
+                {shown?.map((skill) => (
                     <Row
                         key={skill.name}
                         name={skill.name}
                         detail={skill.description}
+                        status={skill.tags?.map((name) => (
+                            <Badge key={name} variant="secondary">
+                                {name}
+                            </Badge>
+                        ))}
                         onOpen={() => setEditing(skill)}
                     >
                         <RowAction
@@ -125,6 +173,15 @@ export const SkillsPage = () => {
     );
 };
 
+const skillText = ({ name, description, tags = [], content }: Skill) =>
+    [
+        `Name: ${name}`,
+        `When to use it: ${description}`,
+        `Tags: ${tags.join(", ")}`,
+        "",
+        content,
+    ].join("\n");
+
 const SkillForm = ({
     initial,
     onDone,
@@ -133,10 +190,19 @@ const SkillForm = ({
     onDone: () => void;
 }) => {
     const [skill, setSkill] = useState(initial);
+    const [tags, setTags] = useState((initial.tags ?? []).join(", "));
+    const { data: versions = [] } = useApi("listSkillVersions", initial.name);
+    const typed: Skill = {
+        ...skill,
+        tags: tags
+            .split(",")
+            .map((tag) => tag.trim())
+            .filter(Boolean),
+    };
     const update = (change: Partial<Skill>) =>
         setSkill((current) => ({ ...current, ...change }));
     const save = async () => {
-        if ((await act("saveSkill", skill, initial.name || null)).ok) onDone();
+        if ((await act("saveSkill", typed, initial.name || null)).ok) onDone();
     };
     return (
         <form
@@ -172,6 +238,15 @@ const SkillForm = ({
                     />
                 </Field>
                 <Field>
+                    <FieldLabel htmlFor="skill-tags">Tags</FieldLabel>
+                    <Input
+                        id="skill-tags"
+                        placeholder="writing, weekly"
+                        value={tags}
+                        onChange={(e) => setTags(e.target.value)}
+                    />
+                </Field>
+                <Field>
                     <FieldLabel htmlFor="skill-content">
                         Instructions
                     </FieldLabel>
@@ -184,6 +259,17 @@ const SkillForm = ({
                 </Field>
             </FieldGroup>
             <DialogFooter>
+                <div className="mr-auto">
+                    <History
+                        versions={versions}
+                        current={typed}
+                        textOf={skillText}
+                        onRestore={(before) => {
+                            setSkill(before);
+                            setTags((before.tags ?? []).join(", "));
+                        }}
+                    />
+                </div>
                 <Button type="button" variant="outline" onClick={onDone}>
                     Cancel
                 </Button>
