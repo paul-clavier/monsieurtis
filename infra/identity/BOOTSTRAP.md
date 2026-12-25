@@ -15,7 +15,7 @@ uses [Resend](https://resend.com) (free, no card).
 
 ## 2. Google sign-in
 
-In Google Cloud's console, project `monsieurtis-prod`:
+In Google Cloud's console, project `monsieurtis-498621`:
 
 - [ ] APIs & Services → OAuth consent screen: External, then **publish it**. Before that, only
       its test users can sign in.

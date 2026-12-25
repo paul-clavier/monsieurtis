@@ -1,7 +1,7 @@
 variable "project_id" {
   description = "Google Cloud project, created by infra/bootstrap."
   type        = string
-  default     = "monsieurtis-prod"
+  default     = "monsieurtis-498621"
 }
 
 variable "region" {

@@ -16,8 +16,8 @@ nightly dumps, **in the same Cloudflare account**: before you close an account, 
 Google Cloud and Neon belong to `tis.monsieurtis@gmail.com`. Cloudflare is on Paul's personal
 account, with the domain.
 
-- [ ] **Google Cloud**: add a payment method, which creates the billing account. Don't create
-      a project.
+- [ ] **Google Cloud**: add a payment method, which creates the billing account. The project
+      is made by the code.
 - [ ] **Cloudflare**: `monsieurtis.com` is active there. In R2, accept the free plan (it asks
       for a card). In Workers & Pages, open the page once, so that the account gets its
       `workers.dev` name.
@@ -77,12 +77,13 @@ The bucket of the state isn't there yet, so the state starts on this computer:
 ```bash
 printf 'terraform {\n  backend "local" {}\n}\n' > local_override.tf   # ignored by git
 tofu init
+tofu import google_project.this monsieurtis-498621   # only if the project exists already
 tofu apply
 ```
 
 If Google says that an API is not enabled, wait a minute and apply again. A project id is
-unique in the world: if `monsieurtis-prod` is taken, change it here, in the variables of the
-other roots and in `.github/workflows/publish-image.yml`.
+unique in the world and never given twice: if the project is gone, choose another id here, in
+the variables of the other roots and in `.github/workflows/publish-image.yml`.
 
 Copy the four outputs to the items above (`tofu output -raw <name>`), then move the state
 into the bucket and remove what is left of it here:
