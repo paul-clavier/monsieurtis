@@ -174,7 +174,7 @@ The single Tofu root for everything that needs to be running for `monsieurtis.co
 
 ### `.github/workflows/`
 
-- [`tofu-ci.yml`](.github/workflows/tofu-ci.yml) — PRs to `main` touching `infra/cloud/**` (or `infra/identity/**`) run fmt, validate, tflint, trivy, and `tofu plan`. Plan output posted to the PR as a sticky comment. Fork PRs are skipped (no secrets reach a fork).
+- [`tofu-ci.yml`](.github/workflows/tofu-ci.yml) — PRs to `main` touching `infra/cloud/**` (or `infra/identity/**`) run fmt, validate, tflint and trivy. There is no plan: the `production` environment, which holds the secrets, only opens to the `*_main` branches. The plan is in the log of `tofu-cd.yml`, before the apply.
 - [`tofu-cd.yml`](.github/workflows/tofu-cd.yml) — push to `infra_cloud_main` (or `infra_identity_main`) runs `tofu init/plan/apply` against the matching root. Environment-gated (`production`) so applies can require approval.
 
 Both workflows use `${{ secrets.X }}` directly (no 1Password runtime dependency). Project-specific secrets are gated by ternaries so cloud secrets never enter an identity runner's env (and vice versa).
@@ -190,11 +190,12 @@ git checkout -b infra/cloud-setup
 # commit any pending changes; refresh lockfile if needed
 git push -u origin infra/cloud-setup
 gh pr create --base main --title "feat: cloud + network"
-# CI runs plan; review in the PR sticky comment; merge to main
+# CI checks it (no plan); review; merge to main
 
 git checkout main && git pull
 git checkout -b infra_cloud_main
 git push -u origin infra_cloud_main
+# Once it exists it only takes pull requests: gh pr create --base infra_cloud_main --head main
 # tofu-cd.yml fires; ~9 min total
 ```
 

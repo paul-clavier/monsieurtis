@@ -131,7 +131,9 @@ hostname to Traefik, which does the actual host-based routing.
 ## CI/CD
 
 - PRs to `main` touching `infra/` run `tofu-ci.yml` (fmt, validate, tflint,
-  trivy, and a `tofu plan` posted as a PR comment).
+  trivy). They get no secrets, so no plan: it is in the log of `tofu-cd.yml`.
+- The `*_main` branches are protected: they only change by a pull request. The
+  `production` environment and its secrets only open to them.
 - Merging `main` into `infra_cloud_main` applies this root via `tofu-cd.yml`.
 
 CI/CD secrets come from 1Password. Runners reach the kube API only via the

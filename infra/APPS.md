@@ -76,20 +76,20 @@ Never put a secret in `values.yaml` or pass it with `--set`.
 ## Template: adding a new app
 
 Copy, replace `<app>`, tick as you go. Each infra step is its own PR,
-merged and applied (push to the `infra_*_main` branch) before the next layer.
+merged and applied (pull request to the `infra_*_main` branch) before the next layer.
 
 ```md
 ### Landing zone — infra/cloud (apply first)
 
 - [ ] `var.apps`: add `<app> = { bucket = true }` (`{}` if it stores no files and has no database to back up)
 - [ ] `var.subdomains`: add `<app>` (and `api-<app>` if the API is exposed directly)
-- [ ] push to `infra_cloud_main`; check `kubectl get secret -n <app>`
+- [ ] pull request from `main` to `infra_cloud_main`; check `kubectl get secret -n <app>`
 
 ### Identity — infra/identity (only if users log in)
 
 - [ ] `var.registered_apps`: `<app>` with type, redirect_uris, post_logout_redirect_uris
 - [ ] `var.user_groups`: `<app>_user = { apps = ["<app>"] }` if gated
-- [ ] push to `infra_identity_main`
+- [ ] pull request from `main` to `infra_identity_main`
 
 ### App — apps/<app>
 
@@ -99,7 +99,7 @@ merged and applied (push to the `infra_*_main` branch) before the next layer.
 - [ ] `.github/workflows/<app>-cd.yml`: start from `linlin-cd.yml`
       (no `--create-namespace`, `--atomic`, concurrency group per app)
 - [ ] third-party secrets only: add `<APP>_<NAME>` to the `production` environment
-- [ ] create `app_<app>_main` and push to deploy
+- [ ] create `app_<app>_main` from `main` to deploy; later, by pull request
 ```
 
 ## Lifecycle

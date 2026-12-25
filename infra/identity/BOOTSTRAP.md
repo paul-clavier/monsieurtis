@@ -117,12 +117,13 @@ Commit the updated [infra/identity/.terraform.lock.hcl](.terraform.lock.hcl).
 git checkout -b infra/identity-setup
 git push -u origin infra/identity-setup
 gh pr create --base main --title "feat: bootstrap identity"
-# tofu-ci.yml posts a sticky `tofu plan` comment. Review, merge.
+# tofu-ci.yml checks it, without a plan (no secrets there). Review, merge.
 
 # 2) Fast-forward the deploy branch.
 git checkout main && git pull
 git checkout -b infra_identity_main         # or: git switch infra_identity_main
 git push -u origin infra_identity_main
+# Once it exists it only takes pull requests: gh pr create --base infra_identity_main
 # tofu-cd.yml fires on push; the `production` environment can require approval.
 ```
 
