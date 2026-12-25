@@ -35,6 +35,13 @@ export class PrismaRoutineRepository implements RoutineRepository {
         return rows.map(mapToRoutine);
     }
 
+    async findNextRunAt(): Promise<Date | null> {
+        const { _min } = await this.prisma.routine.aggregate({
+            _min: { nextRunAt: true },
+        });
+        return _min.nextRunAt;
+    }
+
     async replace(server: KumaServer, routines: Routine[]): Promise<void> {
         await this.prisma.$transaction([
             this.prisma.routine.deleteMany({ where: { server: server.name } }),

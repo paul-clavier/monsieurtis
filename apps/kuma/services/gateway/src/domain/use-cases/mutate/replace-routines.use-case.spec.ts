@@ -15,19 +15,23 @@ const schedule = { id: "a", cron: "0 9 * * *", timeZone: "Europe/Paris" };
 const setUp = (known: number | null, earlier: Routine[] = []) => {
     const replace = vi.fn().mockResolvedValue(undefined);
     const knowsClock = vi.fn().mockResolvedValue(known);
+    const runRoutinesAt = vi.fn().mockResolvedValue(undefined);
+    const first = new Date("2030-01-01T08:00:00Z");
     const useCase = new ReplaceRoutinesUseCase(
         { knowsClock, callWebhook: vi.fn(), startRoutine: vi.fn() },
         {
             replace,
             findByServer: vi.fn().mockResolvedValue(earlier),
             findDue: vi.fn(),
+            findNextRunAt: vi.fn().mockResolvedValue(first),
             claim: vi.fn(),
             reached: vi.fn(),
             retryAt: vi.fn(),
             missed: vi.fn(),
         },
+        { runRoutinesAt, deliverWebhook: vi.fn(), isCaller: vi.fn() },
     );
-    return { replace, knowsClock, useCase };
+    return { replace, knowsClock, runRoutinesAt, first, useCase };
 };
 
 describe("ReplaceRoutinesUseCase", () => {
@@ -68,6 +72,12 @@ describe("ReplaceRoutinesUseCase", () => {
         expect(to).toEqual(server);
         expect(routines[0]!.nextRunAt).toEqual(due);
         expect(routines[1]!.nextRunAt.getTime()).toBeGreaterThan(Date.now());
+    });
+
+    it("asks to be woken up for the first routine of all", async () => {
+        const { runRoutinesAt, first, useCase } = setUp(204);
+        await useCase.execute({ token, routines: [schedule] });
+        expect(runRoutinesAt).toHaveBeenCalledExactlyOnceWith(first);
     });
 
     it.each(["* * * * * *", "every day", "0 0 30 2 *"])(
