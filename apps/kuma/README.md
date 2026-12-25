@@ -118,7 +118,11 @@ What to keep true when changing it:
   tell. A new `gh` command stays refused there until it is listed.
 - **The terminal has no access at all.** Commands run in a macOS sandbox
   (`sandbox.ts`) without the user's logins (`laptop-logins.ts`), the keychain or
-  Kuma's data. Elsewhere than on macOS there is no terminal.
+  Kuma's data, and can't change what this computer runs by itself (shell startup
+  files, programs, login items). Elsewhere than on macOS there is no terminal.
+- **A file tool opens the path that was decided on** (`namedPath` in `grants.ts`), not
+  the name the agent gave. While a session's commands run they could put a link in its
+  place: `file-tools.ts` reads nothing that moved, and writes through their sandbox.
 - **A kubeconfig runs nothing.** Only the chosen context is kept, without the
   programs it names: a token takes their place.
 - **Groups of artefacts are kept on this computer**, for the server's artefacts too. An
@@ -175,7 +179,9 @@ app ──https, wss── server (one small container, asleep when idle)
 - **A session has one sandbox**, for Pi, the user's terminal and what the panels ask
   (`sandbox-protocol.ts`). It ends 30 seconds after its last use, or 15 minutes after the
   terminal's. To only look at the changes starts none: the last ones seen are shown.
-  What the user's panels run there runs as the agent's user, which can't read Pi's files.
+  Pi's file tools, attachments and what the user's panels run there run as the agent's
+  user, which can't read Pi's files. A terminal left printing ends an hour after the
+  last key.
 - **The server is updated from Settings** when `REMOTE_VERSION` was raised.
 - **A question can wait for days**: after 10 minutes the sandbox stops, and what
   waits is kept in the database (`parked.ts`), so the server can sleep too. The
@@ -199,7 +205,8 @@ A session has three panels, opened from its top bar or the View menu:
   A remote one has a sandbox of its own, with the session's folder.
 - **Terminal** (`terminal.ts`): the user's own shell, outside of the sandbox. No agent
   reads it or writes in it. It goes on while its panel is closed, until Kuma quits.
-  That of a remote session is in its sandbox.
+  That of a remote session is in its sandbox, as the agent's own user: what the agent
+  left running there could read it, so type no password in it.
 - **Browser**: a page for the user, with cookies of its own. It gets nothing of Kuma
   (`guardBrowserPanel` in `index.ts`), and isn't the Chromium that agents use.
 

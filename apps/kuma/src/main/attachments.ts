@@ -78,18 +78,24 @@ export const promptOf = (sessionId: string, message: string): Prompt => ({
     }),
 });
 
-/** All of them, in base64, by name. */
-export const readAttachments = (sessionId: string): Record<string, string> => {
+export const attachmentNames = (sessionId: string): string[] => {
     const folder = attachmentsOf(sessionId);
-    return existsSync(folder)
-        ? Object.fromEntries(
-              readdirSync(folder).map((name) => [
-                  name,
-                  readFileSync(join(folder, name)).toString("base64"),
-              ]),
-          )
-        : {};
+    return existsSync(folder) ? readdirSync(folder) : [];
 };
+
+/** In base64, by name. */
+export const readAttachments = (
+    sessionId: string,
+    names: string[],
+): Record<string, string> =>
+    Object.fromEntries(
+        names.map((name) => [
+            name,
+            readFileSync(join(attachmentsOf(sessionId), name)).toString(
+                "base64",
+            ),
+        ]),
+    );
 
 export const removeAttachments = (sessionId: string) =>
     rmSync(attachmentsOf(sessionId), { recursive: true, force: true });

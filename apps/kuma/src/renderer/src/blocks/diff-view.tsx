@@ -18,7 +18,7 @@ export const DiffView = ({
             <div
                 key={i}
                 className={cn(
-                    "w-max min-w-full px-3",
+                    "px-3 break-all whitespace-pre-wrap",
                     line.startsWith("+") &&
                         "bg-green-500/15 text-green-900 dark:text-green-200",
                     line.startsWith("-") &&

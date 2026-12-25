@@ -23,7 +23,7 @@ export const SessionPage = ({ id }: { id: string }) => {
     const conversation = useConversation(id);
     const [artefactId, setArtefactId] = useState<string | null>(null);
     const artefact = artefacts.find((a) => a.id === artefactId);
-    const { panels, toggle } = usePanels(id);
+    const { panels, toggle } = usePanels(id, session?.remote === true);
 
     // Reading it is what marks it as read.
     const unread = session?.unread;

@@ -32,9 +32,13 @@ export interface Parked {
 type Json = Record<string, any>;
 
 /** Stands for a question and all it showed, however long. */
-export const markOf = (title: string, detail: string) =>
+export const markOf = (
+    kind: "approval" | "question",
+    title: string,
+    detail: string,
+) =>
     createHash("sha256")
-        .update(JSON.stringify([title, detail]))
+        .update(JSON.stringify([kind, title, detail]))
         .digest("hex");
 
 const callsOf = (entry: Json): Json[] =>

@@ -74,11 +74,20 @@ export interface SessionsOptions {
     defaultModel: () => string;
     /** Claude Code says it has no login any more. */
     onSignedOut: () => void;
-    onEvent: (sessionId: string, event: ConversationEvent) => void;
+    onEvent: (sessionId: string, event: ConversationEvent, seq: number) => void;
     onChange: () => void;
     /** A session finished, failed or needs an answer. */
     onAttention: (session: StoredSession, message: string) => void;
 }
+
+/** What an approval shows at most. */
+const MAX_DETAIL = 100_000;
+
+/** Others hold whole messages again, with their images. */
+const isShown = ({ type, message }: Record<string, any>) =>
+    type === "message_start"
+        ? message?.role === "assistant"
+        : !["agent_end", "turn_end"].includes(type as string);
 
 export class Sessions {
     private readonly running = new Map<string, Running>();
@@ -169,6 +178,9 @@ export class Sessions {
         return this.openSideChat(id);
     }
 
+    /** How many events there were, of all sessions. */
+    seq = 0;
+
     /** Sends a message; one sent during a run reaches the agent mid-run. */
     async send(id: string, message: string): Promise<void> {
         const session = this.get(id);
@@ -204,7 +216,11 @@ export class Sessions {
             await agent.send(promptOf(id, message));
         } catch (error) {
             // During a run, only this message failed.
-            if (!busy) this.fail(id, (error as Error).message);
+            if (!busy) {
+                // Nothing would end it: it isn't at work, nor just done.
+                this.close(id);
+                this.fail(id, (error as Error).message);
+            }
             throw error;
         }
     }
@@ -298,7 +314,14 @@ export class Sessions {
         question,
         signal,
     }: Question): Promise<Omit<Answer, "mark">> {
-        const mark = markOf(title, detail);
+        // Cut, it could hide what the user would allow.
+        if (detail.length > MAX_DETAIL)
+            return Promise.reject(
+                new Error(
+                    "This is too long for the user to review: do it in smaller parts.",
+                ),
+            );
+        const mark = markOf(question ? "question" : "approval", title, detail);
         const known = this.decide(session.id, key, mark);
         if (known !== null) {
             if (known.allowed)
@@ -319,7 +342,7 @@ export class Sessions {
                 id,
                 sessionId: session.id,
                 title,
-                detail: detail.slice(0, 10_000),
+                detail,
                 key,
                 mark,
                 first: first ?? false,
@@ -814,7 +837,7 @@ export class Sessions {
         });
         if (state.sessionFile)
             store.updateSession(session.id, {
-                piFile: place.sessionFile(state.sessionFile),
+                piFile: place.sessionFile(state.sessionFile, session.id),
             });
         return running;
     }
@@ -852,7 +875,7 @@ export class Sessions {
                 content: event.result?.content ?? [],
                 isError: Boolean(event.isError),
             };
-        this.push(id, event as ConversationEvent);
+        if (isShown(event)) this.push(id, event as ConversationEvent);
         if (event.type !== "agent_settled") return;
         this.decided.delete(id);
 
@@ -895,7 +918,7 @@ export class Sessions {
             id,
             reduceConversation(this.conversation(id), event),
         );
-        this.options.onEvent(id, event);
+        this.options.onEvent(id, event, ++this.seq);
     }
 
     private get(id: string): StoredSession {

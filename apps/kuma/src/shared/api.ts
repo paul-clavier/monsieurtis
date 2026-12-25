@@ -83,7 +83,8 @@ export interface KumaApi {
         >,
     ) => void;
     deleteSession: (id: string) => Promise<void>;
-    openSession: (id: string) => Conversation;
+    /** With the number of the last event that is in it. */
+    openSession: (id: string) => Conversation & { seq?: number };
     sendMessage: (
         id: string,
         text: string,
@@ -211,7 +212,17 @@ export type Command =
 
 export type PushMessage =
     | { type: "changed"; topics: Topic[] }
-    | { type: "conversation"; sessionId: string; event: ConversationEvent }
+    | {
+          type: "conversation";
+          sessionId: string;
+          event: ConversationEvent;
+          /** Its number: they go up. */
+          seq?: number;
+      }
+    /** From the server, now and then: the connection still works. */
+    | { type: "alive" }
+    /** Events of the server's sessions may have been missed. */
+    | { type: "reconnected" }
     | { type: "command"; command: Command }
     /** `data` is null once the shell has ended. */
     | { type: "terminal"; sessionId: string; data: string | null }

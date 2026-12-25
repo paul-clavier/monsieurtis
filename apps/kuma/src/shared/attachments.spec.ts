@@ -14,6 +14,13 @@ it("finds the files of a message again", () => {
         files: ["/x"],
     });
     expect(withFiles("Look", [])).toBe("Look");
+    // As Pi leaves it when it made an image smaller.
+    expect(
+        splitFiles(
+            `${message}\n[Image: original 3000x2000, displayed at 2000x1333. Multiply coordinates by 1.50 to map to original image.]`,
+        ).files,
+    ).toHaveLength(2);
+    expect(splitFiles(`${message}\nand more`).files).toEqual([]);
 });
 
 it("reads tables", () => {

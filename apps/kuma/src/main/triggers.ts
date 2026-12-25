@@ -1,5 +1,5 @@
 import { nextTime } from "#shared/schedule";
-import type { Trigger, TriggerInput } from "#shared/types";
+import type { RunStatus, Trigger, TriggerInput } from "#shared/types";
 import { webhookUrl } from "#shared/webhook";
 import { randomBytes } from "node:crypto";
 import type { IncomingMessage, ServerResponse } from "node:http";
@@ -11,6 +11,8 @@ const MAX_PAYLOAD = 256 * 1024;
 const MAX_SHOWN = 12_000;
 const TICK_MS = 15_000;
 /** Calls remembered, to start one that comes again only once. */
+/** Sessions of one webhook at the same time. */
+const MAX_RUNNING = 5;
 const MAX_DELIVERIES = 500;
 
 /**
@@ -67,11 +69,18 @@ export class Triggers {
             trigger: StoredTrigger,
             prompt: string,
         ) => string,
-        private readonly isRunning: (triggerId: string) => boolean,
+        /** What its sessions do. */
+        private readonly statuses: (triggerId: string) => RunStatus[],
         private readonly changed: () => void,
         /** Where webhooks are called: only on the server. */
         private readonly url: string | null = null,
     ) {}
+
+    private isRunning(id: string) {
+        return this.statuses(id).some(
+            (s) => s === "running" || s === "waiting",
+        );
+    }
 
     /** Runs the routines from now on. A server has another clock: `due`. */
     watch() {
@@ -100,14 +109,15 @@ export class Triggers {
         if (request.method !== "POST") return reply(405, { error: "Use POST" });
         const delivery = request.headers["x-kuma-delivery"];
         readBody(request, MAX_PAYLOAD).then(
-            (body) =>
-                reply(202, {
-                    session: this.fireOnce(
-                        trigger,
-                        body.toString("utf8"),
-                        typeof delivery === "string" ? delivery : null,
-                    ),
-                }),
+            (body) => {
+                const session = this.fireOnce(
+                    trigger,
+                    body.toString("utf8"),
+                    typeof delivery === "string" ? delivery : null,
+                );
+                if (session) reply(202, { session });
+                else reply(429, { error: "Too many sessions are running" });
+            },
             () => reply(413, { error: "Too large" }),
         );
     }
@@ -202,15 +212,22 @@ export class Triggers {
         return true;
     }
 
-    /** A call is sent again when its answer didn't arrive. */
+    /**
+     * A call is sent again when its answer didn't arrive. Null: it has too many
+     * sessions running, which are paid for by the second.
+     */
     private fireOnce(
         trigger: StoredTrigger,
         payload: string | null,
         delivery: string | null,
-    ): string {
+    ): string | null {
         const key = `${trigger.id} ${delivery}`;
         const earlier = delivery && this.deliveries.get(key);
         if (earlier) return earlier;
+        const running = this.statuses(trigger.id).filter(
+            (s) => s === "running",
+        );
+        if (running.length >= MAX_RUNNING) return null;
         const session = this.fire(trigger, payload);
         if (delivery) this.deliveries.set(key, session);
         if (this.deliveries.size > MAX_DELIVERIES)

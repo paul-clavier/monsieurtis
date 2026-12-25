@@ -15,7 +15,7 @@ import { basename, join } from "node:path";
 import type { WebSocket } from "ws";
 import { WebSocketServer } from "ws";
 import { createApi } from "../main/app-api";
-import { readAttachments } from "../main/attachments";
+import { attachmentNames, readAttachments } from "../main/attachments";
 import { readBody } from "../main/bridge";
 import { createCipher } from "../main/cipher";
 import { createCore } from "../main/core";
@@ -23,11 +23,16 @@ import { createFolders, paths } from "../main/paths";
 import type { StoredSession } from "../main/store";
 import { Clock } from "./clock";
 import { httpMachines } from "./machines";
-import { Sandboxes } from "./sandboxes";
+import { isSessionFile, Sandboxes } from "./sandboxes";
 
 const CLOCK = "clock";
 /** Files that come with a message, in base64. */
 const MAX_BODY = 40 * 1024 * 1024;
+/** What a window is behind by, before it misses some of a terminal. */
+const MAX_UNSENT = 8 * 1024 * 1024;
+/** Nobody reads at the other end. */
+const MAX_LOST = 100 * 1024 * 1024;
+const ALIVE_MS = 20_000;
 /** Sandboxes are paid for by the second. */
 const KEEP_WARM_MS = 60_000;
 /** Then a session waits for the user without its sandbox. */
@@ -105,8 +110,21 @@ const main = async () => {
     const windows = new Set<WebSocket>();
     const push = (message: PushMessage) => {
         const text = JSON.stringify(message);
-        for (const window of windows) window.send(text);
+        for (const window of windows)
+            // A slow connection doesn't fill the memory with what is printed.
+            if (
+                message.type !== "terminal" ||
+                message.data === null ||
+                window.bufferedAmount < MAX_UNSENT
+            )
+                window.send(text);
     };
+    // A computer that slept, or lost its network, sees that it stopped.
+    setInterval(() => {
+        for (const window of windows)
+            if (window.bufferedAmount > MAX_LOST) window.terminate();
+        push({ type: "alive" });
+    }, ALIVE_MS).unref();
     const notHere = () =>
         Promise.reject(new Error("Do this in the app on your computer"));
 
@@ -148,8 +166,8 @@ const main = async () => {
         mockKeychain: false,
         openExternal: notHere,
         changed,
-        onEvent: (sessionId, event) =>
-            push({ type: "conversation", sessionId, event }),
+        onEvent: (sessionId, event, seq) =>
+            push({ type: "conversation", sessionId, event, seq }),
         onAttention: () => undefined,
         keepWarmMs: KEEP_WARM_MS,
         parkMs: Number(process.env.KUMA_PARK_MS ?? PARK_MS),
@@ -160,7 +178,7 @@ const main = async () => {
                 url: `${publicUrl.replace(/^http/, "ws")}/sandbox`,
                 bridge: bridgeUrl,
                 sessions: paths.sessions,
-                attachments: readAttachments,
+                attachments: { names: attachmentNames, read: readAttachments },
                 onTerminal: (sessionId, data) =>
                     push({ type: "terminal", sessionId, data }),
             });
@@ -171,7 +189,13 @@ const main = async () => {
                 bridgeUrl: () => BRIDGE_URL,
                 folder: () => SANDBOX.work,
                 env: () => ({}),
-                sessionFile: (file) => join(paths.sessions, basename(file)),
+                sessionFile: (file, id) => {
+                    const name = basename(file);
+                    // The sandbox says it: never another session's.
+                    if (!isSessionFile(name, id))
+                        throw new Error("Unexpected file from the sandbox");
+                    return join(paths.sessions, name);
+                },
                 launch: (session, { args, env, token }, handlers) =>
                     sandboxes.launch(
                         session,
@@ -327,7 +351,9 @@ const main = async () => {
         maxPayload: 100 * 1024 * 1024,
     });
     server.on("upgrade", (request, socket, head) => {
-        const { pathname } = new URL(request.url ?? "/", publicUrl);
+        // Nothing else listens to it here, and an error would end the server.
+        socket.on("error", () => socket.destroy());
+        const [pathname] = (request.url ?? "/").split("?");
         const forWindow = pathname === "/events" && isUser(request);
         const pass = pathname === "/sandbox" ? bearer(request) : undefined;
         if (!forWindow && !sandboxes.expects(pass))
@@ -340,10 +366,14 @@ const main = async () => {
             windows.add(connected);
             // What is typed comes this way: it is quicker, and in order.
             connected.on("message", (data: Buffer) => {
-                const { method, args } = JSON.parse(data.toString()) as {
-                    method?: string;
-                    args: unknown[];
-                };
+                let typed: { method?: string; args: unknown[] };
+                try {
+                    typed = JSON.parse(data.toString()) as typeof typed;
+                } catch {
+                    return;
+                }
+                const { method, args } = typed;
+                if (!Array.isArray(args) || typeof args[0] !== "string") return;
                 if (method === "writeTerminal")
                     api.writeTerminal(
                         ...(args as Parameters<typeof api.writeTerminal>),

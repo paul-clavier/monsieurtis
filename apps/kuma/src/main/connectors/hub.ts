@@ -12,6 +12,7 @@ import {
     toVariables,
     writeLocalTool,
 } from "#shared/local-tools";
+import { AS_AGENT } from "#shared/sandbox-protocol";
 import type {
     Approval,
     ArtefactContent,
@@ -23,17 +24,18 @@ import type {
 } from "#shared/types";
 import { randomUUID } from "node:crypto";
 import { writeFileSync } from "node:fs";
-import { basename, isAbsolute, join, resolve } from "node:path";
+import { basename, join } from "node:path";
 import { attachmentsOf } from "../attachments";
 import {
     decideFile,
     hasSkill,
     isInside,
+    namedPath,
     realPath,
     sideChatProfile,
 } from "../grants";
-import { protectedPaths } from "../laptop-logins";
-import { expandHome, paths } from "../paths";
+import { protectedPaths, startupPaths } from "../laptop-logins";
+import { paths } from "../paths";
 import { sandboxProfile, sandboxShell } from "../sandbox";
 import type { Skills } from "../skills";
 import type { Store, StoredSession } from "../store";
@@ -62,6 +64,13 @@ export interface Question {
     signal: AbortSignal;
 }
 
+/** Allowed, unless there is an error. */
+export interface Verdict {
+    error?: string;
+    /** For a file tool: what to open, whatever name was asked for. */
+    path?: string;
+}
+
 export type Ask = (question: Question) => Promise<boolean>;
 
 /** What the user answers, or null when they'd rather not. */
@@ -72,6 +81,9 @@ export type AskUser = (
 
 /** What an approval shows: past this, the user would not see it all. */
 const MAX_REVIEW = 10_000;
+
+/** Of an artefact, what fits in a model's context. */
+const MAX_ARTEFACT_READ = 200_000;
 
 const DENIED = "The user declined this. Don't try it another way.";
 
@@ -84,19 +96,6 @@ export interface App {
 
 /** Above this, tools of MCP servers are searched: some models take 128 at most. */
 const MAX_DECLARED_MCP_TOOLS = 20;
-
-/**
- * In a sandbox, commands run as a user of their own: they can write in the
- * session's folder, and look into neither Pi nor what it was started with.
- */
-const SANDBOX_SHELL = [
-    "setpriv",
-    "--reuid=agent",
-    "--regid=agent",
-    "--init-groups",
-    "--no-new-privs",
-    "--inh-caps=-all",
-];
 
 const FILE_TOOLS: Record<string, "read" | "change"> = {
     read: "read",
@@ -329,20 +328,21 @@ export class ConnectorHub {
         return tool.run(args, context);
     }
 
-    /** Decides for a tool Pi runs itself. Returns why not, or null. */
+    /** Decides for a tool Pi runs itself. */
     async authorize(
         name: string,
         args: Record<string, unknown>,
         { session, folder, signal }: ToolContext,
-    ): Promise<string | null> {
+    ): Promise<Verdict> {
         const profile = this.profile(session);
 
         if (name === "bash") {
             const mode = this.terminalMode(profile);
-            if (mode === "off") return "Not allowed in this profile.";
+            if (mode === "off")
+                return { error: "Not allowed in this profile." };
             // The profile may have changed since the session started.
             this.shell(session, profile);
-            if (mode === "on") return null;
+            if (mode === "on") return {};
             const allowed = await this.ask({
                 session,
                 title: "Run a command",
@@ -351,22 +351,23 @@ export class ConnectorHub {
                 first: true,
                 signal,
             });
-            return allowed ? null : DENIED;
+            return allowed ? {} : { error: DENIED };
         }
 
         // It only looks among the tools the profile grants.
-        if (name === "tool_search") return null;
+        if (name === "tool_search") return {};
         const grant = FILE_TOOLS[name];
-        if (!grant) return "Unknown tool.";
+        if (!grant) return { error: "Unknown tool." };
         // The whole sandbox is the session's: there is nothing to ask about.
         if (this.options.sandboxes)
             return modeOf(profile, FILES, grant) === "off"
-                ? "Not allowed in this profile."
-                : null;
-        const given = expandHome(String(args.path ?? ".").replace(/^@/, ""));
+                ? { error: "Not allowed in this profile." }
+                : {};
         const realFolder = realPath(folder);
-        const path = realPath(
-            isAbsolute(given) ? given : resolve(realFolder, given),
+        const path = namedPath(
+            String(args.path ?? "."),
+            realFolder,
+            name !== "write",
         );
         // What the user gave the session is the session's to read.
         if (
@@ -377,17 +378,20 @@ export class ConnectorHub {
                 path,
             )
         )
-            return null;
+            return { path };
         const outcome = decideFile({
             mode: modeOf(profile, FILES, grant),
             path,
             folder: realFolder,
             ownFolder: session.folder === null,
             protectedPaths: protectedPaths().map(realPath),
+            ...(grant === "change"
+                ? { startupPaths: startupPaths().map(realPath) }
+                : {}),
             recursive: name === "grep" || name === "find",
         });
-        if (outcome.decision === "deny") return outcome.reason;
-        if (outcome.decision === "allow") return null;
+        if (outcome.decision === "deny") return { error: outcome.reason };
+        if (outcome.decision === "allow") return { path };
         const inside = isInside(realFolder, path);
         const diff = diffOfCall(name, args);
         const allowed = await this.ask({
@@ -406,7 +410,7 @@ export class ConnectorHub {
             first: true,
             signal,
         });
-        return allowed ? null : DENIED;
+        return allowed ? { path } : { error: DENIED };
     }
 
     // ---- terminal ----------------------------------------------------------
@@ -442,7 +446,7 @@ export class ConnectorHub {
     private shell(session: StoredSession, profile: Profile): string[] | null {
         if (this.terminalMode(profile) === "off") return null;
         return this.options.sandboxes
-            ? SANDBOX_SHELL
+            ? AS_AGENT
             : sandboxShell(this.writeSandbox(session, profile));
     }
 
@@ -453,6 +457,7 @@ export class ConnectorHub {
             file,
             sandboxProfile({
                 protectedPaths: protectedPaths().map(realPath),
+                startupPaths: startupPaths().map(realPath),
                 readablePaths: [
                     realPath(paths.skills),
                     realPath(gitConfig),
@@ -587,7 +592,9 @@ export class ConnectorHub {
                             kind,
                             content: html.startsWith("data:")
                                 ? "(not text)"
-                                : html,
+                                : html.length > MAX_ARTEFACT_READ
+                                  ? `${html.slice(0, MAX_ARTEFACT_READ)}\n[cut: ${html.length - MAX_ARTEFACT_READ} more characters]`
+                                  : html,
                             state: state
                                 ? (JSON.parse(state) as unknown)
                                 : null,
@@ -606,9 +613,13 @@ export class ConnectorHub {
         if (kind && !ARTEFACT_KINDS.includes(kind))
             throw new Error("Unknown kind");
         if (args.file) {
-            const path = String(args.file);
-            const refused = await this.authorize("read", { path }, context);
-            if (refused !== null) throw new Error(refused);
+            const asked = String(args.file);
+            const { error, path = asked } = await this.authorize(
+                "read",
+                { path: asked },
+                context,
+            );
+            if (error) throw new Error(error);
             const data = await this.options.readFile(context.session, path);
             const known = kindOfFile(path);
             if (known.type)

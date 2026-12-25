@@ -190,8 +190,8 @@ const start = async () => {
         mockKeychain,
         openExternal: (url) => shell.openExternal(url),
         changed,
-        onEvent: (sessionId, event) =>
-            push({ type: "conversation", sessionId, event }),
+        onEvent: (sessionId, event, seq) =>
+            push({ type: "conversation", sessionId, event, seq }),
         onAttention: (session, message) => {
             if (window?.isFocused()) return;
             const notification = new Notification({

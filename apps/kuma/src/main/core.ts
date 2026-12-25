@@ -34,7 +34,7 @@ export interface CoreOptions {
     mockKeychain: boolean;
     openExternal: (url: string) => Promise<void>;
     changed: (...topics: Topic[]) => void;
-    onEvent: (sessionId: string, event: ConversationEvent) => void;
+    onEvent: (sessionId: string, event: ConversationEvent, seq: number) => void;
     /** A session finished, failed or needs an answer. */
     onAttention: (session: StoredSession, message: string) => void;
     place: (parts: {
@@ -204,11 +204,8 @@ export const createCore = async (options: CoreOptions) => {
         (triggerId) =>
             store
                 .sessions()
-                .some(
-                    (s) =>
-                        s.triggerId === triggerId &&
-                        ["running", "waiting"].includes(sessions.status(s.id)),
-                ),
+                .filter((s) => s.triggerId === triggerId)
+                .map((s) => sessions.status(s.id)),
         () => changed("triggers"),
         options.webhooks,
     );

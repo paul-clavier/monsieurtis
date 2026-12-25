@@ -250,7 +250,10 @@ export const createApi = (app: {
             sessions.remove(id);
             changed("sessions", "artefacts");
         },
-        openSession: (id) => sessions.conversation(id),
+        openSession: (id) => ({
+            ...sessions.conversation(id),
+            seq: sessions.seq,
+        }),
         sendMessage: async (id, text, files = []) =>
             sessions.send(id, given(id, text, files)),
         stopSession: (id) => sessions.stop(id),

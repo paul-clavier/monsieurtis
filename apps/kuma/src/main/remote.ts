@@ -20,6 +20,9 @@ import { checkName } from "./triggers";
 
 const SECRET = "remote";
 const RETRY_MS = 5000;
+const MAX_RETRY_MS = 60_000;
+/** The server says something every 20 s. */
+const SILENCE_MS = 65_000;
 /** The server may have to wake up. */
 const CALL_MS = 90_000;
 /** Watching keeps the server awake, which is paid for. */
@@ -42,6 +45,7 @@ export class Remote {
     private current: RemoteState = { status: "none", error: null };
     private socket: WebSocket | null = null;
     private idle: NodeJS.Timeout | null = null;
+    private again: NodeJS.Timeout | null = null;
     private sentSetup = "";
     private setupTimer: NodeJS.Timeout | null = null;
     private lookedAt = 0;
@@ -153,6 +157,7 @@ export class Remote {
     close() {
         if (this.setupTimer) clearTimeout(this.setupTimer);
         if (this.idle) clearTimeout(this.idle);
+        if (this.again) clearTimeout(this.again);
         const { socket } = this;
         this.socket = null;
         socket?.close();
@@ -180,20 +185,40 @@ export class Remote {
             { headers: { Authorization: `Bearer ${access.key}` } },
         );
         this.socket = socket;
-        socket.on("message", (data: Buffer) =>
-            this.receive(JSON.parse(data.toString()) as PushMessage),
-        );
+        let silence: NodeJS.Timeout | null = null;
+        socket.on("open", () => this.options.push({ type: "reconnected" }));
+        socket.on("message", (data: Buffer) => {
+            const message = JSON.parse(data.toString()) as PushMessage;
+            // One of before doesn't say it.
+            if (message.type === "alive")
+                silence ??= setTimeout(
+                    () => socket.terminate(),
+                    SILENCE_MS,
+                ).unref();
+            silence?.refresh();
+            this.receive(message);
+        });
         socket.on("error", () => undefined);
         socket.on("close", () => {
+            if (silence) clearTimeout(silence);
             if (this.socket !== socket) return;
             this.socket = null;
             for (const sessionId of this.terminals)
                 this.options.push({ type: "terminal", sessionId, data: null });
             this.terminals.clear();
-            setTimeout(() => {
-                if (!this.socket && this.busy) void this.connect();
-            }, RETRY_MS).unref();
+            this.retry(RETRY_MS);
         });
+    }
+
+    /** Until it is back, or nothing runs there. */
+    private retry(ms: number) {
+        if (this.again) clearTimeout(this.again);
+        this.again = setTimeout(() => {
+            if (this.socket || !this.busy) return;
+            void this.connect().then(() => {
+                if (!this.socket) this.retry(Math.min(ms * 2, MAX_RETRY_MS));
+            });
+        }, ms).unref();
     }
 
     private receive(message: PushMessage) {

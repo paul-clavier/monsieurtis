@@ -25,6 +25,7 @@ import {
     WrenchIcon,
     XIcon,
 } from "lucide-react";
+import { useMemo } from "react";
 import { iconOf } from "./artefact-frame";
 import { DiffView } from "./diff-view";
 import { Mark } from "./rows";
@@ -174,7 +175,8 @@ export const ToolCall = ({ tool }: { tool: ToolBlock }) => {
 };
 
 const CallDetail = ({ tool }: { tool: ToolBlock }) => {
-    const diff = diffOfCall(tool.name, tool.args);
+    const { name, args } = tool;
+    const diff = useMemo(() => diffOfCall(name, args), [name, args]);
     if (diff !== null)
         return (
             <div className="mt-1.5 flex flex-col gap-2">

@@ -7,6 +7,8 @@
 import { MAX_FILE } from "#shared/attachments";
 import type { FromSandbox, Task, ToSandbox } from "#shared/sandbox-protocol";
 import {
+    agentEnv,
+    AS_AGENT,
     assemble,
     BRIDGE_TOKEN,
     BRIDGE_URL,
@@ -31,7 +33,7 @@ import {
 import type { ServerResponse } from "node:http";
 import { createServer } from "node:http";
 import type { AddressInfo } from "node:net";
-import { dirname, join, resolve as resolvePath } from "node:path";
+import { basename, dirname, join, resolve as resolvePath } from "node:path";
 import { StringDecoder } from "node:string_decoder";
 import { readDiff, readWorkspace } from "../main/changes";
 
@@ -41,6 +43,7 @@ const SAVE_MS = 300;
 const PING_MS = 20_000;
 const PART = 512 * 1024;
 const MAX_BODY = 50 * 1024 * 1024;
+const MAX_UNSENT = 1024 * 1024;
 
 // Shared with the commands' user, through the folder's group.
 process.umask(0o002);
@@ -156,6 +159,17 @@ const start = (
         if (dirname(path) === SANDBOX.sessions)
             sent.set(path.slice(SANDBOX.sessions.length + 1), content.length);
     }
+    // Where Pi looks for them first. They are the agent's too, and get nothing
+    // of what Pi was started with.
+    const programs = join(SANDBOX.pi, "bin");
+    mkdirSync(programs, { recursive: true });
+    const programEnv = Object.entries(AGENT_ENV).map(([k, v]) => `${k}='${v}'`);
+    for (const name of ["rg", "fd"])
+        writeFileSync(
+            join(programs, name),
+            `#!/bin/sh\nexec env -i ${programEnv.join(" ")} ${AS_AGENT.join(" ")} ${name} "$@"\n`,
+            { mode: 0o700 },
+        );
     pi = spawn(process.execPath, [PI, ...args], {
         cwd: SANDBOX.work,
         env: {
@@ -163,6 +177,7 @@ const start = (
             LANG: "C.UTF-8",
             PATH: process.env.PATH,
             USER: "agent",
+            KUMA_SANDBOX: "1",
             ...Object.fromEntries(
                 Object.entries(env).map(([name, value]) => [name, own(value)]),
             ),
@@ -191,30 +206,21 @@ const stop = () => {
 
 // ---- what the user looks at ------------------------------------------------
 
-/** Runs a program as the user that the model's commands run as. */
-const AS_AGENT = [
-    "--reuid=agent",
-    "--regid=agent",
-    "--init-groups",
-    "--no-new-privs",
-    "--inh-caps=-all",
-];
-const AGENT_ENV = {
-    HOME: SANDBOX.home,
-    LANG: "C.UTF-8",
-    PATH: process.env.PATH,
-    USER: "agent",
-};
+const AGENT_ENV = agentEnv(process.env.PATH);
 
 const asAgent = (
     cwd: string,
     args: string[],
-    maxBuffer = 32 * 1024 * 1024,
+    {
+        maxBuffer = 32 * 1024 * 1024,
+        input,
+    }: { maxBuffer?: number; input?: Buffer } = {},
 ): Promise<Buffer> =>
-    new Promise((resolve, reject) =>
-        execFile(
-            "setpriv",
-            [...AS_AGENT, ...args],
+    new Promise((resolve, reject) => {
+        const [program, ...rest] = [...AS_AGENT, ...args];
+        const child = execFile(
+            program!,
+            rest,
             { cwd, env: AGENT_ENV, encoding: "buffer", maxBuffer },
             (error, stdout, stderr) =>
                 error
@@ -222,8 +228,10 @@ const asAgent = (
                           new Error(stderr.toString().trim() || error.message),
                       )
                     : resolve(stdout),
-        ),
-    );
+        );
+        child.stdin!.on("error", () => undefined);
+        child.stdin!.end(input);
+    });
 
 const git = async (folder: string, args: string[]) =>
     (await asAgent(folder, ["git", ...args])).toString();
@@ -264,7 +272,7 @@ const perform = async (task: Task): Promise<unknown> => {
                 await asAgent(
                     SANDBOX.work,
                     ["cat", "--", resolvePath(SANDBOX.work, task.path)],
-                    MAX_FILE,
+                    { maxBuffer: MAX_FILE },
                 )
             ).toString("base64");
     }
@@ -304,7 +312,7 @@ const openTerminal = (columns: number, rows: number) => {
         "tty",
         `stty sane ${sizeOf(columns, rows).join(" ")}`,
         'chown agent "$(tty)"',
-        `exec setpriv ${AS_AGENT.join(" ")} bash -i`,
+        `exec ${AS_AGENT.join(" ")} bash -i`,
     ].join("; ");
     const shell = spawn("script", ["-qfec", command, "/dev/null"], {
         cwd: SANDBOX.work,
@@ -327,6 +335,15 @@ const openTerminal = (columns: number, rows: number) => {
             applySize();
         }
         if (data && terminal === shell) say({ type: "terminal", data });
+        // It prints faster than it can be sent.
+        if (socket.bufferedAmount < MAX_UNSENT || shell.stdout.isPaused())
+            return;
+        shell.stdout.pause();
+        const waiting = setInterval(() => {
+            if (socket.bufferedAmount > MAX_UNSENT / 2) return;
+            clearInterval(waiting);
+            shell.stdout.resume();
+        }, 50);
     });
     shell.stdin.on("error", () => undefined);
     const over = () => {
@@ -338,20 +355,48 @@ const openTerminal = (columns: number, rows: number) => {
     shell.on("close", over);
 };
 
-const attach = (files: Record<string, string>) => {
-    if (Object.keys(files).length === 0) return;
-    mkdirSync(SANDBOX.attachments, { recursive: true });
-    for (const [name, data] of Object.entries(files)) {
-        const file = join(SANDBOX.attachments, name);
-        // The agent may have changed it since.
-        if (!existsSync(file)) writeFileSync(file, Buffer.from(data, "base64"));
+const attachmentAt = (name: string) =>
+    join(SANDBOX.attachments, basename(name));
+
+/** Settled once the files that were asked for are there. */
+let attached = Promise.resolve();
+let onAttached: (() => void) | null = null;
+
+/** The agent may have changed those that are there: they are left alone. */
+const askFor = (names: string[]) => {
+    const missing = names.filter((name) => !existsSync(attachmentAt(name)));
+    if (missing.length === 0) return;
+    attached = new Promise((resolve) => (onAttached = resolve));
+    say({ type: "want", names: missing });
+};
+
+/** As the agent: what is in its folder may lead anywhere. */
+const attach = async (files: Record<string, string>) => {
+    const done = onAttached;
+    try {
+        await asAgent(SANDBOX.work, ["mkdir", "-p", SANDBOX.attachments]);
+        for (const [name, data] of Object.entries(files))
+            await asAgent(
+                SANDBOX.work,
+                [
+                    "sh",
+                    "-c",
+                    'set -C; cat > "$1"',
+                    "attach",
+                    attachmentAt(name),
+                ],
+                { input: Buffer.from(data, "base64") },
+            );
+    } catch (error) {
+        say({ type: "errors", text: `${(error as Error).message}\n` });
     }
+    done?.();
 };
 
 const receive = (message: ToSandbox) => {
     switch (message.type) {
         case "start":
-            return void listening.then(() =>
+            return void Promise.all([listening, attached]).then(() =>
                 start((bridge.address() as AddressInfo).port, message),
             );
         case "input":
@@ -361,7 +406,9 @@ const receive = (message: ToSandbox) => {
         case "stop":
             return stop();
         case "attach":
-            return attach(message.files);
+            return void attach(message.files);
+        case "attachments":
+            return askFor(message.names);
         case "terminal":
             return openTerminal(message.columns, message.rows);
         case "terminal-input":

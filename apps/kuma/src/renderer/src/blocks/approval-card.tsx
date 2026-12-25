@@ -13,9 +13,16 @@ import { CheckIcon, HandIcon, MessageCircleQuestionIcon } from "lucide-react";
 import { useState } from "react";
 import { DiffView } from "./diff-view";
 
+/** Characters that show a text in another order than it runs, or not at all. */
+const HIDDEN = /(?![\n\t])[\p{Cc}\p{Cf}]/gu;
+
+const plain = (text: string) =>
+    text.replace(HIDDEN, (c) => `\\u{${c.codePointAt(0)!.toString(16)}}`);
+
 export const ApprovalCard = ({ approval }: { approval: Approval }) => {
     const answer = (value: "once" | "session" | "deny") =>
         void act("answerApproval", approval.id, value);
+    const detail = plain(approval.detail);
     return (
         <Card className="gap-3 border-attention/60 py-4 shadow-none">
             <CardHeader className="px-4">
@@ -31,10 +38,10 @@ export const ApprovalCard = ({ approval }: { approval: Approval }) => {
             {approval.detail && (
                 <CardContent className="px-4">
                     {approval.diff ? (
-                        <DiffView text={approval.detail} className="max-h-80" />
+                        <DiffView text={detail} className="max-h-80" />
                     ) : (
-                        <pre className="selectable max-h-60 overflow-auto rounded-md bg-muted p-3 font-mono text-xs whitespace-pre-wrap">
-                            {approval.detail}
+                        <pre className="selectable max-h-60 overflow-auto rounded-md bg-muted p-3 font-mono text-xs break-all whitespace-pre-wrap">
+                            {detail}
                         </pre>
                     )}
                 </CardContent>

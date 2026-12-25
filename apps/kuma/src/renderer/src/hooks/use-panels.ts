@@ -14,7 +14,7 @@ const CLOSED: Panels = {
 const key = (id: string) => `panels:${id}`;
 
 /** Which panels are open next to a session: kept for each one. */
-export const usePanels = (id: string) => {
+export const usePanels = (id: string, remote: boolean) => {
     const [panels, setPanels] = useState<Panels>(() => ({
         ...CLOSED,
         environment: window.innerWidth >= WIDE,
@@ -23,8 +23,16 @@ export const usePanels = (id: string) => {
         ) as Partial<Panels>),
     }));
 
+    /** A remote one starts a sandbox, which is paid for: only when asked. */
+    const [asked, setAsked] = useState(false);
+    const shown = {
+        ...panels,
+        terminal: panels.terminal && (!remote || asked),
+    };
+
     const toggle = (name: PanelName) => {
-        const next = { ...panels, [name]: !panels[name] };
+        if (name === "terminal") setAsked(true);
+        const next = { ...panels, [name]: !shown[name] };
         setPanels(next);
         localStorage.setItem(key(id), JSON.stringify(next));
     };
@@ -41,5 +49,5 @@ export const usePanels = (id: string) => {
             }),
         [],
     );
-    return { panels, toggle };
+    return { panels: shown, toggle };
 };

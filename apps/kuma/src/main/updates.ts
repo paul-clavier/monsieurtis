@@ -6,8 +6,8 @@
 import type { ReleaseState } from "#shared/types";
 import { execFile, spawn } from "node:child_process";
 import { createHash } from "node:crypto";
-import { accessSync, constants, mkdirSync, rmSync } from "node:fs";
-import { open } from "node:fs/promises";
+import { accessSync, constants, mkdirSync, mkdtempSync, rmSync } from "node:fs";
+import { open, rm } from "node:fs/promises";
 import { dirname, join } from "node:path";
 import { promisify } from "node:util";
 
@@ -120,13 +120,15 @@ export class Updates {
             throw new Error("Move Kuma to your Applications folder first");
         }
         this.become({ status: "downloading", error: null });
-        const image = join(folder, "image");
+        mkdirSync(folder, { recursive: true });
+        // Its own each time: an image that stayed mounted is in the way.
+        const work = mkdtempSync(join(folder, "update-"));
+        const image = join(work, "image");
         try {
-            rmSync(folder, { recursive: true, force: true });
-            mkdirSync(image, { recursive: true });
+            mkdirSync(image);
             const from = `${releases}/download/kuma-v${next}`;
             const name = `Kuma-${process.arch}.dmg`;
-            const file = join(folder, name);
+            const file = join(work, name);
             const sums = await fetch(`${from}/SHA256SUMS.txt`);
             if (!sums.ok) throw new Error("The download failed");
             const expected = (await sums.text())
@@ -151,7 +153,13 @@ export class Updates {
                     `${app}.new`,
                 ]);
             } finally {
-                await run("/usr/bin/hdiutil", ["detach", "-quiet", image]);
+                // It is copied: one that stays mounted is no failure.
+                await run("/usr/bin/hdiutil", [
+                    "detach",
+                    "-quiet",
+                    "-force",
+                    image,
+                ]).catch(() => undefined);
             }
             await run("/usr/bin/codesign", [
                 "--verify",
@@ -167,7 +175,9 @@ export class Updates {
             });
             throw error;
         } finally {
-            rmSync(folder, { recursive: true, force: true });
+            await rm(folder, { recursive: true, force: true }).catch(
+                () => undefined,
+            );
         }
     }
 

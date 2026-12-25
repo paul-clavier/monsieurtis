@@ -3,14 +3,14 @@ import { MAX_FILE } from "#shared/attachments";
 import type { Workspace } from "#shared/types";
 import { spawn } from "node:child_process";
 import { existsSync, mkdirSync, rmSync } from "node:fs";
-import { readFile, stat } from "node:fs/promises";
-import { join, resolve } from "node:path";
+import { join } from "node:path";
 import { attachmentsOf } from "./attachments";
 import { terminalEnv } from "./claude-tools";
 import type { ConnectorHub } from "./connectors/hub";
-import { isInside, realPath } from "./grants";
+import { readSurely } from "./file-tools";
+import { isInside, namedPath, realPath } from "./grants";
 import { protectedPaths } from "./laptop-logins";
-import { expandHome, paths } from "./paths";
+import { paths } from "./paths";
 import type { StoredSession } from "./store";
 
 export interface Launch {
@@ -42,7 +42,7 @@ export interface Place {
     folder: (session: StoredSession) => string;
     env: (session: StoredSession) => Record<string, string>;
     /** Where Kuma reads the conversation that Pi keeps in `file`. */
-    sessionFile: (file: string) => string;
+    sessionFile: (file: string, sessionId: string) => string;
     launch: (
         session: StoredSession,
         launch: Launch,
@@ -117,15 +117,13 @@ export const thisComputer = (options: {
         const folder = realPath(
             session.folder ?? join(paths.workspaces, session.id),
         );
-        const file = realPath(resolve(folder, expandHome(path)));
+        const file = namedPath(path, folder, true);
         if (!isInside(folder, file))
             throw new Error("This file isn't in the session's folder");
         const own = !session.folder;
         if (!own && protectedPaths().some((p) => isInside(realPath(p), file)))
             throw new Error("This path holds credentials or Kuma's own data.");
-        if ((await stat(file)).size > MAX_FILE)
-            throw new Error("This file is too large");
-        return readFile(file);
+        return readSurely(file, MAX_FILE);
     },
     remove: (id) => {
         rmSync(join(paths.runtime, `${id}.sb`), { force: true });

@@ -15,6 +15,8 @@ const POLICY = [
     "media-src data: blob:",
     "form-action 'none'",
     "base-uri 'none'",
+    // Whatever frame it is shown in.
+    "sandbox allow-scripts allow-forms allow-modals",
 ].join("; ");
 
 const CLIENT = `<script>

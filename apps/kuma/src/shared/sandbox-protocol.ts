@@ -16,6 +16,27 @@ export const SANDBOX = {
     home: "/home/agent",
 };
 
+/**
+ * Runs a program as the user of the model's commands: they can write in the
+ * session's folder, and look into neither Pi nor what it was started with.
+ */
+export const AS_AGENT = [
+    "setpriv",
+    "--reuid=agent",
+    "--regid=agent",
+    "--init-groups",
+    "--no-new-privs",
+    "--inh-caps=-all",
+];
+
+/** What such a program is given: nothing of Pi's own. */
+export const agentEnv = (path = "/usr/local/bin:/usr/bin:/bin") => ({
+    HOME: SANDBOX.home,
+    LANG: "C.UTF-8",
+    PATH: path,
+    USER: "agent",
+});
+
 /** What the user's window asks about the session's folder. */
 export type Task =
     | { name: "workspace" }
@@ -33,7 +54,9 @@ export type ToSandbox =
     | { type: "input"; text: string }
     /** Pi only: the sandbox ends with its connection. */
     | { type: "stop" }
-    /** Files that the user gave, by name. */
+    /** The names of all the files that the user gave. */
+    | { type: "attachments"; names: string[] }
+    /** Those it asked for, by name. */
     | { type: "attach"; files: Record<string, string> }
     | { type: "terminal"; columns: number; rows: number }
     | { type: "terminal-input"; data: string }
@@ -57,6 +80,8 @@ export type FromSandbox =
     | { type: "session"; name: string; at: number; data: string }
     | { type: "ask"; id: number; path: string; body: string }
     | { type: "ask-cancel"; id: number }
+    /** Attachments that aren't in the session's folder yet. */
+    | { type: "want"; names: string[] }
     /** Pi has ended. */
     | { type: "exit"; reason: string | null }
     /** Null once the shell has ended. */
@@ -65,6 +90,8 @@ export type FromSandbox =
 
 /** Modal carries 2 MiB in one message at most. */
 const PIECE = 1024 * 1024;
+/** No message is longer: the other end may not be itself any more. */
+const MAX_MESSAGE = 100 * 1024 * 1024;
 
 /** A message, in pieces: "+" starts those that others follow, "." the last. */
 export const pieces = (message: ToSandbox | FromSandbox): string[] => {
@@ -82,11 +109,15 @@ export const assemble = <T extends ToSandbox | FromSandbox>(
     onMessage: (message: T) => void,
 ): ((piece: string) => void) => {
     let kept: string[] = [];
+    let size = 0;
     return (piece) => {
         kept.push(piece.slice(1));
+        size += piece.length;
+        if (size > MAX_MESSAGE) throw new Error("This message is too long");
         if (piece.startsWith("+")) return;
         const text = kept.join("");
         kept = [];
+        size = 0;
         onMessage(JSON.parse(text) as T);
     };
 };

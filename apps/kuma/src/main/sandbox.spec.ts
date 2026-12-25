@@ -20,6 +20,7 @@ describe.runIf(process.platform === "darwin")("the terminal's sandbox", () => {
         "profile.sb",
         sandboxProfile({
             protectedPaths: [join(root, "data")],
+            startupPaths: [join(root, "startup")],
             readablePaths: [join(root, "data/skills")],
             allowedPaths: [join(root, "data/workspace")],
         }),

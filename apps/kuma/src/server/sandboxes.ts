@@ -14,6 +14,7 @@ import { randomBytes } from "node:crypto";
 import {
     closeSync,
     existsSync,
+    fstatSync,
     ftruncateSync,
     mkdirSync,
     openSync,
@@ -29,6 +30,8 @@ import type { StoredSession } from "../main/store";
 
 const CONNECT_MS = 60_000;
 const SESSION_FILE = /^[\w.-]+\.jsonl$/;
+export const isSessionFile = (name: string, sessionId: string) =>
+    SESSION_FILE.test(name) && name.includes(sessionId);
 const PATHS = new Set([
     "/openrouter/chat/completions",
     "/session/tools",
@@ -60,9 +63,9 @@ interface Box {
     sessionId: string;
     socket: WebSocket | null;
     /** Made up once connected: they may need what an earlier one saved. */
-    early: (() => ToSandbox)[];
+    early: { agent: Agent | null; message: () => ToSandbox }[];
     agent: Agent | null;
-    terminal: { kept: string; idle: NodeJS.Timeout } | null;
+    terminal: { kept: string; idle: NodeJS.Timeout; typedAt: number } | null;
     tasks: Map<
         number,
         { resolve: (result: unknown) => void; reject: (error: Error) => void }
@@ -76,6 +79,8 @@ interface Box {
 const LINGER_MS = 30_000;
 /** Sandboxes are paid for by the second: a forgotten terminal ends. */
 const TERMINAL_IDLE_MS = 15 * 60_000;
+/** How long what it prints counts as use, after the last key. */
+const TERMINAL_ALONE_MS = 60 * 60_000;
 const TASK_MS = 60_000;
 /** What a terminal shows again when its panel is opened again. */
 const MAX_KEPT = 200_000;
@@ -98,8 +103,14 @@ export class Sandboxes {
             bridge: () => string;
             /** Where the conversations are kept. */
             sessions: string;
-            /** What the user gave a session, in base64, by name. */
-            attachments: (sessionId: string) => Record<string, string>;
+            /** What the user gave a session; read, it is in base64, by name. */
+            attachments: {
+                names: (sessionId: string) => string[];
+                read: (
+                    sessionId: string,
+                    names: string[],
+                ) => Record<string, string>;
+            };
             /** `data` is null once the shell has ended. */
             onTerminal: (sessionId: string, data: string | null) => void;
         },
@@ -164,35 +175,39 @@ export class Sandboxes {
             if (over) return;
             box = this.box(session);
             box.agent = agent;
-            this.say(box, () => ({
-                type: "start",
-                args: input.args,
-                // The token stays here: the runner makes up its own.
-                env: Object.fromEntries(
-                    Object.entries(input.env).map(([name, value]) => [
-                        name,
-                        value.replaceAll(input.token, BRIDGE_TOKEN),
-                    ]),
-                ),
-                files: {
-                    ...Object.fromEntries(
-                        Object.entries(input.files).map(([name, text]) => [
-                            join(SANDBOX.pi, name),
-                            Buffer.from(text).toString("base64"),
+            this.say(
+                box,
+                () => ({
+                    type: "start",
+                    args: input.args,
+                    // The token stays here: the runner makes up its own.
+                    env: Object.fromEntries(
+                        Object.entries(input.env).map(([name, value]) => [
+                            name,
+                            value.replaceAll(input.token, BRIDGE_TOKEN),
                         ]),
                     ),
-                    ...this.conversation(session),
-                },
-            }));
+                    files: {
+                        ...Object.fromEntries(
+                            Object.entries(input.files).map(([name, text]) => [
+                                join(SANDBOX.pi, name),
+                                Buffer.from(text).toString("base64"),
+                            ]),
+                        ),
+                        ...this.conversation(session),
+                    },
+                }),
+                agent,
+            );
             for (const text of early.splice(0))
-                this.say(box, () => ({ type: "input", text }));
+                this.say(box, () => ({ type: "input", text }), agent);
         };
         if (before) void before.then(start);
         else start();
 
         return {
             write: (text) => {
-                if (box) this.say(box, () => ({ type: "input", text }));
+                if (box) this.say(box, () => ({ type: "input", text }), agent);
                 else early.push(text);
             },
             kill: () => {
@@ -220,11 +235,14 @@ export class Sandboxes {
     /** Gives a running sandbox the files that came since it started. */
     deliver(sessionId: string) {
         const box = this.boxes.get(sessionId);
-        if (box?.socket)
-            this.say(box, () => ({
-                type: "attach",
-                files: this.options.attachments(sessionId),
-            }));
+        if (box?.socket) this.offer(box);
+    }
+
+    /** It asks for those that it doesn't have. */
+    private offer(box: Box) {
+        const names = this.options.attachments.names(box.sessionId);
+        if (names.length > 0)
+            this.say(box, () => ({ type: "attachments", names }));
     }
 
     // ---- the user's panels -------------------------------------------------------
@@ -266,6 +284,7 @@ export class Sandboxes {
         }
         box.terminal = {
             kept: "",
+            typedAt: Date.now(),
             idle: setTimeout(
                 () => this.closeTerminal(session.id),
                 TERMINAL_IDLE_MS,
@@ -278,6 +297,7 @@ export class Sandboxes {
     writeTerminal(sessionId: string, data: string) {
         const box = this.boxes.get(sessionId);
         if (!box?.terminal) return;
+        box.terminal.typedAt = Date.now();
         box.terminal.idle.refresh();
         this.say(box, () => ({ type: "terminal-input", data }));
     }
@@ -305,9 +325,14 @@ export class Sandboxes {
 
     // ---- sandboxes ---------------------------------------------------------------
 
-    private say(box: Box, message: () => ToSandbox) {
+    private say(
+        box: Box,
+        message: () => ToSandbox,
+        /** Whose it is: dropped if that one has ended before it is sent. */
+        agent: Agent | null = null,
+    ) {
         const { socket } = box;
-        if (!socket) box.early.push(message);
+        if (!socket) box.early.push({ agent, message });
         else if (socket.readyState === socket.OPEN)
             for (const piece of pieces(message())) socket.send(piece);
     }
@@ -382,6 +407,8 @@ export class Sandboxes {
             box.socket = connected;
             const put = assemble<FromSandbox>((m) => this.receive(box, m));
             connected.on("message", (data) => {
+                // What was on its way when it ended: its files may be deleted.
+                if (box.over) return;
                 try {
                     put(String(data));
                 } catch (error) {
@@ -390,11 +417,14 @@ export class Sandboxes {
             });
             connected.on("close", () => box.finish("The sandbox stopped"));
             connected.on("error", noop);
-            this.say(box, () => ({
-                type: "attach",
-                files: this.options.attachments(session.id),
-            }));
-            for (const message of box.early.splice(0)) this.say(box, message);
+            // It runs in the server's own handler: nothing may come out of it.
+            try {
+                this.offer(box);
+                for (const { agent, message } of box.early.splice(0))
+                    if (!agent || agent === box.agent) this.say(box, message);
+            } catch (error) {
+                box.finish((error as Error).message);
+            }
         });
 
         void (async () => {
@@ -431,6 +461,15 @@ export class Sandboxes {
                           this.say(box, () => m),
                       )
                     : undefined;
+            case "want": {
+                const names = this.options.attachments
+                    .names(box.sessionId)
+                    .filter((name) => message.names.includes(name));
+                return this.say(box, () => ({
+                    type: "attach",
+                    files: this.options.attachments.read(box.sessionId, names),
+                }));
+            }
             case "ask-cancel":
                 return agent?.asks.get(message.id)?.abort();
             case "exit":
@@ -438,7 +477,9 @@ export class Sandboxes {
             case "terminal":
                 if (!box.terminal) return;
                 if (message.data === null) return this.terminalOver(box);
-                box.terminal.idle.refresh();
+                // A long build goes on; what prints for ever doesn't.
+                if (Date.now() - box.terminal.typedAt < TERMINAL_ALONE_MS)
+                    box.terminal.idle.refresh();
                 box.terminal.kept = (box.terminal.kept + message.data).slice(
                     -MAX_KEPT,
                 );
@@ -467,12 +508,14 @@ export class Sandboxes {
         { name, at, data }: Extract<FromSandbox, { type: "session" }>,
     ) {
         // It names its own file, never another session's.
-        if (!SESSION_FILE.test(name) || !name.includes(sessionId))
+        if (!isSessionFile(name, sessionId))
             throw new Error("Unexpected file from the sandbox");
         mkdirSync(this.options.sessions, { recursive: true });
         const file = join(this.options.sessions, name);
         const fd = openSync(file, existsSync(file) ? "r+" : "w");
         try {
+            if (!(at >= 0 && at <= fstatSync(fd).size))
+                throw new Error("Unexpected file from the sandbox");
             if (at === 0) ftruncateSync(fd, 0);
             writeSync(fd, Buffer.from(data, "base64"), 0, undefined, at);
         } finally {

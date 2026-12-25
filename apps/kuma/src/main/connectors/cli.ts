@@ -23,7 +23,7 @@ import {
 import { homedir } from "node:os";
 import { delimiter, dirname, join } from "node:path";
 import { realPath } from "../grants";
-import { protectedPaths } from "../laptop-logins";
+import { protectedPaths, startupPaths } from "../laptop-logins";
 import { paths } from "../paths";
 import type { ProgramName } from "../programs";
 import { ensureProgram, programFolder } from "../programs";
@@ -443,6 +443,7 @@ export class CliConnectors {
         const file = join(paths.runtime, `${id}.sb`);
         const profile = sandboxProfile({
             protectedPaths: protectedPaths().map(realPath),
+            startupPaths: startupPaths().map(realPath),
             readablePaths: (["gh", "git", "kubectl"] as const).map((name) =>
                 realPath(programFolder(name)),
             ),

@@ -20,10 +20,13 @@ export const splitFiles = (
     message: string,
 ): { text: string; files: string[] } => {
     const at = message.lastIndexOf(START);
-    if (at < 0 || !message.endsWith(END)) return { text: message, files: [] };
+    // Pi writes under a message how it resized its images.
+    const end = message.replace(/(\s*\[Image[^\]\n]*\])+\s*$/, "").length;
+    if (at < 0 || !message.slice(0, end).endsWith(END))
+        return { text: message, files: [] };
     return {
         text: message.slice(0, at).trimEnd(),
-        files: message.slice(at + START.length, -END.length).split("\n"),
+        files: message.slice(at + START.length, end - END.length).split("\n"),
     };
 };
 
