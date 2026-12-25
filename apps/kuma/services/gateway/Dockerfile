@@ -30,7 +30,7 @@ COPY apps/kuma/services/gateway apps/kuma/services/gateway
 RUN cd apps/kuma/services/gateway && bun --bun run prisma generate && bun run build
 
 ###############################################################################
-# 2. Migrations: applied by an initContainer of the pod, then it exits. Only
+# 2. Migrations: applied before each deploy, by a job that then exits. Only
 #    the Prisma CLI, at the workspace's version, and what it reads.
 ###############################################################################
 FROM oven/bun:${BUN_VERSION}-alpine AS migrate

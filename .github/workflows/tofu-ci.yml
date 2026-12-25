@@ -5,8 +5,8 @@ on:
         branches:
             - main
         paths:
-            - infra/cloud/**
-            - infra/identity/**
+            - infra/**
+            - apps/*/infra/**
             - .github/workflows/tofu-ci.yml
 
 permissions:
@@ -17,42 +17,22 @@ concurrency:
     cancel-in-progress: true
 
 jobs:
-    detect-changes-tofu-ci:
-        runs-on: ubuntu-latest
-        outputs:
-            projects: ${{ steps.compute.outputs.projects }}
-        steps:
-            - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
-            - id: filter
-              uses: dorny/paths-filter@0e4a8c6effa4802afeda77dc8d303f8176d7dfad # v3
-              with:
-                  filters: |
-                      cloud:
-                        - 'infra/cloud/**'
-                      identity:
-                        - 'infra/identity/**'
-            - id: compute
-              run: |
-                  projects='[]'
-                  if [ "${{ steps.filter.outputs.cloud }}" = "true" ]; then
-                    projects=$(jq -c '. + ["cloud"]' <<<"$projects")
-                  fi
-                  if [ "${{ steps.filter.outputs.identity }}" = "true" ]; then
-                    projects=$(jq -c '. + ["identity"]' <<<"$projects")
-                  fi
-                  echo "projects=$projects" >> "$GITHUB_OUTPUT"
-
     quality-tofu-checks:
-        needs: detect-changes-tofu-ci
         # The production secrets are only for the *_main branches, so nothing here
-        # needs one. The plan is in `tofu-cd.yml`, before it is applied.
-        if: needs.detect-changes-tofu-ci.outputs.projects != '[]'
+        # needs one. The plan is in the log of the workflow that applies it.
         runs-on: ubuntu-latest
-        name: quality-tofu-checks (${{ matrix.project }})
+        name: quality-tofu-checks (${{ matrix.root }})
         strategy:
             fail-fast: false
             matrix:
-                project: ${{ fromJson(needs.detect-changes-tofu-ci.outputs.projects) }}
+                # All of them each time: they share infra/modules.
+                root:
+                    - infra/bootstrap
+                    - infra/cloud
+                    - infra/identity
+                    - apps/kuma/infra
+                    - apps/linlin/infra
+                    - apps/sunny/infra
         steps:
             - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
 
@@ -61,12 +41,12 @@ jobs:
               with:
                   tflint_version: v0.66.0
             - name: tflint --init
-              working-directory: infra/${{ matrix.project }}
+              working-directory: ${{ matrix.root }}
               env:
                   GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
               run: tflint --init
             - name: tflint
-              working-directory: infra/${{ matrix.project }}
+              working-directory: ${{ matrix.root }}
               run: tflint --recursive --format=compact
 
             # --- validate ---
@@ -75,21 +55,25 @@ jobs:
                   tofu_version: 1.13.10
                   tofu_wrapper: false
             - name: tofu fmt
-              working-directory: infra/${{ matrix.project }}
+              working-directory: ${{ matrix.root }}
               run: tofu fmt -check -recursive -diff
             - name: tofu init (validate)
-              working-directory: infra/${{ matrix.project }}
+              working-directory: ${{ matrix.root }}
               run: tofu init -backend=false -input=false -lockfile=readonly
             - name: tofu validate
-              working-directory: infra/${{ matrix.project }}
+              working-directory: ${{ matrix.root }}
               run: tofu validate -no-color
+            # Against made up providers: no account needed.
+            - name: tofu test
+              working-directory: ${{ matrix.root }}
+              run: tofu test -no-color
 
             # --- security ---
             - name: trivy config scan
               uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25 # v0.36.0
               with:
                   scan-type: config
-                  scan-ref: infra/${{ matrix.project }}
+                  scan-ref: ${{ matrix.root }}
                   exit-code: "1"
                   severity: HIGH,CRITICAL
                   format: table

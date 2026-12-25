@@ -1,17 +1,33 @@
-variable "civo_region" {
-  description = "Civo region for the Object Store. Keep in the same region as the cluster."
+variable "project_id" {
+  description = "Google Cloud project. Its id is unique in the world, and can't be changed."
   type        = string
-  default     = "FRA1"
+  default     = "monsieurtis-prod"
 }
 
-variable "bucket_name" {
-  description = "Name of the Object Store bucket that holds all tofu state. Must be globally unique within the region."
+variable "region" {
+  description = "Google Cloud region: the one of infra/cloud."
   type        = string
-  default     = "tf-state-monsieurtis"
+  default     = "europe-west1"
 }
 
-variable "max_size_gb" {
-  description = "Object Store size. 500 GB is the Civo minimum."
+variable "billing_account" {
+  description = "Id of the Google billing account (`gcloud billing accounts list`)."
+  type        = string
+}
+
+variable "monthly_budget" {
+  description = "Monthly amount to be warned about, in the billing account's currency."
   type        = number
-  default     = 500
+  default     = 10
+}
+
+variable "cloudflare_account_id" {
+  description = "Cloudflare account."
+  type        = string
+}
+
+variable "github_repository_id" {
+  description = "The repository that deploys (`gh api repos/paul-clavier/monsieurtis --jq .id`)."
+  type        = string
+  default     = "1191071995"
 }
