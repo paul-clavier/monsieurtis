@@ -314,13 +314,6 @@ export class Sessions {
         question,
         signal,
     }: Question): Promise<Omit<Answer, "mark">> {
-        // Cut, it could hide what the user would allow.
-        if (detail.length > MAX_DETAIL)
-            return Promise.reject(
-                new Error(
-                    "This is too long for the user to review: do it in smaller parts.",
-                ),
-            );
         const mark = markOf(question ? "question" : "approval", title, detail);
         const known = this.decide(session.id, key, mark);
         if (known !== null) {
@@ -328,6 +321,13 @@ export class Sessions {
                 this.batch(session.id).granted.push({ ...known, mark });
             return Promise.resolve(known);
         }
+        // Cut, it could hide what the user would allow.
+        if (detail.length > MAX_DETAIL)
+            return Promise.reject(
+                new Error(
+                    "This is too long for the user to review: do it in smaller parts.",
+                ),
+            );
         return new Promise((resolve) => {
             const id = randomUUID();
             const finish = (answer: Omit<Answer, "mark">) => {
@@ -756,11 +756,13 @@ export class Sessions {
 
         const env: Record<string, string> = {
             KUMA_BRIDGE_URL: place.bridgeUrl(),
+            PI_OFFLINE: "1",
+            ...place.env(session),
+        };
+        const secrets = {
             KUMA_BRIDGE_TOKEN: token,
             // What Pi sends the bridge as OpenRouter's key.
             OPENROUTER_API_KEY: token,
-            PI_OFFLINE: "1",
-            ...place.env(session),
         };
 
         const signature = this.signature(session);
@@ -771,6 +773,7 @@ export class Sessions {
                     {
                         cwd: this.folder(session),
                         env,
+                        secrets,
                         token,
                         args: [
                             "--mode",

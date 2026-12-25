@@ -14,7 +14,19 @@ export const useConversation = (id: string): Conversation | null => {
         const stop = window.kuma.onPush((message) => {
             if (message.type === "reconnected" && loaded) {
                 loaded = false;
-                void load().catch(() => (loaded = true));
+                // Not read again: what came in the meantime is still true.
+                void load().catch(() => {
+                    loaded = true;
+                    const missed = early;
+                    setConversation(
+                        (state) =>
+                            state &&
+                            missed.reduce<Conversation>(
+                                (now, e) => reduceConversation(now, e.event),
+                                state,
+                            ),
+                    );
+                });
                 return;
             }
             if (message.type !== "conversation" || message.sessionId !== id)

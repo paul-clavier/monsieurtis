@@ -58,9 +58,9 @@ jobs:
             # Pin the deploy to the immutable image just published by build-crocus.
             TF_VAR_crocus_image: ${{ github.ref_name == 'infra_identity_main' && format('ghcr.io/paul-clavier/crocus:{0}', github.sha) || '' }}
         steps:
-            - uses: actions/checkout@v4
+            - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
 
-            - uses: opentofu/setup-opentofu@v1
+            - uses: opentofu/setup-opentofu@9d84900f3238fab8cd84ce47d658d25dd008be2f # v1
               with:
                   tofu_version: 1.13.10
                   tofu_wrapper: false
@@ -75,7 +75,7 @@ jobs:
             # projects talk to the kube API, so this runs unconditionally.
             # tag:ci devices are ephemeral and deregister when the job ends.
             - name: Tailscale up
-              uses: tailscale/github-action@v3
+              uses: tailscale/github-action@6cae46e2d796f265265cfcf628b72a32b4d7cade # v3
               with:
                   oauth-client-id: ${{ secrets.TAILSCALE_OAUTH_CLIENT_ID }}
                   oauth-secret: ${{ secrets.TAILSCALE_OAUTH_CLIENT_SECRET }}

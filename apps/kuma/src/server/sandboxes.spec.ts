@@ -111,6 +111,15 @@ it("ends a sandbox that writes where it shouldn't, and no more", async () => {
     expect(isSessionFile("x_one.jsonl", "one")).toBe(true);
 });
 
+it("takes no message without an end from a sandbox, but sends long ones", () => {
+    const long = pieces({ type: "input", text: "x".repeat(3 * 1024 * 1024) });
+    const heard: ToSandbox[] = [];
+    long.forEach(assemble<ToSandbox>((m) => heard.push(m)));
+    expect(heard).toHaveLength(1);
+    const limited = assemble(() => undefined, 2 * 1024 * 1024);
+    expect(() => long.forEach(limited)).toThrow("too long");
+});
+
 it("survives a conversation that can't be read", async () => {
     const { launch, connect } = setUp();
     const { onExit } = launch("one", tmpdir());

@@ -55,6 +55,7 @@ export const createCore = async (options: CoreOptions) => {
     const store = new Store(paths.db, options.cipher);
     const skills = new Skills(paths.skills);
     let bridgeUrl = "";
+    let startWaiting = () => {};
 
     const sessions: Sessions = new Sessions({
         store,
@@ -67,7 +68,11 @@ export const createCore = async (options: CoreOptions) => {
         defaultModel: () => defaultModel(),
         onSignedOut: () => void claude.check(),
         onEvent: options.onEvent,
-        onChange: () => changed("sessions"),
+        onChange: () => {
+            changed("sessions");
+            // One that ended makes room for a call that waits.
+            startWaiting();
+        },
         onAttention: options.onAttention,
     });
 
@@ -209,6 +214,7 @@ export const createCore = async (options: CoreOptions) => {
         () => changed("triggers"),
         options.webhooks,
     );
+    startWaiting = () => triggers.next();
 
     return {
         store,

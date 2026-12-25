@@ -276,7 +276,9 @@ describe("Triggers", () => {
                 running.mockReturnValue(
                     Array(5).fill("running") as RunStatus[],
                 );
-                expect(await call("busy")).toBe(429);
+                // It waits for its turn.
+                expect(await call("busy")).toBe(202);
+                expect(start).toHaveBeenCalledTimes(2);
                 expect(await call("b")).toBe(202);
                 expect(start).toHaveBeenCalledTimes(2);
                 onServer.save({

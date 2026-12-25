@@ -9,10 +9,15 @@ import type { Store, StoredTrigger } from "./store";
 const MAX_PAYLOAD = 256 * 1024;
 /** What an agent is given of it, in characters. */
 const MAX_SHOWN = 12_000;
+/** Of one that waits. Longer than what is shown, which says that it was cut. */
+const MAX_KEPT = MAX_SHOWN + 1000;
 const TICK_MS = 15_000;
-/** Calls remembered, to start one that comes again only once. */
-/** Sessions of one webhook at the same time. */
+/** Sessions of one webhook at the same time: they are paid for by the second. */
 const MAX_RUNNING = 5;
+/** Calls that wait for one of them to end, all webhooks together. */
+const MAX_WAITING = 200;
+const WAITING = "webhooks:waiting";
+/** Calls remembered, to start one that comes again only once. */
 const MAX_DELIVERIES = 500;
 
 /**
@@ -58,10 +63,17 @@ export const checkName = (
         throw new Error(`Another ${kind} is named "${name.trim()}"`);
 };
 
+interface Waiting {
+    trigger: string;
+    payload: string;
+}
+
 export class Triggers {
     private timer: NodeJS.Timeout | null = null;
-    /** The session that each call to a webhook started. */
-    private readonly deliveries = new Map<string, string>();
+    /** The session that each call started, or null while it waits. */
+    private readonly deliveries = new Map<string, string | null>();
+    /** Kept, because the server may stop in the meantime. */
+    private waiting: Waiting[];
 
     constructor(
         private readonly store: Store,
@@ -74,7 +86,9 @@ export class Triggers {
         private readonly changed: () => void,
         /** Where webhooks are called: only on the server. */
         private readonly url: string | null = null,
-    ) {}
+    ) {
+        this.waiting = JSON.parse(store.secret(WAITING) ?? "[]") as Waiting[];
+    }
 
     private isRunning(id: string) {
         return this.statuses(id).some(
@@ -110,13 +124,14 @@ export class Triggers {
         const delivery = request.headers["x-kuma-delivery"];
         readBody(request, MAX_PAYLOAD).then(
             (body) => {
-                const session = this.fireOnce(
+                const session = this.call(
                     trigger,
                     body.toString("utf8"),
                     typeof delivery === "string" ? delivery : null,
                 );
-                if (session) reply(202, { session });
-                else reply(429, { error: "Too many sessions are running" });
+                if (session === undefined)
+                    reply(429, { error: "Too many calls are waiting" });
+                else reply(202, { session });
             },
             () => reply(413, { error: "Too large" }),
         );
@@ -208,30 +223,87 @@ export class Triggers {
             nextRunAt: nextRun(trigger.cron, new Date(), trigger.timeZone),
         });
         if (this.isRunning(id)) this.changed();
-        else this.fireOnce(trigger, null, delivery);
+        else if (!this.deliveries.has(this.keyOf(trigger, delivery)))
+            this.remember(trigger, delivery, this.fire(trigger, null));
         return true;
     }
 
-    /**
-     * A call is sent again when its answer didn't arrive. Null: it has too many
-     * sessions running, which are paid for by the second.
-     */
-    private fireOnce(
+    private isFull(id: string) {
+        const running = this.statuses(id).filter((s) => s === "running");
+        return running.length >= MAX_RUNNING;
+    }
+
+    private keyOf(trigger: StoredTrigger, delivery: string | null) {
+        return `${trigger.id} ${delivery}`;
+    }
+
+    private remember(
         trigger: StoredTrigger,
-        payload: string | null,
         delivery: string | null,
-    ): string | null {
-        const key = `${trigger.id} ${delivery}`;
-        const earlier = delivery && this.deliveries.get(key);
-        if (earlier) return earlier;
-        const running = this.statuses(trigger.id).filter(
-            (s) => s === "running",
-        );
-        if (running.length >= MAX_RUNNING) return null;
-        const session = this.fire(trigger, payload);
-        if (delivery) this.deliveries.set(key, session);
+        session: string | null,
+    ) {
+        if (delivery)
+            this.deliveries.set(this.keyOf(trigger, delivery), session);
         if (this.deliveries.size > MAX_DELIVERIES)
             this.deliveries.delete(this.deliveries.keys().next().value!);
+    }
+
+    private keepWaiting(waiting: Waiting[]) {
+        this.waiting = waiting;
+        this.store.setSecret(
+            WAITING,
+            waiting.length > 0 ? JSON.stringify(waiting) : null,
+        );
+    }
+
+    /** Starts the calls that waited, once there is room for them. */
+    next() {
+        if (this.waiting.length === 0) return;
+        const left: Waiting[] = [];
+        const ready: [StoredTrigger, string][] = [];
+        const triggers = this.store.triggers();
+        const started = new Set<string>();
+        for (const call of this.waiting) {
+            const trigger = triggers.find((t) => t.id === call.trigger);
+            // Deleted or turned off since: nobody waits for it any more.
+            if (!trigger?.enabled) continue;
+            // One at a time: its session has to count for the next.
+            if (started.has(trigger.id) || this.isFull(trigger.id))
+                left.push(call);
+            else {
+                started.add(trigger.id);
+                ready.push([trigger, call.payload]);
+            }
+        }
+        if (left.length === this.waiting.length) return;
+        // First: to start one says that something changed, which comes here.
+        this.keepWaiting(left);
+        for (const [trigger, payload] of ready) this.fire(trigger, payload);
+    }
+
+    /**
+     * A call is sent again when its answer didn't arrive. Null: it waits for
+     * others to end. Undefined: too many do.
+     */
+    private call(
+        trigger: StoredTrigger,
+        payload: string,
+        delivery: string | null,
+    ): string | null | undefined {
+        const earlier = delivery
+            ? this.deliveries.get(this.keyOf(trigger, delivery))
+            : undefined;
+        if (earlier !== undefined) return earlier;
+        let session: string | null = null;
+        if (!this.isFull(trigger.id)) session = this.fire(trigger, payload);
+        else if (this.waiting.length >= MAX_WAITING) return undefined;
+        else
+            this.keepWaiting([
+                ...this.waiting,
+                // No more than the agent is shown.
+                { trigger: trigger.id, payload: payload.slice(0, MAX_KEPT) },
+            ]);
+        this.remember(trigger, delivery, session);
         return session;
     }
 

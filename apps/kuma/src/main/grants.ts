@@ -78,7 +78,7 @@ export const namedPath = (
 };
 
 /** This computer's disk doesn't tell "a" from "A". */
-const isAt = (parent: string, path: string) =>
+export const isAt = (parent: string, path: string) =>
     isInside(parent.toLowerCase(), path.toLowerCase());
 
 export type FileDecision =

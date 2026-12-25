@@ -15,6 +15,9 @@ const POLICY = [
     "media-src data: blob:",
     "form-action 'none'",
     "base-uri 'none'",
+    // No frame of a `javascript:` address: see the preload script.
+    "require-trusted-types-for 'script'",
+    "trusted-types default",
     // Whatever frame it is shown in.
     "sandbox allow-scripts allow-forms allow-modals",
 ].join("; ");

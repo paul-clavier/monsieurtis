@@ -196,10 +196,16 @@ const main = async () => {
                         throw new Error("Unexpected file from the sandbox");
                     return join(paths.sessions, name);
                 },
-                launch: (session, { args, env, token }, handlers) =>
+                launch: (session, { args, env, secrets, token }, handlers) =>
                     sandboxes.launch(
                         session,
-                        { args, env, token, files: piFiles(BRIDGE_URL) },
+                        {
+                            args,
+                            // Another user than the agent's runs Pi there.
+                            env: { ...env, ...secrets },
+                            token,
+                            files: piFiles(BRIDGE_URL),
+                        },
                         handlers,
                     ),
                 attachment: (_id, name) => `${SANDBOX.attachments}/${name}`,
@@ -390,6 +396,7 @@ const main = async () => {
 
     // What was running when the server stopped isn't any more.
     core.hub.mcp.connectAll();
+    core.triggers.next();
     server.listen(Number(process.env.PORT ?? 8000), "0.0.0.0", () => {
         if (clock) clock.update();
         // Not at Modal (a test): it is always up, and its own clock.

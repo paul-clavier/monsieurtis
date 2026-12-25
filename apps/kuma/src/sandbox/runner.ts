@@ -359,20 +359,22 @@ const attachmentAt = (name: string) =>
     join(SANDBOX.attachments, basename(name));
 
 /** Settled once the files that were asked for are there. */
-let attached = Promise.resolve();
-let onAttached: (() => void) | null = null;
+let attached: Promise<unknown> = Promise.resolve();
+/** One for each time it asked: the answers come in that order. */
+const onAttached: (() => void)[] = [];
 
 /** The agent may have changed those that are there: they are left alone. */
 const askFor = (names: string[]) => {
     const missing = names.filter((name) => !existsSync(attachmentAt(name)));
     if (missing.length === 0) return;
-    attached = new Promise((resolve) => (onAttached = resolve));
+    const answered = new Promise<void>((resolve) => onAttached.push(resolve));
+    attached = Promise.all([attached, answered]);
     say({ type: "want", names: missing });
 };
 
 /** As the agent: what is in its folder may lead anywhere. */
 const attach = async (files: Record<string, string>) => {
-    const done = onAttached;
+    const done = onAttached.shift();
     try {
         await asAgent(SANDBOX.work, ["mkdir", "-p", SANDBOX.attachments]);
         for (const [name, data] of Object.entries(files))

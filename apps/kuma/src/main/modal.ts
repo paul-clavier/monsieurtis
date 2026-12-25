@@ -29,7 +29,21 @@ const modalIn =
     (folder: string, token: ModalToken | null): Run =>
     async (args) => {
         const uv = await ensureProgram("uv");
-        return new Promise((resolve, reject) => {
+        const env = { ...process.env };
+        const passing = token && passingFolder();
+        if (token) {
+            // Not in its environment, that any program of the user can read.
+            env.MODAL_CONFIG_PATH = join(passing!, "modal.toml");
+            writeFileSync(
+                env.MODAL_CONFIG_PATH,
+                `[kuma]\ntoken_id = ${JSON.stringify(token.id)}\ntoken_secret = ${JSON.stringify(token.secret)}\nactive = true\n`,
+                { mode: 0o600 },
+            );
+            // They would come before the file.
+            for (const name of ["TOKEN_ID", "TOKEN_SECRET", "PROFILE"])
+                delete env[`MODAL_${name}`];
+        }
+        return new Promise<string>((resolve, reject) => {
             const child = spawn(
                 uv,
                 [
@@ -42,13 +56,7 @@ const modalIn =
                 ],
                 {
                     cwd: folder,
-                    env: {
-                        ...process.env,
-                        ...(token && {
-                            MODAL_TOKEN_ID: token.id,
-                            MODAL_TOKEN_SECRET: token.secret,
-                        }),
-                    },
+                    env,
                     stdio: ["ignore", "pipe", "pipe"],
                     timeout: BUILD_MS,
                 },
@@ -62,6 +70,8 @@ const modalIn =
                 if (code === 0) return resolve(output);
                 reject(new Error(modalError(output, token !== null)));
             });
+        }).finally(() => {
+            if (passing) rmSync(passing, { recursive: true, force: true });
         });
     };
 

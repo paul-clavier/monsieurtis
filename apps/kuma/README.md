@@ -78,7 +78,11 @@ What to keep true when changing it:
   reads it, so an update that Apple didn't sign asks for no password. The other side
   of it: a program that the user runs outside of the sandbox could ask `security` too.
   The window can't read the secrets back. `gh` only signs in through a file: it is in `runtime/passing`
-  until the sign-in ends. `kubectl` gets its login in a variable. The browser's
+  until the sign-in ends. So do `kubectl`, `gh`, `git` and Modal's CLI for the time
+  of a command, in a folder that only the sandbox of that command opens. **Never in a
+  variable**: any program of the user, an agent's command too, can read the environment
+  another was started with. Pi gets its pass by a pipe (`place.ts`). What is left: the
+  keys the user gives a custom CLI or a local MCP server, which are variables. The browser's
   sign-ins are encrypted by Chromium, with its own keychain entry ("Chromium
   Safe Storage").
 - **Kuma ships with no key.** The user's own (OpenRouter, Modal, Google) are entered in
@@ -119,7 +123,9 @@ What to keep true when changing it:
 - **The terminal has no access at all.** Commands run in a macOS sandbox
   (`sandbox.ts`) without the user's logins (`laptop-logins.ts`), the keychain or
   Kuma's data, and can't change what this computer runs by itself (shell startup
-  files, programs, login items). Elsewhere than on macOS there is no terminal.
+  files, programs, login items). It can't move the folders these are in either, or
+  replace a link that leads to them. So no agent installs a program for the whole
+  computer (`brew install`, `bun add -g`). Elsewhere than on macOS there is no terminal.
 - **A file tool opens the path that was decided on** (`namedPath` in `grants.ts`), not
   the name the agent gave. While a session's commands run they could put a link in its
   place: `file-tools.ts` reads nothing that moved, and writes through their sandbox.
@@ -127,7 +133,9 @@ What to keep true when changing it:
   programs it names: a token takes their place.
 - **Groups of artefacts are kept on this computer**, for the server's artefacts too. An
   agent that saves an artefact again leaves the name the user gave it.
-- **An artefact has no network and no access to the app.** A page is shown in a
+- **An artefact has no network and no access to the app.** Its policy says so, and the
+  window it is in has none (`index.ts`). WebRTC follows no policy, and would
+  look up any name: the preload script takes it out of each frame first. A page is shown in a
   sandboxed frame and only gets `kuma.getState()` and `kuma.setState()`. The other
   kinds (`artefact-kinds.ts`: text, tables, images, PDF) run nothing.
 - **What a webhook was sent isn't the user's word.** The agent is told so, and gets

@@ -14,7 +14,7 @@ import { useState } from "react";
 import { DiffView } from "./diff-view";
 
 /** Characters that show a text in another order than it runs, or not at all. */
-const HIDDEN = /(?![\n\t])[\p{Cc}\p{Cf}]/gu;
+const HIDDEN = /(?![\n\t])[\p{Cc}\p{Cf}\u115F\u1160\u2800\u3164\uFFA0]/gu;
 
 const plain = (text: string) =>
     text.replace(HIDDEN, (c) => `\\u{${c.codePointAt(0)!.toString(16)}}`);
@@ -32,7 +32,7 @@ export const ApprovalCard = ({ approval }: { approval: Approval }) => {
                         aria-label="Needs you"
                         className="size-4 shrink-0 text-attention"
                     />
-                    {approval.title}
+                    {plain(approval.title)}
                 </CardTitle>
             </CardHeader>
             {approval.detail && (
@@ -94,7 +94,7 @@ export const QuestionCard = ({ approval }: { approval: Approval }) => {
                         className="mt-1 size-4 shrink-0 text-attention"
                     />
                     <span className="selectable whitespace-pre-wrap">
-                        {approval.title}
+                        {plain(approval.title)}
                     </span>
                 </CardTitle>
             </CardHeader>

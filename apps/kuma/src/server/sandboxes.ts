@@ -7,6 +7,7 @@ import type { FromSandbox, Task, ToSandbox } from "#shared/sandbox-protocol";
 import {
     assemble,
     BRIDGE_TOKEN,
+    MAX_FROM_SANDBOX,
     pieces,
     SANDBOX,
 } from "#shared/sandbox-protocol";
@@ -405,7 +406,10 @@ export class Sandboxes {
         this.waiting.set(pass, (connected) => {
             clearTimeout(timer);
             box.socket = connected;
-            const put = assemble<FromSandbox>((m) => this.receive(box, m));
+            const put = assemble<FromSandbox>(
+                (m) => this.receive(box, m),
+                MAX_FROM_SANDBOX,
+            );
             connected.on("message", (data) => {
                 // What was on its way when it ended: its files may be deleted.
                 if (box.over) return;

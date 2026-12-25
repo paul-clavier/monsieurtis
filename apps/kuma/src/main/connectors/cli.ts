@@ -14,9 +14,7 @@ import type {
 import {
     accessSync,
     constants,
-    existsSync,
     mkdirSync,
-    readFileSync,
     rmSync,
     writeFileSync,
 } from "node:fs";
@@ -24,10 +22,10 @@ import { homedir } from "node:os";
 import { delimiter, dirname, join } from "node:path";
 import { realPath } from "../grants";
 import { protectedPaths, startupPaths } from "../laptop-logins";
-import { paths } from "../paths";
+import { passingFolder, paths } from "../paths";
 import type { ProgramName } from "../programs";
 import { ensureProgram, programFolder } from "../programs";
-import { sandboxProfile } from "../sandbox";
+import { sandboxProfile, writeProfile } from "../sandbox";
 import type { Store, StoredConnector } from "../store";
 import type { CommandTool } from "./cli-commands";
 import {
@@ -37,13 +35,8 @@ import {
     KUBERNETES_TOOLS,
     toolsOf,
 } from "./cli-commands";
-import { GithubSignIn, githubUser } from "./github-sign-in";
-import {
-    keepContext,
-    listContexts,
-    LOGIN_VARIABLE,
-    splitLogin,
-} from "./kubeconfig";
+import { ghLogin, GithubSignIn, githubUser } from "./github-sign-in";
+import { keepContext, listContexts, splitLogin } from "./kubeconfig";
 import type { GitSetting } from "./repositories";
 import { checkGh, checkGit, unsafeSetting } from "./repositories";
 import { NO_OUTPUT, runCommand } from "./run-command";
@@ -304,7 +297,10 @@ export class CliConnectors {
                     // Leaves the index to the commands of the session.
                     GIT_OPTIONAL_LOCKS: "0",
                 },
-                sandboxFile: this.writeSandbox("look", home),
+                sandboxFile: this.writeSandbox(
+                    join(paths.runtime, "look.sb"),
+                    home,
+                ),
             },
         );
         return output === NO_OUTPUT ? "" : output;
@@ -370,7 +366,6 @@ export class CliConnectors {
             args,
             context,
         );
-        const access = this.access(stored);
         const home = this.home(stored.id);
         const env: NodeJS.ProcessEnv = {
             HOME: home,
@@ -380,8 +375,52 @@ export class CliConnectors {
         for (const name of BASE_ENV)
             if (process.env[name]) env[name] = process.env[name];
 
+        // The login, for this call alone: only its sandbox opens the folder.
+        const folder = passingFolder();
+        const program = await this.prepare(stored, binary, args, {
+            env,
+            folder,
+            limited,
+            repository,
+        }).catch((error: Error) => {
+            rmSync(folder, { recursive: true, force: true });
+            throw error;
+        });
+        try {
+            return await runCommand(program, args, {
+                cwd: context.folder,
+                signal: context.signal,
+                env,
+                sandboxFile: this.writeSandbox(
+                    join(folder, "profile"),
+                    home,
+                    folder,
+                ),
+            });
+        } finally {
+            rmSync(folder, { recursive: true, force: true });
+        }
+    }
+
+    /** Finds the program, and gives it its login in `env` and `folder`. */
+    private async prepare(
+        stored: StoredConnector,
+        binary: string,
+        args: string[],
+        {
+            env,
+            folder,
+            limited,
+            repository,
+        }: {
+            env: NodeJS.ProcessEnv;
+            folder: string;
+            limited: boolean;
+            repository: string | undefined;
+        },
+    ): Promise<string> {
+        const access = this.access(stored);
         let program: string;
-        let temporary: string | null = null;
         if (access.kind === "custom") {
             const found = findBinary(access.binary);
             if (!found) throw new Error(`${access.binary} isn't installed`);
@@ -397,13 +436,14 @@ export class CliConnectors {
         } else {
             program = await ensureProgram(binary as ProgramName);
             if (access.kind === "kubernetes") {
-                temporary = join(home, `kubeconfig-${crypto.randomUUID()}`);
+                env.KUBECONFIG = join(folder, "kubeconfig");
+                const loginFile = join(folder, "login");
                 const { file, login } = splitLogin(
                     this.secret(`${stored.id}:kubeconfig`),
+                    loginFile,
                 );
-                writeFileSync(temporary, file, { mode: 0o600 });
-                env.KUBECONFIG = temporary;
-                env[LOGIN_VARIABLE] = login;
+                writeFileSync(env.KUBECONFIG, file, { mode: 0o600 });
+                writeFileSync(loginFile, login, { mode: 0o600 });
             } else {
                 const token = this.secret(`${stored.id}:token`);
                 const git = await ensureProgram("git");
@@ -411,7 +451,7 @@ export class CliConnectors {
                 if (binary === "gh")
                     Object.assign(env, {
                         PATH: `${dirname(git)}:${env.PATH}`,
-                        GH_TOKEN: token,
+                        ...ghLogin(folder, token),
                         GH_PAGER: "cat",
                         GH_PROMPT_DISABLED: "1",
                         GH_NO_UPDATE_NOTIFIER: "1",
@@ -420,38 +460,33 @@ export class CliConnectors {
                 else {
                     // A repository's hooks may need the user's programs.
                     env.PATH = `${dirname(git)}:${process.env.PATH ?? ""}`;
-                    if (GIT_REMOTE.includes(args[0] ?? ""))
-                        Object.assign(env, gitAccount(env, token, limited));
+                    if (GIT_REMOTE.includes(args[0] ?? "")) {
+                        const file = join(folder, "token");
+                        writeFileSync(file, token, { mode: 0o600 });
+                        Object.assign(env, gitAccount(env, file, limited));
+                    }
                 }
             }
         }
-        try {
-            return await runCommand(program, args, {
-                cwd: context.folder,
-                signal: context.signal,
-                env,
-                sandboxFile: this.writeSandbox(stored.id, home),
-            });
-        } finally {
-            if (temporary) rmSync(temporary, { force: true });
-        }
+        return program;
     }
 
     /** What a CLI starts is kept from the rest, like a session's terminal. */
-    private writeSandbox(id: string, home: string): string | null {
+    private writeSandbox(
+        file: string,
+        home: string,
+        ...others: string[]
+    ): string | null {
         if (process.platform !== "darwin") return null;
-        const file = join(paths.runtime, `${id}.sb`);
         const profile = sandboxProfile({
-            protectedPaths: protectedPaths().map(realPath),
-            startupPaths: startupPaths().map(realPath),
+            protectedPaths: protectedPaths(),
+            startupPaths: startupPaths(),
             readablePaths: (["gh", "git", "kubectl"] as const).map((name) =>
                 realPath(programFolder(name)),
             ),
-            allowedPaths: [realPath(home), realPath(paths.workspaces)],
+            allowedPaths: [home, paths.workspaces, ...others].map(realPath),
         });
-        // Another command may be reading it.
-        if (!existsSync(file) || readFileSync(file, "utf8") !== profile)
-            writeFileSync(file, profile);
+        writeProfile(file, profile);
         return file;
     }
 
@@ -481,8 +516,7 @@ export class CliConnectors {
 
     private home(id: string): string {
         const folder = join(paths.accesses, id);
-        if (!existsSync(folder))
-            mkdirSync(folder, { recursive: true, mode: 0o700 });
+        mkdirSync(folder, { recursive: true, mode: 0o700 });
         return folder;
     }
 
@@ -589,7 +623,7 @@ const gitEnv = (
 /** Signs git in to GitHub for one command, and runs none of the hooks. */
 const gitAccount = (
     env: NodeJS.ProcessEnv,
-    token: string,
+    tokenFile: string,
     limited: boolean,
 ): NodeJS.ProcessEnv => {
     const settings = [
@@ -606,7 +640,7 @@ const gitAccount = (
         ["credential.https://github.com.helper", ""],
         [
             "credential.https://github.com.helper",
-            '!f() { test "$1" = get && echo username=x-access-token && echo "password=$KUMA_GITHUB_TOKEN"; }; f',
+            '!f() { test "$1" = get && echo username=x-access-token && echo "password=$(/bin/cat "$KUMA_GITHUB_LOGIN")"; }; f',
         ],
         ["url.https://github.com/.insteadOf", "git@github.com:"],
         ["url.https://github.com/.insteadOf", "ssh://git@github.com/"],
@@ -616,7 +650,7 @@ const gitAccount = (
     return {
         ...env,
         GIT_ALLOW_PROTOCOL: "https",
-        KUMA_GITHUB_TOKEN: token,
+        KUMA_GITHUB_LOGIN: tokenFile,
         GIT_CONFIG_COUNT: String(settings.length),
         ...Object.fromEntries(
             settings.flatMap(([key, value], i) => [

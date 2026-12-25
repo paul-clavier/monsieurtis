@@ -1,3 +1,4 @@
+import { existsSync, readFileSync, renameSync, writeFileSync } from "node:fs";
 import { dirname } from "node:path";
 
 /**
@@ -51,6 +52,9 @@ export const sandboxProfile = (input: SandboxInput): string =>
         "(version 1)",
         "(allow default)",
         "(deny appleevent-send)",
+        // An app or a job that macOS starts is outside of any sandbox.
+        "(deny lsopen)",
+        "(deny job-creation)",
         ...KEYCHAIN,
         ...ESCAPES.map(
             (name) => `(deny process-exec (regex #"/${escapeRegex(name)}$"))`,
@@ -62,6 +66,14 @@ export const sandboxProfile = (input: SandboxInput): string =>
         ...input.startupPaths.map(
             (path) => `(deny file-write* (subpath ${quote(path)}))`,
         ),
+        // Moved, a folder would take what is in it out of these rules.
+        ...[
+            ...new Set(
+                [...input.protectedPaths, ...input.startupPaths].flatMap(
+                    ancestors,
+                ),
+            ),
+        ].map((path) => `(deny file-write-unlink (literal ${quote(path)}))`),
         // Git looks at each folder above the one it works in.
         ...[...input.readablePaths, ...input.allowedPaths]
             .flatMap(ancestors)
@@ -76,6 +88,13 @@ export const sandboxProfile = (input: SandboxInput): string =>
         ),
         "",
     ].join("\n");
+
+/** In one step: a command that starts right now may be reading it. */
+export const writeProfile = (file: string, profile: string) => {
+    if (existsSync(file) && readFileSync(file, "utf8") === profile) return;
+    writeFileSync(`${file}.new`, profile);
+    renameSync(`${file}.new`, file);
+};
 
 const shellQuote = (value: string) => `'${value.replaceAll("'", `'\\''`)}'`;
 

@@ -4,11 +4,12 @@ import type { Workspace } from "#shared/types";
 import { spawn } from "node:child_process";
 import { existsSync, mkdirSync, rmSync } from "node:fs";
 import { join } from "node:path";
+import type { Writable } from "node:stream";
 import { attachmentsOf } from "./attachments";
 import { terminalEnv } from "./claude-tools";
 import type { ConnectorHub } from "./connectors/hub";
 import { readSurely } from "./file-tools";
-import { isInside, namedPath, realPath } from "./grants";
+import { isAt, isInside, namedPath, realPath } from "./grants";
 import { protectedPaths } from "./laptop-logins";
 import { paths } from "./paths";
 import type { StoredSession } from "./store";
@@ -17,6 +18,8 @@ export interface Launch {
     args: string[];
     cwd: string;
     env: Record<string, string>;
+    /** Variables too, but that no other program can read. */
+    secrets: Record<string, string>;
     /** What the process is known by at the bridge. */
     token: string;
 }
@@ -65,6 +68,16 @@ export interface Place {
     remove: (sessionId: string) => void;
 }
 
+/**
+ * Any program of the user can read the environment that another was started
+ * with. So Pi gets its secrets by a pipe, and puts them in its own.
+ */
+const TAKE_SECRETS = `data:text/javascript,${encodeURIComponent(
+    'import { closeSync, readFileSync } from "node:fs";' +
+        'Object.assign(process.env, JSON.parse(readFileSync(3, "utf8")));' +
+        "closeSync(3);",
+)}`;
+
 export const thisComputer = (options: {
     piCli: string;
     extension: string;
@@ -83,14 +96,21 @@ export const thisComputer = (options: {
         return own;
     },
     env: (session) => terminalEnv(options.hub(), session),
-    launch: (_session, { args, cwd, env }, handlers) => {
+    launch: (_session, { args, cwd, env, secrets }, handlers) => {
         if (!existsSync(cwd)) throw new Error(`Folder not found: ${cwd}`);
         // Electron's own binary is a Node, so none has to be installed.
-        const child = spawn(process.execPath, [options.piCli, ...args], {
-            cwd,
-            env: { ...env, ELECTRON_RUN_AS_NODE: "1" },
-            stdio: ["pipe", "pipe", "pipe"],
-        });
+        const child = spawn(
+            process.execPath,
+            ["--import", TAKE_SECRETS, options.piCli, ...args],
+            {
+                cwd,
+                env: { ...env, ELECTRON_RUN_AS_NODE: "1" },
+                stdio: ["pipe", "pipe", "pipe", "pipe"],
+            },
+        );
+        const pipe = child.stdio[3] as Writable;
+        pipe.on("error", () => undefined);
+        pipe.end(JSON.stringify(secrets));
         let exited = false;
         child.stdout.on("data", handlers.onOutput);
         child.stderr.on("data", (chunk: Buffer) =>
@@ -121,7 +141,7 @@ export const thisComputer = (options: {
         if (!isInside(folder, file))
             throw new Error("This file isn't in the session's folder");
         const own = !session.folder;
-        if (!own && protectedPaths().some((p) => isInside(realPath(p), file)))
+        if (!own && protectedPaths().some((p) => isAt(p, file)))
             throw new Error("This path holds credentials or Kuma's own data.");
         return readSurely(file, MAX_FILE);
     },

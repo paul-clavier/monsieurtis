@@ -23,6 +23,7 @@ import { MOCK_KEYCHAIN } from "./connectors/browser";
 import { createCore } from "./core";
 import { keychainCipher, keychainKey } from "./keychain";
 import { modalToken } from "./keys";
+import { keepParents } from "./laptop-logins";
 import { createMenu } from "./menu";
 import type { ServerAccess } from "./modal";
 import { deleteServer, deployServer } from "./modal";
@@ -44,6 +45,8 @@ const chatgptUrls = dev.KUMA_CHATGPT_URL
 app.setName("Kuma");
 if (dev.KUMA_HOME) app.setPath("userData", join(dev.KUMA_HOME, "electron"));
 
+// Looking up a name says it to whoever has the domain.
+app.commandLine.appendSwitch("blink-settings", "dnsPrefetchingEnabled=false");
 protocol.registerSchemesAsPrivileged([
     { scheme: ARTEFACT_SCHEME, privileges: { standard: true, secure: true } },
 ]);
@@ -104,6 +107,7 @@ const openWindow = () => {
         window.show();
         return;
     }
+    const devServer = dev.ELECTRON_RENDERER_URL;
     window = new BrowserWindow({
         width: 1280,
         height: 820,
@@ -115,6 +119,8 @@ const openWindow = () => {
             preload: join(import.meta.dirname, "../preload/index.cjs"),
             sandbox: true,
             contextIsolation: true,
+            // The preload script closes the frames of artefacts.
+            nodeIntegrationInSubFrames: true,
             // The browser panel. What it may be is set below.
             webviewTag: true,
             // Shows PDF files.
@@ -138,8 +144,15 @@ const openWindow = () => {
         (_contents, permission, answer) =>
             answer(permission === "clipboard-sanitized-write"),
     );
+    // It needs no network, so it has none, whatever an artefact in it tries. The
+    // browser panel has its own session.
+    window.webContents.setWebRTCIPHandlingPolicy("disable_non_proxied_udp");
+    void window.webContents.session.setProxy({
+        mode: "fixed_servers",
+        proxyRules: "http=127.0.0.1:9;https=127.0.0.1:9;socks=127.0.0.1:9",
+        proxyBypassRules: devServer ? "<local>" : "<-loopback>",
+    });
     guardBrowserPanel(window);
-    const devServer = dev.ELECTRON_RENDERER_URL;
     if (devServer) void window.loadURL(devServer);
     else
         void window.loadFile(
@@ -169,6 +182,7 @@ const removeClaude = () => {
 
 const start = async () => {
     createFolders();
+    keepParents();
     removeClaude();
     await loadShellPath();
     installCli();

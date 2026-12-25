@@ -2,11 +2,19 @@
 import type { ConversationEvent } from "#shared/conversation";
 import { conversationFromSession, transcriptOf } from "#shared/conversation";
 import { randomUUID } from "node:crypto";
-import { appendFileSync, existsSync, readFileSync } from "node:fs";
+import {
+    appendFileSync,
+    existsSync,
+    readFileSync,
+    rmSync,
+    writeFileSync,
+} from "node:fs";
+import { join } from "node:path";
 import type { AgentProcess, Prompt } from "./agent-process";
 import { ClaudeEvents, SERVER } from "./claude-events";
 import { claudeEnv, ClaudeProgram } from "./claude-program";
 import type { JsonLine } from "./json-lines";
+import { passingFolder } from "./paths";
 
 const STOP_MS = 3000;
 /** Of a conversation Claude Code no longer has. */
@@ -126,14 +134,28 @@ export class ClaudeProcess implements AgentProcess {
             record.add(event);
             handlers.onEvent(event);
         });
+        // In a file: any program can read the arguments and the environment.
+        const passing = passingFolder();
+        const tools = join(passing, "tools.json");
+        writeFileSync(
+            tools,
+            JSON.stringify({
+                mcpServers: {
+                    [SERVER]: {
+                        type: "http",
+                        url: options.toolsUrl,
+                        headers: { Authorization: `Bearer ${options.token}` },
+                    },
+                },
+            }),
+            { mode: 0o600 },
+        );
         this.program = new ClaudeProgram(
             {
                 program: options.program,
                 cwd: options.cwd,
                 env: {
                     ...claudeEnv(),
-                    // Not in the arguments, that any program can list.
-                    KUMA_TOOLS_TOKEN: options.token,
                     MCP_TOOL_TIMEOUT: String(TOOL_TIMEOUT_MS),
                     CLAUDE_CODE_DISABLE_AUTO_MEMORY: "1",
                 },
@@ -148,17 +170,7 @@ export class ClaudeProcess implements AgentProcess {
                     "--system-prompt-snapshot",
                     "off",
                     "--mcp-config",
-                    JSON.stringify({
-                        mcpServers: {
-                            [SERVER]: {
-                                type: "http",
-                                url: options.toolsUrl,
-                                headers: {
-                                    Authorization: "Bearer ${KUMA_TOOLS_TOKEN}",
-                                },
-                            },
-                        },
-                    }),
+                    tools,
                     // Kuma itself decides on each call: see `connectors/hub.ts`.
                     "--allowed-tools",
                     `mcp__${SERVER}`,
@@ -167,6 +179,7 @@ export class ClaudeProcess implements AgentProcess {
             {
                 onMessage: (message) => this.onMessage(message),
                 onExit: (reason) => {
+                    rmSync(passing, { recursive: true, force: true });
                     if (this.stopping) this.settle();
                     handlers.onExit(reason);
                 },

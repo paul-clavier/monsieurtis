@@ -11,9 +11,13 @@ const config = (user: object) =>
     });
 
 it("keeps a token out of the file", () => {
-    const { file, login } = splitLogin(config({ token: "visible" }));
+    const { file, login } = splitLogin(
+        config({ token: "visible" }),
+        "/passing/login",
+    );
     expect(file).not.toContain("visible");
     expect(file).toContain("https://k8s");
+    expect(file).toContain("/passing/login");
     expect(JSON.parse(login)).toMatchObject({ status: { token: "visible" } });
 });
 
@@ -24,6 +28,7 @@ it("keeps a certificate's key out of the file", () => {
             "client-certificate-data": encoded,
             "client-key-data": encoded,
         }),
+        "/passing/login",
     );
     expect(file).not.toContain(encoded);
     expect(JSON.parse(login)).toMatchObject({
@@ -32,7 +37,7 @@ it("keeps a certificate's key out of the file", () => {
 });
 
 it("refuses a login it can't pass on", () => {
-    expect(() => splitLogin(config({ username: "a", password: "b" }))).toThrow(
-        "set up again",
-    );
+    expect(() =>
+        splitLogin(config({ username: "a", password: "b" }), "/passing/login"),
+    ).toThrow("set up again");
 });

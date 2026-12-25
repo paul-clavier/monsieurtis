@@ -36,7 +36,7 @@ import {
 } from "../grants";
 import { protectedPaths, startupPaths } from "../laptop-logins";
 import { paths } from "../paths";
-import { sandboxProfile, sandboxShell } from "../sandbox";
+import { sandboxProfile, sandboxShell, writeProfile } from "../sandbox";
 import type { Skills } from "../skills";
 import type { Store, StoredSession } from "../store";
 import { BrowserConnector } from "./browser";
@@ -384,10 +384,8 @@ export class ConnectorHub {
             path,
             folder: realFolder,
             ownFolder: session.folder === null,
-            protectedPaths: protectedPaths().map(realPath),
-            ...(grant === "change"
-                ? { startupPaths: startupPaths().map(realPath) }
-                : {}),
+            protectedPaths: protectedPaths(),
+            ...(grant === "change" ? { startupPaths: startupPaths() } : {}),
             recursive: name === "grep" || name === "find",
         });
         if (outcome.decision === "deny") return { error: outcome.reason };
@@ -453,11 +451,11 @@ export class ConnectorHub {
     private writeSandbox(session: StoredSession, profile: Profile): string {
         const file = join(paths.runtime, `${session.id}.sb`);
         const gitConfig = this.writeGitConfig(session, profile);
-        writeFileSync(
+        writeProfile(
             file,
             sandboxProfile({
-                protectedPaths: protectedPaths().map(realPath),
-                startupPaths: startupPaths().map(realPath),
+                protectedPaths: protectedPaths(),
+                startupPaths: startupPaths(),
                 readablePaths: [
                     realPath(paths.skills),
                     realPath(gitConfig),

@@ -90,8 +90,8 @@ export type FromSandbox =
 
 /** Modal carries 2 MiB in one message at most. */
 const PIECE = 1024 * 1024;
-/** No message is longer: the other end may not be itself any more. */
-const MAX_MESSAGE = 100 * 1024 * 1024;
+/** What a sandbox sends is no longer: it may not be itself any more. */
+export const MAX_FROM_SANDBOX = 100 * 1024 * 1024;
 
 /** A message, in pieces: "+" starts those that others follow, "." the last. */
 export const pieces = (message: ToSandbox | FromSandbox): string[] => {
@@ -107,13 +107,14 @@ export const pieces = (message: ToSandbox | FromSandbox): string[] => {
 /** Puts messages together again from their pieces. */
 export const assemble = <T extends ToSandbox | FromSandbox>(
     onMessage: (message: T) => void,
+    max = Infinity,
 ): ((piece: string) => void) => {
     let kept: string[] = [];
     let size = 0;
     return (piece) => {
         kept.push(piece.slice(1));
         size += piece.length;
-        if (size > MAX_MESSAGE) throw new Error("This message is too long");
+        if (size > max) throw new Error("This message is too long");
         if (piece.startsWith("+")) return;
         const text = kept.join("");
         kept = [];

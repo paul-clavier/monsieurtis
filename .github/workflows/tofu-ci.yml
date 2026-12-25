@@ -22,9 +22,9 @@ jobs:
         outputs:
             projects: ${{ steps.compute.outputs.projects }}
         steps:
-            - uses: actions/checkout@v4
+            - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
             - id: filter
-              uses: dorny/paths-filter@v3
+              uses: dorny/paths-filter@0e4a8c6effa4802afeda77dc8d303f8176d7dfad # v3
               with:
                   filters: |
                       cloud:
@@ -54,10 +54,10 @@ jobs:
             matrix:
                 project: ${{ fromJson(needs.detect-changes-tofu-ci.outputs.projects) }}
         steps:
-            - uses: actions/checkout@v4
+            - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
 
             # --- lint ---
-            - uses: terraform-linters/setup-tflint@v6
+            - uses: terraform-linters/setup-tflint@6ffdbaa3be476b3431f7275c26966ef32ff60337 # v6
               with:
                   tflint_version: v0.66.0
             - name: tflint --init
@@ -70,7 +70,7 @@ jobs:
               run: tflint --recursive --format=compact
 
             # --- validate ---
-            - uses: opentofu/setup-opentofu@v1
+            - uses: opentofu/setup-opentofu@9d84900f3238fab8cd84ce47d658d25dd008be2f # v1
               with:
                   tofu_version: 1.13.10
                   tofu_wrapper: false
@@ -86,7 +86,7 @@ jobs:
 
             # --- security ---
             - name: trivy config scan
-              uses: aquasecurity/trivy-action@v0.36.0
+              uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25 # v0.36.0
               with:
                   scan-type: config
                   scan-ref: infra/${{ matrix.project }}
