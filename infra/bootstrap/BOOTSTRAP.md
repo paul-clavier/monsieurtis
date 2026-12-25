@@ -13,7 +13,8 @@ nightly dumps, **in the same Cloudflare account**: before you close an account, 
 
 ## 1. Accounts
 
-Use `tis.monsieurtis@gmail.com` everywhere.
+Google Cloud and Neon belong to `tis.monsieurtis@gmail.com`. Cloudflare is on Paul's personal
+account, with the domain.
 
 - [ ] **Google Cloud**: add a payment method, which creates the billing account. Don't create
       a project.
@@ -44,10 +45,10 @@ must be unique in the vault.
 
 | Item                                             | Value                                   |
 | ------------------------------------------------ | --------------------------------------- |
-| `cloudflare.CLOUDFLARE_API_TOKEN`                | the token above                         |
+| `cloudflare.CLOUDFLARE_TOFU_TOKEN`               | the token above                         |
 | `cloudflare.CLOUDFLARE_ACCOUNT_ID`               | on the overview of the domain           |
 | `cloudflare.CLOUDFLARE_ZONE_ID`                  | on the same page                        |
-| `neon.NEON_API_KEY`                              | the key of the organization             |
+| `neon.NEON_TOFU_API_KEY`                         | the key of the organization             |
 | `neon.NEON_ORG_ID`                               | in the organization's settings, `org-…` |
 | `google.GOOGLE_BILLING_ACCOUNT`                  | `gcloud billing accounts list`          |
 | `cloudflare.r2.tofu-state.AWS_ACCESS_KEY_ID`     | in the next step                        |
@@ -66,7 +67,7 @@ eval "$(op signin)"
 
 cd infra/bootstrap
 secret() { op read "op://MonsieurTis/$1/password"; }
-export CLOUDFLARE_API_TOKEN=$(secret cloudflare.CLOUDFLARE_API_TOKEN)
+export CLOUDFLARE_API_TOKEN=$(secret cloudflare.CLOUDFLARE_TOFU_TOKEN)
 export TF_VAR_cloudflare_account_id=$(secret cloudflare.CLOUDFLARE_ACCOUNT_ID)
 export TF_VAR_billing_account=$(secret google.GOOGLE_BILLING_ACCOUNT)
 ```
