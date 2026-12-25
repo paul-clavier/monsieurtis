@@ -9,6 +9,11 @@
 
 (app) {
 	reverse_proxy {args[0]} {
+		# The servers start together, and one may be a little later: wait for it.
+		lb_try_duration 10s
+		lb_try_interval 50ms
+		# A form can only be sent again if it was kept.
+		request_buffers 1MiB
 		header_up Host {header.X-Edge-Host}
 		header_up X-Forwarded-Host {header.X-Edge-Host}
 		header_up X-Forwarded-Proto https
@@ -18,7 +23,7 @@
 }
 
 :8080 {
-	# The platform's probe: the instance is ready once everything answers.
+	# The platform's probe.
 	handle /healthz {
 		reverse_proxy 127.0.0.1:3000
 	}

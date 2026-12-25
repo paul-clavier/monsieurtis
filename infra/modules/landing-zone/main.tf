@@ -86,8 +86,10 @@ ephemeral "neon_connection_uri" "app" {
 resource "google_secret_manager_secret_version" "database" {
   for_each = var.databases
 
-  secret                 = google_secret_manager_secret.app[each.value].id
-  secret_data_wo         = ephemeral.neon_connection_uri.app[each.key].uri
+  secret = google_secret_manager_secret.app[each.value].id
+  # The drivers of Kratos, Hydra and Keto refuse this option. The connection is
+  # encrypted without it (`sslmode=require`).
+  secret_data_wo         = replace(ephemeral.neon_connection_uri.app[each.key].uri, "/[?&]channel_binding=[a-z]+$/", "")
   secret_data_wo_version = var.credentials_version
 }
 

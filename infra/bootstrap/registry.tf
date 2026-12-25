@@ -1,6 +1,6 @@
-# The images of the apps. Here rather than in infra/cloud, whose first deploy
-# already needs an image. Cloud Run only pulls from Google's registry or from
-# Docker Hub, not from ghcr.
+# The images of the apps, private: Cloud Run can pull from ghcr too, but only
+# public images. Here rather than in infra/cloud, whose first deploy already
+# needs one.
 resource "google_artifact_registry_repository" "apps" {
   project       = google_project.this.project_id
   location      = var.region
