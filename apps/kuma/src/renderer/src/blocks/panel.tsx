@@ -54,40 +54,35 @@ const PANELS: {
 
 export const PanelToggles = ({
     panels,
-    available,
     onToggle,
 }: {
     panels: Panels;
-    /** Without this computer's folder, only the environment shows. */
-    available: boolean;
     onToggle: (name: PanelName) => void;
 }) => (
     <div className="flex items-center" role="group" aria-label="Panels">
-        {PANELS.filter(({ name }) => available || name === "environment").map(
-            ({ name, label, icon: Icon, keys }) => (
-                <Tooltip key={name}>
-                    <TooltipTrigger asChild>
-                        <Button
-                            size="icon-sm"
-                            variant="ghost"
-                            aria-label={label}
-                            aria-pressed={panels[name]}
-                            className={cn(
-                                panels[name]
-                                    ? "bg-accent text-accent-foreground"
-                                    : "text-muted-foreground",
-                            )}
-                            onClick={() => onToggle(name)}
-                        >
-                            <Icon />
-                        </Button>
-                    </TooltipTrigger>
-                    <TooltipContent>
-                        {label} {keys}
-                    </TooltipContent>
-                </Tooltip>
-            ),
-        )}
+        {PANELS.map(({ name, label, icon: Icon, keys }) => (
+            <Tooltip key={name}>
+                <TooltipTrigger asChild>
+                    <Button
+                        size="icon-sm"
+                        variant="ghost"
+                        aria-label={label}
+                        aria-pressed={panels[name]}
+                        className={cn(
+                            panels[name]
+                                ? "bg-accent text-accent-foreground"
+                                : "text-muted-foreground",
+                        )}
+                        onClick={() => onToggle(name)}
+                    >
+                        <Icon />
+                    </Button>
+                </TooltipTrigger>
+                <TooltipContent>
+                    {label} {keys}
+                </TooltipContent>
+            </Tooltip>
+        ))}
     </div>
 );
 

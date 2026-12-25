@@ -1,11 +1,13 @@
 import type {
     ArtefactGroup,
+    ArtefactKind,
     Group,
     Memory,
     Profile,
     Session,
     SessionKind,
     Trigger,
+    Version,
 } from "#shared/types";
 import { randomUUID } from "node:crypto";
 import type { SQLInputValue } from "node:sqlite";
@@ -30,13 +32,18 @@ export interface StoredArtefact {
     id: string;
     title: string;
     sessionId: string | null;
+    /** The content, whatever the kind. */
     html: string;
+    kind: ArtefactKind;
     state: string | null;
     /** By the user: agents then leave its title alone. 1 or 0. */
     renamed: number;
     createdAt: number;
     updatedAt: number;
 }
+
+type VersionKind = "profile" | "skill";
+const MAX_VERSIONS = 50;
 
 type Row = Record<string, any>;
 
@@ -125,6 +132,15 @@ const MIGRATIONS = [
     `ALTER TABLE sessions ADD COLUMN parked TEXT;`,
     // The server isn't on the user's time.
     `ALTER TABLE triggers ADD COLUMN timeZone TEXT;`,
+    // Not only pages; and what profiles and skills were before a change.
+    `
+    ALTER TABLE artefacts ADD COLUMN kind TEXT NOT NULL DEFAULT 'html';
+    CREATE TABLE versions (
+        id TEXT PRIMARY KEY, kind TEXT NOT NULL, itemId TEXT NOT NULL,
+        content TEXT NOT NULL, createdAt INTEGER NOT NULL
+    );
+    CREATE INDEX versions_item ON versions(kind, itemId);
+    `,
 ];
 
 /** Encrypts secrets with the system keychain (Electron's safeStorage). */
@@ -206,6 +222,17 @@ export class Store {
                 key,
                 this.cipher.encrypt(value),
             );
+    }
+
+    /** Encrypts again those that aren't as they would be now. */
+    renewSecrets(isCurrent: (data: Buffer) => boolean) {
+        for (const { key, value } of this.all(
+            "SELECT key, value FROM secrets",
+        )) {
+            if (isCurrent(Buffer.from(value as Uint8Array))) continue;
+            const secret = this.secret(key as string);
+            if (secret !== null) this.setSecret(key as string, secret);
+        }
     }
 
     // ---- sessions ----------------------------------------------------------
@@ -335,6 +362,58 @@ export class Store {
             );
             this.run("DELETE FROM groups WHERE id = ?", id);
         });
+    }
+
+    // ---- versions ------------------------------------------------------------
+
+    /** Keeps what something was, before it is changed. */
+    addVersion(kind: VersionKind, itemId: string, content: object) {
+        this.insert("versions", {
+            id: randomUUID(),
+            kind,
+            itemId,
+            content: JSON.stringify(content),
+            createdAt: Date.now(),
+        });
+        this.run(
+            `DELETE FROM versions WHERE kind = ? AND itemId = ? AND id NOT IN (
+                SELECT id FROM versions WHERE kind = ? AND itemId = ?
+                ORDER BY createdAt DESC, rowid DESC LIMIT ${MAX_VERSIONS}
+            )`,
+            kind,
+            itemId,
+            kind,
+            itemId,
+        );
+    }
+
+    versions<T>(kind: VersionKind, itemId: string): Version<T>[] {
+        return this.all(
+            "SELECT id, content, createdAt FROM versions WHERE kind = ? AND itemId = ? ORDER BY createdAt DESC, rowid DESC",
+            kind,
+            itemId,
+        ).map((row) => ({
+            id: row.id as string,
+            createdAt: row.createdAt as number,
+            content: JSON.parse(row.content as string) as T,
+        }));
+    }
+
+    /** `to` is null when it is deleted. */
+    moveVersions(kind: VersionKind, itemId: string, to: string | null) {
+        if (to === null)
+            this.run(
+                "DELETE FROM versions WHERE kind = ? AND itemId = ?",
+                kind,
+                itemId,
+            );
+        else
+            this.run(
+                "UPDATE versions SET itemId = ? WHERE kind = ? AND itemId = ?",
+                to,
+                kind,
+                itemId,
+            );
     }
 
     // ---- profiles and memory -----------------------------------------------
@@ -467,7 +546,7 @@ export class Store {
 
     artefacts(): Omit<StoredArtefact, "html" | "state" | "renamed">[] {
         return this.all(
-            "SELECT id, title, sessionId, createdAt, updatedAt FROM artefacts ORDER BY updatedAt DESC",
+            "SELECT id, title, kind, sessionId, createdAt, updatedAt FROM artefacts ORDER BY updatedAt DESC",
         ) as unknown as StoredArtefact[];
     }
 
@@ -479,7 +558,12 @@ export class Store {
         );
     }
 
-    addArtefact(sessionId: string, title: string, html: string): string {
+    addArtefact(
+        sessionId: string,
+        title: string,
+        html: string,
+        kind: ArtefactKind = "html",
+    ): string {
         const id = randomUUID();
         const now = Date.now();
         this.insert("artefacts", {
@@ -487,6 +571,7 @@ export class Store {
             title,
             sessionId,
             html,
+            kind,
             createdAt: now,
             updatedAt: now,
         });

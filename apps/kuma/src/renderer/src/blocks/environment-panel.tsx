@@ -28,7 +28,6 @@ import {
     ChevronDownIcon,
     CloudIcon,
     DiffIcon,
-    FileCode2Icon,
     FileIcon,
     FolderIcon,
     GitBranchIcon,
@@ -38,6 +37,8 @@ import {
 } from "lucide-react";
 import type { ReactNode } from "react";
 import { useEffect, useState } from "react";
+import { iconOf } from "./artefact-frame";
+import { DiffView } from "./diff-view";
 import { PanelHeader } from "./panel";
 
 /** What the buttons ask the session: it has the accesses, and its approvals. */
@@ -69,21 +70,18 @@ export const EnvironmentPanel = ({
         profiles.find((p) => p.id === session.profileId) ??
         profiles.find((p) => p.isDefault);
 
-    // Only this computer's folders can be looked into.
     const { data: workspace, refetch } = useQuery({
         queryKey: ["readWorkspace", id],
         queryFn: () => invoke("readWorkspace", id),
-        enabled: !remote,
-        refetchInterval: status === "running" ? 5000 : false,
+        refetchInterval:
+            status === "running" ? (remote ? 15_000 : 5000) : false,
     });
+    useEffect(() => void refetch(), [status, refetch]);
     useEffect(() => {
-        if (!remote) void refetch();
-    }, [remote, status, refetch]);
-    useEffect(() => {
-        const look = () => !remote && void refetch();
+        const look = () => void refetch();
         window.addEventListener("focus", look);
         return () => window.removeEventListener("focus", look);
-    }, [remote, refetch]);
+    }, [refetch]);
 
     const made = artefacts.filter((a) => a.sessionId === id);
     // In a repository, they are among the changes.
@@ -178,7 +176,7 @@ export const EnvironmentPanel = ({
                         {made.map((artefact) => (
                             <Line
                                 key={artefact.id}
-                                icon={FileCode2Icon}
+                                icon={iconOf(artefact)}
                                 title={artefact.title}
                                 onClick={() => onOpenArtefact(artefact.id)}
                             >
@@ -469,26 +467,10 @@ const DiffDialog = ({
                         What changed in this file
                     </DialogDescription>
                 </DialogHeader>
-                <pre className="selectable min-h-0 flex-1 overflow-auto rounded-md border bg-card py-2 font-mono text-xs leading-5">
-                    {(error?.message ?? data ?? "")
-                        .split("\n")
-                        .map((line, i) => (
-                            <div
-                                key={i}
-                                className={cn(
-                                    "w-max min-w-full px-3",
-                                    line.startsWith("+") &&
-                                        "bg-green-500/15 text-green-900 dark:text-green-200",
-                                    line.startsWith("-") &&
-                                        "bg-red-500/15 text-red-900 dark:text-red-200",
-                                    line.startsWith("@@") &&
-                                        "text-muted-foreground",
-                                )}
-                            >
-                                {line || " "}
-                            </div>
-                        ))}
-                </pre>
+                <DiffView
+                    className="min-h-0 flex-1"
+                    text={error?.message ?? data ?? ""}
+                />
             </DialogContent>
         </Dialog>
     );

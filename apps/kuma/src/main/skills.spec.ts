@@ -25,3 +25,20 @@ it("saves, renames and refuses names that leave the folder", () => {
     ]);
     expect(() => skills.save({ ...skill, name: "../x" }, null)).toThrow();
 });
+
+it("reads and writes tags", () => {
+    const tags = (header: string) =>
+        parseSkill("x", `---\ndescription: d\n${header}\n---\nBody`).tags;
+    expect(tags("tags: [Writing, 'weekly', writing]")).toEqual([
+        "writing",
+        "weekly",
+    ]);
+    expect(tags("tags:\n  - one\n  - two-three")).toEqual(["one", "two-three"]);
+    expect(tags("other: x")).toBeUndefined();
+    const skills = new Skills(mkdtempSync(join(tmpdir(), "kuma-")));
+    skills.save(
+        { name: "a", description: "d", tags: ["B", "c"], content: "x" },
+        null,
+    );
+    expect(skills.list()[0]!.tags).toEqual(["b", "c"]);
+});

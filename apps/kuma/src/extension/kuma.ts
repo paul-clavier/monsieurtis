@@ -4,14 +4,26 @@
  * Nothing is enforced here: see `connectors/hub.ts`.
  */
 import type { ExtensionAPI } from "@earendil-works/pi-coding-agent";
-import { createBashToolDefinition } from "@earendil-works/pi-coding-agent";
+import {
+    createBashToolDefinition,
+    createEditToolDefinition,
+    createFindToolDefinition,
+    createGrepToolDefinition,
+    createLsToolDefinition,
+    createReadToolDefinition,
+    createWriteToolDefinition,
+    detectSupportedImageMimeTypeFromFile,
+} from "@earendil-works/pi-coding-agent";
 import { request } from "node:http";
+import { agentFiles, guardedFiles } from "../main/file-tools";
 import { sandboxed } from "../main/sandbox";
 import { RESUME_COMMAND, RESUME_TEXT } from "../shared/resume";
 
 interface Reply {
     text?: string;
     error?: string;
+    /** Where a file tool goes, whatever name it was given. */
+    path?: string;
 }
 
 const bridge = process.env.KUMA_BRIDGE_URL!;
@@ -100,6 +112,28 @@ export default async function kuma(pi: ExtensionAPI) {
             }),
         );
 
+    const files = process.env.KUMA_SANDBOX ? agentFiles() : guardedFiles(shell);
+    if (files) {
+        const cwd = process.cwd();
+        pi.registerTool(
+            createReadToolDefinition(cwd, {
+                operations: {
+                    ...files.read,
+                    detectImageMimeType: detectSupportedImageMimeTypeFromFile,
+                },
+            }),
+        );
+        pi.registerTool(createLsToolDefinition(cwd, { operations: files.ls }));
+        pi.registerTool(
+            createEditToolDefinition(cwd, { operations: files.edit }),
+        );
+        pi.registerTool(
+            createWriteToolDefinition(cwd, { operations: files.write }),
+        );
+        pi.registerTool(files.steady(createGrepToolDefinition(cwd)));
+        pi.registerTool(files.steady(createFindToolDefinition(cwd)));
+    }
+
     pi.registerCommand(RESUME_COMMAND, {
         description: "Goes on after a pause",
         handler: async () =>
@@ -123,5 +157,7 @@ export default async function kuma(pi: ExtensionAPI) {
         );
         if (reply.error !== undefined)
             return { block: true, reason: reply.error };
+        if (reply.path !== undefined)
+            (event.input as { path?: string }).path = reply.path;
     });
 }

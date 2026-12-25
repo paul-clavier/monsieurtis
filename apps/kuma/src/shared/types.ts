@@ -192,16 +192,41 @@ export interface LocalTool {
     author: "user" | "agent";
 }
 
+/** What a profile or a skill was, before it was changed. */
+export interface Version<T> {
+    id: string;
+    createdAt: number;
+    content: T;
+}
+
 export interface Skill {
     /** Folder name, and what `/name` calls. */
     name: string;
     description: string;
+    /** To find it among the others. */
+    tags?: string[];
+    content: string;
+}
+
+export type ArtefactKind =
+    | "html"
+    | "markdown"
+    | "csv"
+    | "text"
+    | "image"
+    | "pdf";
+
+export interface ArtefactContent {
+    kind: ArtefactKind;
+    /** A `data:` URL for an image or a PDF. */
     content: string;
 }
 
 export interface Artefact {
     id: string;
     title: string;
+    /** Missing: from a server of before there were others than `html`. */
+    kind?: ArtefactKind;
     sessionId: string | null;
     createdAt: number;
     updatedAt: number;
@@ -251,8 +276,16 @@ export interface TriggerInput {
     remote?: boolean;
 }
 
+/** A file given with a message. */
+export interface Attachment {
+    name: string;
+    /** In base64. */
+    data: string;
+}
+
 export interface NewSession {
     prompt: string;
+    files?: Attachment[];
     folder: string | null;
     profileId: string;
     model: string | null;
@@ -260,11 +293,21 @@ export interface NewSession {
     remote?: boolean;
 }
 
+export interface QuestionOption {
+    label: string;
+    description?: string;
+}
+
+/** Something that waits for the user: to allow a call, or to answer. */
 export interface Approval {
     id: string;
     sessionId: string;
     title: string;
     detail: string;
+    /** `detail` ends with what changes in a file. */
+    diff?: boolean;
+    /** The agent asks something, with these answers to choose from. */
+    question?: { options: QuestionOption[]; multiple: boolean };
 }
 
 export interface Model {
@@ -278,7 +321,29 @@ export interface Account {
     error: string | null;
 }
 
+/** What a user can enter in Settings. It is kept encrypted, and never read back. */
+export type KeyName = "openrouter" | "modal" | "google";
+
+export interface KeyPair {
+    /** Empty when there is only a secret. */
+    id: string;
+    secret: string;
+}
+
+/** The app's version, and the one that can take its place. */
+export interface ReleaseState {
+    version: string;
+    next: string | null;
+    /** `ready`: downloaded, and in place once Kuma restarts. */
+    status: "idle" | "available" | "downloading" | "ready";
+    error: string | null;
+}
+
 export interface AppState {
+    /** Not on a server. */
+    release: ReleaseState | null;
+    /** The keys that are set. */
+    keys: Record<KeyName, boolean>;
     user: { email: string | null; name: string | null } | null;
     authError: string | null;
     accounts: Record<Provider, Account>;

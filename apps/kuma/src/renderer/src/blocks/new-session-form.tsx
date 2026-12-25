@@ -1,5 +1,6 @@
 import { act, useApi } from "#/api";
 import { useNavigation } from "#/hooks/navigation";
+import { useAttachments } from "#/hooks/use-attachments";
 import { serverModel } from "#shared/models";
 import { Button } from "@monsieurtis/ui/components/button";
 import {
@@ -8,8 +9,10 @@ import {
     InputGroupTextarea,
 } from "@monsieurtis/ui/components/input-group";
 import { cn } from "@monsieurtis/ui/lib/utils";
-import { CornerDownLeftIcon } from "lucide-react";
+import { CornerDownLeftIcon, PaperclipIcon } from "lucide-react";
 import { useState } from "react";
+import { toast } from "sonner";
+import { Attachments } from "./attachments";
 import { PlanBadge } from "./chatgpt";
 import { FolderField } from "./folder-field";
 import { MESSAGE_BOX, MESSAGE_TEXT } from "./message-box";
@@ -27,20 +30,32 @@ export const NewSessionForm = () => {
     const [saving, setSaving] = useState(false);
     const [remote, setRemote] = useState(false);
     const usable = isUsable(state, model, remote);
-    const ready = prompt.trim() !== "" && usable;
+    const attachments = useAttachments("new");
+    const { files } = attachments;
+    const ready = (prompt.trim() !== "" || files.length > 0) && usable;
 
     const create = async () => {
         if (!ready || saving) return;
         setSaving(true);
         const created = await act("createSession", {
             prompt,
+            files,
             folder: remote ? null : folder,
             profileId,
             model: remote ? serverModel(model ?? state!.model) : model,
             remote,
         });
         setSaving(false);
-        if (created.ok) go({ page: "session", id: created.value });
+        if (!created.ok) return;
+        attachments.set([]);
+        go({ page: "session", id: created.value });
+    };
+    const attach = async () => {
+        const large = await attachments.pick();
+        if (large.length > 0 && remote)
+            toast.error("A remote session takes files of 10 MB at most");
+        else if (large.length > 0)
+            setPrompt((typed) => [typed, ...large].filter(Boolean).join("\n"));
     };
 
     return (
@@ -50,7 +65,15 @@ export const NewSessionForm = () => {
                 void create();
             }}
         >
-            <InputGroup className={MESSAGE_BOX}>
+            <InputGroup className={MESSAGE_BOX} {...attachments.handlers}>
+                {files.length > 0 && (
+                    <InputGroupAddon align="block-start" className="p-0">
+                        <Attachments
+                            files={files}
+                            onRemove={attachments.remove}
+                        />
+                    </InputGroupAddon>
+                )}
                 <InputGroupTextarea
                     autoFocus
                     aria-label="Message"
@@ -70,6 +93,15 @@ export const NewSessionForm = () => {
                     align="block-end"
                     className="flex-wrap gap-1 px-2 pb-2"
                 >
+                    <Button
+                        type="button"
+                        size="icon-sm"
+                        variant="ghost"
+                        aria-label="Add files"
+                        onClick={() => void attach()}
+                    >
+                        <PaperclipIcon />
+                    </Button>
                     <PlaceSelect quiet remote={remote} onChange={setRemote} />
                     {!remote && (
                         <FolderField

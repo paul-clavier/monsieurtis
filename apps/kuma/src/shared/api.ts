@@ -4,10 +4,14 @@ import type { Provider } from "./models";
 import type {
     AppState,
     Artefact,
+    ArtefactContent,
     ArtefactGroup,
+    Attachment,
     CatalogEntry,
     Connector,
     Group,
+    KeyName,
+    KeyPair,
     KubeContext,
     LocalTool,
     Memory,
@@ -24,6 +28,7 @@ import type {
     Topic,
     Trigger,
     TriggerInput,
+    Version,
     Workspace,
 } from "./types";
 
@@ -36,6 +41,14 @@ export interface KumaApi {
     signOutOf: (provider: Provider) => void;
     chatGptWelcomed: () => void;
     setModel: (model: string) => void;
+    /** Looks for a new version now, and returns it. */
+    checkUpdate: () => Promise<string | null>;
+    downloadUpdate: () => Promise<void>;
+    /** Restarts Kuma, in its new version. */
+    restartToUpdate: () => void;
+    /** A key of the user's own, tried first when its owner can say if it works. */
+    saveKey: (name: KeyName, key: KeyPair) => Promise<void>;
+    removeKey: (name: KeyName) => void;
     /** Puts Kuma's server on the user's Modal account, or updates it. */
     deployRemote: () => Promise<void>;
     /** Deletes the server, its sessions and their files. */
@@ -43,7 +56,14 @@ export interface KumaApi {
     listModels: () => Promise<Model[]>;
 
     pickFolder: () => Promise<string | null>;
-    pickFiles: () => Promise<string[]>;
+    /** Those too large to be sent come as paths. */
+    pickFiles: () => Promise<{ files: Attachment[]; large: string[] }>;
+    /** Asks where, then writes it there. */
+    saveFile: (
+        name: string,
+        data: string,
+        encoding: "utf8" | "base64",
+    ) => Promise<void>;
     openExternal: (url: string) => Promise<void>;
 
     listSessions: () => Session[];
@@ -63,26 +83,42 @@ export interface KumaApi {
         >,
     ) => void;
     deleteSession: (id: string) => Promise<void>;
-    openSession: (id: string) => Conversation;
-    sendMessage: (id: string, text: string) => Promise<void>;
+    /** With the number of the last event that is in it. */
+    openSession: (id: string) => Conversation & { seq?: number };
+    sendMessage: (
+        id: string,
+        text: string,
+        files?: Attachment[],
+    ) => Promise<void>;
     /** Returns the messages that were waiting, to put back in the composer. */
     stopSession: (id: string) => Promise<string[]>;
     answerApproval: (id: string, answer: "once" | "session" | "deny") => void;
+    /** Answers what the agent asks. */
+    answerQuestion: (id: string, text: string) => void;
     search: (query: string) => SearchHit[];
 
     readWorkspace: (sessionId: string) => Promise<Workspace>;
     readDiff: (sessionId: string, path: string) => Promise<string>;
     /** The instructions of the session's folder. */
     saveInstructions: (sessionId: string, content: string) => void;
-    /** Shows the folder, or a file, in the Finder. */
-    reveal: (sessionId: string, path?: string) => void;
+    /**
+     * Shows the folder, or a file, in the Finder. A file that isn't on this
+     * computer is downloaded.
+     */
+    reveal: (sessionId: string, path?: string) => void | Promise<void>;
+    /** A file of the session's folder, in base64. */
+    readSessionFile: (sessionId: string, path: string) => Promise<string>;
 
     /** A session's side chat, made the first time. Returns its id. */
     openSideChat: (sessionId: string) => string;
     /** Deletes what was said on the side, and starts again. */
     clearSideChat: (sessionId: string) => string;
     /** Returns what the terminal has printed so far. */
-    openTerminal: (sessionId: string, columns: number, rows: number) => string;
+    openTerminal: (
+        sessionId: string,
+        columns: number,
+        rows: number,
+    ) => Promise<string>;
     writeTerminal: (sessionId: string, data: string) => void;
     resizeTerminal: (sessionId: string, columns: number, rows: number) => void;
 
@@ -97,6 +133,8 @@ export interface KumaApi {
     listProfiles: () => Profile[];
     saveProfile: (input: ProfileInput) => string;
     deleteProfile: (id: string) => void;
+    /** What it was before, the last first. */
+    listProfileVersions: (id: string) => Version<ProfileInput>[];
     listMemories: (profileId: string) => Memory[];
     deleteMemory: (id: string) => void;
 
@@ -126,12 +164,14 @@ export interface KumaApi {
 
     listSkills: () => Skill[];
     saveSkill: (skill: Skill, previousName: string | null) => void;
+    listSkillVersions: (name: string) => Version<Skill>[];
     deleteSkill: (name: string) => Promise<void>;
     importSkills: () => Promise<string[]>;
 
     listArtefacts: () => Artefact[];
     renameArtefact: (id: string, title: string) => void;
     deleteArtefact: (id: string) => void;
+    readArtefact: (id: string) => ArtefactContent | null;
     getArtefactState: (id: string) => string | null;
     setArtefactState: (id: string, state: string) => void;
     listArtefactGroups: () => ArtefactGroup[];
@@ -172,7 +212,17 @@ export type Command =
 
 export type PushMessage =
     | { type: "changed"; topics: Topic[] }
-    | { type: "conversation"; sessionId: string; event: ConversationEvent }
+    | {
+          type: "conversation";
+          sessionId: string;
+          event: ConversationEvent;
+          /** Its number: they go up. */
+          seq?: number;
+      }
+    /** From the server, now and then: the connection still works. */
+    | { type: "alive" }
+    /** Events of the server's sessions may have been missed. */
+    | { type: "reconnected" }
     | { type: "command"; command: Command }
     /** `data` is null once the shell has ended. */
     | { type: "terminal"; sessionId: string; data: string | null }

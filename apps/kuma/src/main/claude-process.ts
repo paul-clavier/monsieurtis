@@ -2,11 +2,19 @@
 import type { ConversationEvent } from "#shared/conversation";
 import { conversationFromSession, transcriptOf } from "#shared/conversation";
 import { randomUUID } from "node:crypto";
-import { appendFileSync, existsSync, readFileSync } from "node:fs";
-import type { AgentProcess } from "./agent-process";
+import {
+    appendFileSync,
+    existsSync,
+    readFileSync,
+    rmSync,
+    writeFileSync,
+} from "node:fs";
+import { join } from "node:path";
+import type { AgentProcess, Prompt } from "./agent-process";
 import { ClaudeEvents, SERVER } from "./claude-events";
 import { claudeEnv, ClaudeProgram } from "./claude-program";
 import type { JsonLine } from "./json-lines";
+import { passingFolder } from "./paths";
 
 const STOP_MS = 3000;
 /** Of a conversation Claude Code no longer has. */
@@ -115,7 +123,7 @@ export class ClaudeProcess implements AgentProcess {
     private busy = false;
     private stopping: (() => void) | null = null;
     private ending = false;
-    private queued: { uuid: string; message: string }[] = [];
+    private queued: { uuid: string; prompt: Prompt }[] = [];
     /** Goes with the next message only, and isn't shown. */
     private earlier = "";
 
@@ -126,14 +134,28 @@ export class ClaudeProcess implements AgentProcess {
             record.add(event);
             handlers.onEvent(event);
         });
+        // In a file: any program can read the arguments and the environment.
+        const passing = passingFolder();
+        const tools = join(passing, "tools.json");
+        writeFileSync(
+            tools,
+            JSON.stringify({
+                mcpServers: {
+                    [SERVER]: {
+                        type: "http",
+                        url: options.toolsUrl,
+                        headers: { Authorization: `Bearer ${options.token}` },
+                    },
+                },
+            }),
+            { mode: 0o600 },
+        );
         this.program = new ClaudeProgram(
             {
                 program: options.program,
                 cwd: options.cwd,
                 env: {
                     ...claudeEnv(),
-                    // Not in the arguments, that any program can list.
-                    KUMA_TOOLS_TOKEN: options.token,
                     MCP_TOOL_TIMEOUT: String(TOOL_TIMEOUT_MS),
                     CLAUDE_CODE_DISABLE_AUTO_MEMORY: "1",
                 },
@@ -148,17 +170,7 @@ export class ClaudeProcess implements AgentProcess {
                     "--system-prompt-snapshot",
                     "off",
                     "--mcp-config",
-                    JSON.stringify({
-                        mcpServers: {
-                            [SERVER]: {
-                                type: "http",
-                                url: options.toolsUrl,
-                                headers: {
-                                    Authorization: "Bearer ${KUMA_TOOLS_TOKEN}",
-                                },
-                            },
-                        },
-                    }),
+                    tools,
                     // Kuma itself decides on each call: see `connectors/hub.ts`.
                     "--allowed-tools",
                     `mcp__${SERVER}`,
@@ -167,6 +179,7 @@ export class ClaudeProcess implements AgentProcess {
             {
                 onMessage: (message) => this.onMessage(message),
                 onExit: (reason) => {
+                    rmSync(passing, { recursive: true, force: true });
                     if (this.stopping) this.settle();
                     handlers.onExit(reason);
                 },
@@ -217,26 +230,39 @@ export class ClaudeProcess implements AgentProcess {
         return this.ending || this.program.exited;
     }
 
-    async send(message: string) {
+    async send(prompt: Prompt) {
         if (this.spent) throw new Error("Claude Code stopped");
         const uuid = randomUUID();
         if (this.busy) {
-            this.queued.push({ uuid, message });
+            this.queued.push({ uuid, prompt });
             this.showQueue();
         } else {
             this.busy = true;
-            this.said(message);
+            this.said(prompt);
         }
-        const content = this.earlier
-            ? `<earlier_conversation>\n${this.earlier}\n</earlier_conversation>\n\n${message}`
-            : message;
+        const text = this.earlier
+            ? `<earlier_conversation>\n${this.earlier}\n</earlier_conversation>\n\n${prompt.text}`
+            : prompt.text;
         this.earlier = "";
         this.program.write({
             type: "user",
             uuid,
             session_id: this.record.id,
             parent_tool_use_id: null,
-            message: { role: "user", content },
+            message: {
+                role: "user",
+                content: [
+                    { type: "text", text },
+                    ...prompt.images.map(({ mimeType, data }) => ({
+                        type: "image",
+                        source: {
+                            type: "base64",
+                            media_type: mimeType,
+                            data,
+                        },
+                    })),
+                ],
+            },
         });
     }
 
@@ -245,7 +271,7 @@ export class ClaudeProcess implements AgentProcess {
      * next one resumes the conversation.
      */
     async stop() {
-        const waiting = this.queued.map((q) => q.message);
+        const waiting = this.queued.map((q) => q.prompt.text);
         if (!this.busy || this.spent) return waiting;
         this.queued = [];
         this.showQueue();
@@ -275,7 +301,7 @@ export class ClaudeProcess implements AgentProcess {
             if (index < 0) return;
             const [taken] = this.queued.splice(index, 1);
             this.showQueue();
-            this.said(taken!.message);
+            this.said(taken!.prompt);
             return;
         }
         this.events.handle(message);
@@ -293,10 +319,13 @@ export class ClaudeProcess implements AgentProcess {
         this.stopping = null;
     }
 
-    private said(message: string) {
+    private said({ text, images }: Prompt) {
         const event = {
             type: "message_end",
-            message: { role: "user", content: message },
+            message: {
+                role: "user",
+                content: [{ type: "text", text }, ...images],
+            },
         };
         this.events.pass(event);
     }
@@ -304,7 +333,7 @@ export class ClaudeProcess implements AgentProcess {
     private showQueue() {
         this.events.pass({
             type: "queue_update",
-            steering: this.queued.map((q) => q.message),
+            steering: this.queued.map((q) => q.prompt.text),
             followUp: [],
         });
     }
