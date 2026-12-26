@@ -7,7 +7,6 @@ import type {
     ArtefactContent,
     ArtefactGroup,
     Attachment,
-    CatalogEntry,
     Connector,
     Group,
     KeyName,
@@ -153,7 +152,6 @@ export interface KumaApi {
     deleteMemory: (id: string) => void;
 
     listConnectors: () => Promise<Connector[]>;
-    listCatalog: () => CatalogEntry[];
     /** Signs in in the background: the connector's status says how it goes. */
     addMcpConnector: (input: NewMcpConnector) => string;
     hasGoogleClient: () => boolean;
@@ -170,6 +168,7 @@ export interface KumaApi {
     addKubernetesConnector: (input: NewKubernetesConnector) => Promise<string>;
     cancelConnect: (id: string) => void;
     connectConnector: (id: string) => void;
+    renameConnector: (id: string, name: string) => void;
     removeConnector: (id: string) => Promise<void>;
 
     /** The page of a session's browser panel, by its number in Electron. */

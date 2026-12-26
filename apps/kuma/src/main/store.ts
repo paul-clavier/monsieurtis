@@ -727,6 +727,10 @@ export class Store {
         return id;
     }
 
+    renameConnector(id: string, name: string) {
+        this.run("UPDATE connectors SET name = ? WHERE id = ?", name, id);
+    }
+
     deleteConnector(id: string) {
         this.run("DELETE FROM connectors WHERE id = ?", id);
         this.run("DELETE FROM secrets WHERE key LIKE ?", `${id}:%`);
