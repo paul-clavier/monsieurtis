@@ -18,18 +18,30 @@ const port = {
 describe("DeliverWebhookUseCase", () => {
     const call = vi.fn<KumaServerClient["callWebhook"]>();
     const queue = vi.fn<TaskQueueClient["deliverWebhook"]>();
+    const isLinked = vi.fn();
     let useCase: DeliverWebhookUseCase;
     beforeEach(() => {
         call.mockReset();
         queue.mockReset();
+        isLinked.mockResolvedValue(true);
         useCase = new DeliverWebhookUseCase(
             { callWebhook: call, startRoutine: vi.fn(), knowsClock: vi.fn() },
+            { isLinked, link: vi.fn(), unlink: vi.fn() },
             {
                 deliverWebhook: queue,
                 runRoutinesAt: vi.fn(),
                 isCaller: vi.fn(),
             },
         );
+    });
+
+    it("calls nothing for someone who isn't signed in", async () => {
+        isLinked.mockResolvedValue(false);
+        await expect(useCase.execute(port)).rejects.toThrow(
+            WebhookNotFoundError,
+        );
+        expect(call).not.toHaveBeenCalled();
+        expect(queue).not.toHaveBeenCalled();
     });
 
     it("gives the server's answer", async () => {

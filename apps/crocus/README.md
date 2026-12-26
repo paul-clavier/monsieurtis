@@ -11,6 +11,7 @@ TanStack Start app that owns every user-facing surface of the Ory stack:
 | `/consent`      | The **Keto gate**: `?consent_challenge=…` from Hydra; denies via redirect to `/denied?app=…` |
 | `/logout`       | Ends the SSO session; handles `?logout_challenge=…` from Hydra (see [Logout](#logout))       |
 | `/denied`       | Friendly "no access to {app}" page with the user's app launcher                              |
+| `/token-hook`   | Called by Hydra before each token: checks access again, adds the roles (see [Roles](#roles)) |
 | `/healthz`      | Liveness probe                                                                               |
 
 ## Architecture
@@ -67,6 +68,22 @@ Notes:
   (no front- or back-channel logout is configured). They hit the login
   screen the next time they need Hydra.
 
+## Roles
+
+Hydra calls `POST /token-hook` before it issues a token, at sign-in and each time an app renews one
+(every hour). Crocus asks Keto, and:
+
+- refuses it if the user no longer has access to the app. The app then signs them out;
+- otherwise writes the apps that the token opens, with their roles in each, as `ext.apps`:
+  `{"linlin": ["admin"]}`. Those are the client's own app, and the app of each scope
+  (`linlin:read`). An app that the user has no access to is left out.
+
+An API reads them from the token, and never calls Keto. So one sign-in in the `tis` CLI, or in the
+MCP gateway, opens all the apps of its user. The hook needs a secret that only Hydra has:
+`TOKEN_HOOK_SECRET`. Roles are given in `infra/identity/variables.tf` (`admin_of`).
+
+If Crocus doesn't answer, no token is issued.
+
 ## Running locally
 
 Crocus needs Ory's servers. Their image and config are in `infra/identity/image`; run them with
@@ -80,6 +97,7 @@ KRATOS_ADMIN_URL=http://localhost:4434 \
 HYDRA_ADMIN_URL=http://localhost:4445 \
 KETO_READ_URL=http://localhost:4466 \
 PUBLIC_AUTH_ORIGIN=http://localhost:3001 \
+TOKEN_HOOK_SECRET=local \
 bun run dev
 ```
 

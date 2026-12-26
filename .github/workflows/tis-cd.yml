@@ -1,0 +1,56 @@
+name: tis-cd
+
+# Deploys the MCP gateway (apps/tis/infra) when `main` is merged into app_tis_main,
+# and releases the CLI if it changed.
+on:
+    push:
+        branches:
+            - app_tis_main
+    workflow_dispatch:
+
+permissions:
+    contents: read
+
+jobs:
+    image:
+        permissions:
+            contents: read
+            id-token: write
+        uses: ./.github/workflows/publish-image.yml
+        with:
+            image: tis-gateway
+            file: apps/tis/gateway/Dockerfile
+        secrets: inherit
+
+    deploy:
+        needs: [image]
+        runs-on: ubuntu-latest
+        environment: production
+        permissions:
+            contents: read
+            id-token: write
+        # One deploy at a time; never cancel a running one.
+        concurrency:
+            group: tofu-apply-tis
+            cancel-in-progress: false
+        env:
+            AWS_ACCESS_KEY_ID: ${{ secrets.AWS_ACCESS_KEY_ID }}
+            AWS_SECRET_ACCESS_KEY: ${{ secrets.AWS_SECRET_ACCESS_KEY }}
+            CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_TOFU_TOKEN }}
+            TF_VAR_cloudflare_account_id: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+            TF_VAR_cloudflare_zone_id: ${{ secrets.CLOUDFLARE_ZONE_ID }}
+            TF_VAR_image_tag: ${{ github.sha }}
+        steps:
+            - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+
+            - uses: ./.github/actions/tofu-apply
+              with:
+                  root: apps/tis/infra
+                  google-provider: ${{ secrets.GOOGLE_WORKLOAD_IDENTITY_PROVIDER }}
+                  google-deployer: ${{ secrets.GOOGLE_DEPLOYER }}
+
+    cli:
+        needs: [deploy]
+        permissions:
+            contents: write
+        uses: ./.github/workflows/publish-cli.yml

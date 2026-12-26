@@ -12,6 +12,9 @@
             "apps/linlin/interfaces",
             "apps/linlin/linlin-server",
             "apps/linlin/linlin-client",
+            "apps/linlin/linlin-playground",
+            "apps/tis/cli",
+            "apps/tis/gateway",
             "apps/sunny",
             "lib/tsconfig",
             "lib/eslint-config",
@@ -102,6 +105,9 @@
             },
             "auth": {
                 "jose": "6.1.0"
+            },
+            "storage": {
+                "@aws-sdk/client-s3": "3.1168.0"
             },
             "forms": {
                 "@hookform/resolvers": "5.2.2",

@@ -1,7 +1,7 @@
 .DEFAULT_GOAL := help
 .PHONY: help list-secrets sync-secrets tofu-login tofu-lock tofu-test
 
-ROOTS := infra/bootstrap infra/cloud infra/identity $(wildcard apps/*/infra)
+ROOTS := infra/bootstrap infra/cloud infra/identity infra/monitoring $(wildcard apps/*/infra)
 
 help: ## Show this help
 	@awk 'BEGIN {FS = ":.*?## "} /^[a-z-]+:.*?## / { printf "  \033[36m%-14s\033[0m %s\n", $$1, $$2 }' $(MAKEFILE_LIST)

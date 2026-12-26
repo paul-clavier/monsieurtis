@@ -1,0 +1,142 @@
+@import "./styles.css";
+
+body {
+    font-family: "Ranchers", "Arial Black", sans-serif;
+}
+
+header {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.5rem 2rem;
+    max-width: 48rem;
+    margin: 0 auto;
+    padding: 1.4rem 1.5rem 0;
+}
+
+.home {
+    color: inherit;
+    font-size: 1.5rem;
+    line-height: 1;
+    text-decoration: none;
+}
+
+main {
+    height: auto;
+    min-height: 0;
+    max-width: 48rem;
+    margin: 0 auto;
+    padding: 3.5rem 1.5rem 5rem;
+    font:
+        1.0625rem/1.6 system-ui,
+        sans-serif;
+}
+
+h1,
+h2 {
+    font-family: "Ranchers", "Arial Black", sans-serif;
+    font-weight: 400;
+    line-height: 1;
+    word-spacing: 0.15em;
+}
+
+h1 {
+    position: static;
+    width: auto;
+    font-size: clamp(3.5rem, 11vw, 6rem);
+    text-align: left;
+}
+
+h2 {
+    margin: 0 0 0.8rem;
+    font-size: 2rem;
+}
+
+h3 {
+    margin: 1.8rem 0 0.3rem;
+    font-size: 1.0625rem;
+}
+
+.lead {
+    max-width: 34rem;
+    margin: 1.2rem 0 0;
+    font:
+        italic 1.45rem/1.35 "IM Fell English",
+        serif;
+}
+
+section {
+    margin-top: 3rem;
+    padding-top: 2rem;
+    border-top: 3px solid var(--ink);
+}
+
+p {
+    margin: 0.8rem 0;
+}
+
+main a {
+    color: inherit;
+    text-decoration-thickness: 2px;
+    text-underline-offset: 0.2em;
+}
+
+code {
+    font:
+        0.9em ui-monospace,
+        Menlo,
+        monospace;
+}
+
+.code {
+    display: flex;
+    align-items: stretch;
+    margin: 0.6rem 0;
+    border: 2px solid var(--ink);
+}
+
+pre {
+    flex: 1;
+    min-width: 0;
+    margin: 0;
+    padding: 0.7rem 0.9rem;
+    overflow-x: auto;
+}
+
+.code button {
+    flex: none;
+    width: 5rem;
+    border: 0;
+    border-left: 2px solid var(--ink);
+    background: var(--ink);
+    color: var(--paper);
+    font:
+        1rem "Ranchers",
+        "Arial Black",
+        sans-serif;
+    cursor: pointer;
+}
+
+.code button:focus-visible {
+    outline: 2px solid var(--ink);
+    outline-offset: 0.2rem;
+}
+
+section ul {
+    margin: 0;
+    padding: 0;
+    list-style: none;
+}
+
+section li {
+    padding: 0.6rem 0;
+}
+
+section li a {
+    font-weight: 600;
+}
+
+section li span {
+    display: block;
+}

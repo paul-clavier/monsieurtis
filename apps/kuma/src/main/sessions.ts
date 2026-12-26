@@ -8,7 +8,8 @@ import {
     textOf,
     transcriptOf,
 } from "#shared/conversation";
-import { providerOf } from "#shared/models";
+import type { Provider } from "#shared/models";
+import { providerOf, PROVIDERS } from "#shared/models";
 import { RESUME_COMMAND, RESUME_TEXT } from "#shared/resume";
 import type { Approval, RunStatus, Session } from "#shared/types";
 import { randomBytes, randomUUID } from "node:crypto";
@@ -67,6 +68,8 @@ export interface SessionsOptions {
     bridge: () => Bridge;
     hub: () => ConnectorHub;
     place: () => Place;
+    /** Brings back a conversation that is only online. */
+    fetch?: (id: string) => Promise<void>;
     /** How long a process stays once it has nothing to do. */
     keepWarmMs?: number;
     /** How long one stays that waits for the user. Not set: for ever. */
@@ -74,6 +77,8 @@ export interface SessionsOptions {
     defaultModel: () => string;
     /** Claude Code says it has no login any more. */
     onSignedOut: () => void;
+    /** Models were used. */
+    onUsage: () => void;
     onEvent: (sessionId: string, event: ConversationEvent, seq: number) => void;
     onChange: () => void;
     /** A session finished, failed or needs an answer. */
@@ -92,6 +97,7 @@ const isShown = ({ type, message }: Record<string, any>) =>
 export class Sessions {
     private readonly running = new Map<string, Running>();
     private readonly starting = new Map<string, Promise<Running>>();
+    private readonly fetching = new Map<string, Promise<void>>();
     private readonly conversations = new Map<string, Conversation>();
     private readonly approvals = new Map<string, PendingApproval>();
     private readonly allowed = new Map<string, Set<string>>();
@@ -112,10 +118,18 @@ export class Sessions {
     list(): Session[] {
         return this.options.store
             .sessions()
-            .map(({ piFile: _, parentId: __, parked: ___, ...session }) => ({
-                ...session,
-                status: this.status(session.id),
-            }));
+            .map(
+                ({
+                    piFile: _,
+                    parentId: __,
+                    parked: ___,
+                    mentions: ____,
+                    ...session
+                }) => ({
+                    ...session,
+                    status: this.status(session.id),
+                }),
+            );
     }
 
     status(id: string): RunStatus {
@@ -128,6 +142,42 @@ export class Sessions {
         const file = this.options.store.session(id)?.piFile;
         if (!file || !existsSync(file)) return emptyConversation();
         return conversationFromSession(readFileSync(file, "utf8"));
+    }
+
+    /** Before a conversation is read: it may not be on this computer. */
+    async ready(id: string): Promise<void> {
+        const { store, fetch } = this.options;
+        const session = store.session(id);
+        if (
+            !fetch ||
+            !session?.piFile ||
+            this.isOpen(id) ||
+            this.conversations.has(id) ||
+            existsSync(session.piFile) ||
+            !store.copy(id)
+        )
+            return;
+        const known = this.fetching.get(id);
+        if (known) return known;
+        const work = fetch(id).finally(() => this.fetching.delete(id));
+        this.fetching.set(id, work);
+        return work;
+    }
+
+    /** It is at work, or may go on by itself: its file isn't to be touched. */
+    isOpen(id: string): boolean {
+        return [
+            this.running,
+            this.starting,
+            this.parked,
+            this.resuming,
+            this.fetching,
+        ].some((those) => those.has(id));
+    }
+
+    /** Its file changed: it is read again. */
+    forget(id: string) {
+        this.conversations.delete(id);
     }
 
     folder(session: StoredSession): string {
@@ -181,8 +231,23 @@ export class Sessions {
     /** How many events there were, of all sessions. */
     seq = 0;
 
+    /**
+     * Keeps what the user's own text asks to load, for the rest of the session.
+     * A process that is at work gets it with the next message.
+     */
+    mention(id: string, text: string) {
+        const { mentions } = this.get(id);
+        const all = new Set([
+            ...mentions,
+            ...this.options.hub().mentionsIn(text),
+        ]);
+        if (all.size > mentions.length)
+            this.options.store.updateSession(id, { mentions: [...all] });
+    }
+
     /** Sends a message; one sent during a run reaches the agent mid-run. */
     async send(id: string, message: string): Promise<void> {
+        await this.ready(id);
         const session = this.get(id);
         // While the agent waits for an answer, that is what is written.
         const asked = [...this.approvals.values()].find(
@@ -638,6 +703,7 @@ export class Sessions {
             hub().piTools(profile),
             hub().agentTools(session).tools,
             hub().apps(profile),
+            hub().unloaded(profile),
             // It is told again what was said, once the session went on.
             this.beside(session),
         ]);
@@ -695,6 +761,7 @@ export class Sessions {
                                 : [],
                             triggered: session.kind !== "session",
                             apps: hub().apps(profile),
+                            unloaded: hub().unloaded(profile),
                             search: false,
                             beside: this.beside(session),
                         }),
@@ -809,6 +876,7 @@ export class Sessions {
                                     : [],
                                 triggered: session.kind !== "session",
                                 apps: hub().apps(profile),
+                                unloaded: hub().unloaded(profile),
                                 search,
                                 beside: this.beside(session),
                             }),
@@ -858,6 +926,20 @@ export class Sessions {
         running.agent.kill();
     }
 
+    /** What a message of a model used. A failed one may have used some too. */
+    private count({ provider, usage }: Record<string, any>) {
+        const input =
+            (usage?.input ?? 0) +
+            (usage?.cacheRead ?? 0) +
+            (usage?.cacheWrite ?? 0);
+        const output = usage?.output ?? 0;
+        if (input + output > 0 && PROVIDERS.includes(provider as Provider))
+            this.options.store.countTokens(provider as Provider, {
+                input,
+                output,
+            });
+    }
+
     private onAgentEvent(id: string, event: Record<string, any>) {
         const session = this.options.store.session(id);
         if (!session) return;
@@ -866,7 +948,10 @@ export class Sessions {
                 role: string;
                 content: unknown;
             };
-            if (role === "assistant") this.batches.delete(id);
+            if (role === "assistant") {
+                this.batches.delete(id);
+                this.count(event.message as Record<string, any>);
+            }
             // The calls are over, and with them what was answered about them.
             if (role === "toolResult") this.decided.delete(id);
             const text = splitFiles(textOf(content)).text.trim();
@@ -880,6 +965,7 @@ export class Sessions {
             };
         if (isShown(event)) this.push(id, event as ConversationEvent);
         if (event.type !== "agent_settled") return;
+        this.options.onUsage();
         this.decided.delete(id);
 
         const last = this.conversation(id).items.at(-1);

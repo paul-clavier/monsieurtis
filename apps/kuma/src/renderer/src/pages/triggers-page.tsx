@@ -1,4 +1,5 @@
 import { act, useApi } from "#/api";
+import { SignInRow } from "#/blocks/account";
 import type { Deletion } from "#/blocks/confirm-delete";
 import { ConfirmDelete } from "#/blocks/confirm-delete";
 import { FolderField } from "#/blocks/folder-field";
@@ -18,6 +19,7 @@ import { useNavigation } from "#/hooks/navigation";
 import { Page } from "#/layouts/page";
 import { dateTime, describeCron } from "#/utils/format";
 import { copyAddress, inputOf } from "#/utils/triggers";
+import { DEFAULT_PROFILE } from "#shared/mentions";
 import { nextTime } from "#shared/schedule";
 import type { Trigger, TriggerInput } from "#shared/types";
 import { Button } from "@monsieurtis/ui/components/button";
@@ -46,7 +48,7 @@ const newTrigger = (kind: Trigger["kind"], remote: boolean): TriggerInput => ({
     name: "",
     prompt: "",
     folder: null,
-    profileId: "default",
+    profileId: DEFAULT_PROFILE,
     enabled: true,
     remote,
     cron: kind === "routine" ? "0 9 * * *" : null,
@@ -70,12 +72,14 @@ export const TriggersPage = ({ id }: { id?: string }) => {
         const started = await act("runTrigger", trigger.id);
         if (started.ok) go({ page: "session", id: started.value });
     };
+    const signedIn = state !== undefined && state.user !== null;
     const hasServer = state !== undefined && state.remote.status !== "none";
 
     const section = (title: string, kind: Trigger["kind"]) => (
         <Section
             title={title}
             action={
+                signedIn &&
                 (kind === "routine" || hasServer) && (
                     <AddButton
                         onClick={() => setChosen(newTrigger(kind, hasServer))}
@@ -85,19 +89,26 @@ export const TriggersPage = ({ id }: { id?: string }) => {
                 )
             }
         >
-            {kind === "routine" && state?.remote.clockError && (
+            {signedIn &&
+                kind === "routine" &&
+                state.remote.clockError &&
+                triggers?.some((t) => t.kind === kind && t.remote) && (
+                    <Rows>
+                        <Row
+                            name="Remote routines don't run for now"
+                            detail={`Their clock at kuma.monsieurtis.com: ${state.remote.clockError.toLowerCase()}. Kuma goes on trying`}
+                        />
+                    </Rows>
+                )}
+            {signedIn && kind === "webhook" && state.remote.outdated && (
                 <Rows>
                     <Row
-                        name="Remote routines don't run for now"
-                        detail={`Their clock at kuma.monsieurtis.com: ${state.remote.clockError.toLowerCase()}. Kuma goes on trying`}
-                    />
-                </Rows>
-            )}
-            {kind === "webhook" && state?.remote.outdated && (
-                <Rows>
-                    <Row
-                        name="Remote needs an update"
-                        detail="Webhooks get their monsieurtis.com address then"
+                        name={
+                            state.remote.status === "deploying"
+                                ? "Remote is being updated"
+                                : "Remote needs an update"
+                        }
+                        detail="Webhooks and remote routines work again then"
                     >
                         <Button
                             size="sm"
@@ -108,7 +119,7 @@ export const TriggersPage = ({ id }: { id?: string }) => {
                     </Row>
                 </Rows>
             )}
-            {kind === "webhook" && state && !hasServer && (
+            {signedIn && kind === "webhook" && !hasServer && (
                 <Rows>
                     <Row
                         name="Webhooks run remotely"
@@ -125,7 +136,7 @@ export const TriggersPage = ({ id }: { id?: string }) => {
             )}
             <Rows
                 empty={
-                    triggers && (kind === "routine" || hasServer)
+                    triggers && signedIn && (kind === "routine" || hasServer)
                         ? `No ${kind}s yet`
                         : undefined
                 }
@@ -157,7 +168,11 @@ export const TriggersPage = ({ id }: { id?: string }) => {
                                         `, next ${dateTime(trigger.nextRunAt)}`}
                                 </>
                             }
-                            onOpen={() => setChosen(inputOf(trigger))}
+                            onOpen={
+                                signedIn
+                                    ? () => setChosen(inputOf(trigger))
+                                    : undefined
+                            }
                         >
                             {trigger.url && (
                                 <RowAction
@@ -168,27 +183,33 @@ export const TriggersPage = ({ id }: { id?: string }) => {
                                     }
                                 />
                             )}
-                            <RowAction
-                                label="Run now"
-                                icon={PlayIcon}
-                                onClick={() => void run(trigger)}
-                            />
-                            <RowAction
-                                label="Edit"
-                                icon={PencilIcon}
-                                onClick={() => setChosen(inputOf(trigger))}
-                            />
-                            <Switch
-                                className="mx-2"
-                                aria-label={`${trigger.name} on`}
-                                checked={trigger.enabled}
-                                onCheckedChange={(enabled) =>
-                                    void act("saveTrigger", {
-                                        ...inputOf(trigger),
-                                        enabled,
-                                    })
-                                }
-                            />
+                            {signedIn && (
+                                <>
+                                    <RowAction
+                                        label="Run now"
+                                        icon={PlayIcon}
+                                        onClick={() => void run(trigger)}
+                                    />
+                                    <RowAction
+                                        label="Edit"
+                                        icon={PencilIcon}
+                                        onClick={() =>
+                                            setChosen(inputOf(trigger))
+                                        }
+                                    />
+                                    <Switch
+                                        className="mx-2"
+                                        aria-label={`${trigger.name} on`}
+                                        checked={trigger.enabled}
+                                        onCheckedChange={(enabled) =>
+                                            void act("saveTrigger", {
+                                                ...inputOf(trigger),
+                                                enabled,
+                                            })
+                                        }
+                                    />
+                                </>
+                            )}
                             <RowDelete
                                 label="Delete"
                                 onClick={() =>
@@ -208,6 +229,7 @@ export const TriggersPage = ({ id }: { id?: string }) => {
 
     return (
         <Page title="Triggers">
+            {state && !signedIn && <SignInRow name="Sign in to MonsieurTis" />}
             {section("Routines", "routine")}
             {section("Webhooks", "webhook")}
             <Dialog

@@ -43,6 +43,17 @@ oauth2:
         # confidential clients too — costs nothing.
         enforced: false
         enforced_for_public_clients: true
+    # Asked before each token, new or renewed: Crocus refuses it if the user
+    # lost access to the app, and writes their roles in it.
+    token_hook:
+        url: http://127.0.0.1:3000/token-hook
+        auth:
+            type: api_key
+            config:
+                in: header
+                name: X-Hook-Secret
+                # OAUTH2_TOKEN_HOOK_AUTH_CONFIG_VALUE — see service.tf.
+                value: ""
 
 strategies:
     access_token: jwt # JWTs everywhere — apps validate offline via JWKS.

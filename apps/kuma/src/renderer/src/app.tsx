@@ -3,6 +3,7 @@ import { ChatGptWelcome } from "#/blocks/chatgpt";
 import { NewSessionDialog } from "#/blocks/new-session-dialog";
 import { SearchDialog } from "#/blocks/search-dialog";
 import { AppSidebar } from "#/blocks/sidebar";
+import { BrowserPagesProvider } from "#/hooks/browser-pages";
 import { useNavigation } from "#/hooks/navigation";
 import { ArtefactsPage } from "#/pages/artefacts-page";
 import { ConnectorsPage } from "#/pages/connectors-page";
@@ -10,7 +11,6 @@ import { HomePage } from "#/pages/home-page";
 import { ProfilesPage } from "#/pages/profiles-page";
 import { SessionPage } from "#/pages/session-page";
 import { SettingsPage } from "#/pages/settings-page";
-import { SignInPage } from "#/pages/sign-in-page";
 import { SkillsPage } from "#/pages/skills-page";
 import { TriggersPage } from "#/pages/triggers-page";
 import {
@@ -20,6 +20,7 @@ import {
 } from "@monsieurtis/ui/components/sidebar";
 import { Toaster } from "@monsieurtis/ui/components/sonner";
 import { useEffect, useEffectEvent } from "react";
+import { toast } from "sonner";
 
 export const App = () => {
     const { data: state } = useApi("getState");
@@ -32,23 +33,26 @@ export const App = () => {
         [],
     );
 
+    const authError = state?.authError;
+    useEffect(() => {
+        if (authError) toast.error(authError);
+    }, [authError]);
+
     if (!state) return null;
     return (
         <>
-            {state.user ? (
-                <SidebarProvider className="h-full min-h-0">
-                    <Commands />
-                    <ChatGptWelcome />
-                    <AppSidebar />
-                    <SidebarInset className="min-w-0 overflow-hidden">
+            <SidebarProvider className="h-full min-h-0">
+                <Commands />
+                <ChatGptWelcome />
+                <AppSidebar />
+                <SidebarInset className="min-w-0 overflow-hidden">
+                    <BrowserPagesProvider>
                         <CurrentPage />
-                    </SidebarInset>
-                    <SearchDialog />
-                    <NewSessionDialog />
-                </SidebarProvider>
-            ) : (
-                <SignInPage error={state.authError} />
-            )}
+                    </BrowserPagesProvider>
+                </SidebarInset>
+                <SearchDialog />
+                <NewSessionDialog />
+            </SidebarProvider>
             <Toaster position="bottom-right" />
         </>
     );
@@ -62,7 +66,7 @@ const CurrentPage = () => {
         case "session":
             return <SessionPage key={view.id} id={view.id} />;
         case "artefacts":
-            return <ArtefactsPage id={view.id} />;
+            return <ArtefactsPage id={view.id} tab={view.tab} />;
         case "triggers":
             return <TriggersPage key={view.id} id={view.id} />;
         case "profiles":

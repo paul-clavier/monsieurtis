@@ -1,5 +1,6 @@
 import type { Viewer } from "@/domain/auth/viewer";
 import { SetupViewUseCases } from "@/domain/setup-view/setup-view.use-cases";
+import { Permission } from "@/presentation/auth/permission.decorator";
 import { CurrentViewer } from "@/presentation/auth/viewer.decorator";
 import {
     SetupViewCreate,
@@ -7,7 +8,6 @@ import {
     type SetupViewCreateDTO,
 } from "@monsieurtis/linlin-interfaces/dto/setup-view.dto";
 import { SortSchema } from "@monsieurtis/nest-rest-crud";
-import { RequireAuth } from "@monsieurtis/ory-nest";
 import {
     Body,
     Controller,
@@ -43,6 +43,7 @@ export class SetupViewController {
     constructor(private readonly useCases: SetupViewUseCases) {}
 
     @Get("/")
+    @Permission("linlin:read")
     list(
         @CurrentViewer() viewer: Viewer,
         @Query(new ZodValidationPipe(SortQuery))
@@ -52,7 +53,7 @@ export class SetupViewController {
     }
 
     @Post("/")
-    @RequireAuth()
+    @Permission("linlin:write")
     async create(
         @CurrentViewer() viewer: Viewer,
         @Body(new ZodValidationPipe(SetupViewCreate)) body: SetupViewCreateDTO,
@@ -61,7 +62,7 @@ export class SetupViewController {
     }
 
     @Patch("/:id")
-    @RequireAuth()
+    @Permission("linlin:write")
     async update(
         @CurrentViewer() viewer: Viewer,
         @Param("id", ParseUUIDPipe) id: string,
@@ -72,7 +73,7 @@ export class SetupViewController {
     }
 
     @Delete("/:id")
-    @RequireAuth()
+    @Permission("linlin:write")
     async delete(
         @CurrentViewer() viewer: Viewer,
         @Param("id", ParseUUIDPipe) id: string,

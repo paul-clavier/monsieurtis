@@ -1,0 +1,64 @@
+@import "swagger-ui-dist/swagger-ui.css";
+
+body {
+    margin: 0;
+    background: #fdfcf9;
+    color: #26231e;
+    font-family: system-ui, sans-serif;
+}
+
+header {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.5rem 1.5rem;
+    padding: 0.8rem 1.25rem;
+    border-bottom: 1px solid #e6e1d6;
+}
+
+header nav {
+    display: flex;
+    gap: 1rem;
+}
+
+header a {
+    color: inherit;
+}
+
+#account {
+    display: flex;
+    align-items: center;
+    gap: 0.75rem;
+    margin: 0 0 0 auto;
+}
+
+[hidden] {
+    display: none !important;
+}
+
+#gate {
+    max-width: 26rem;
+    margin: 16vh auto 0;
+    padding: 0 1.25rem;
+    line-height: 1.5;
+}
+
+header button,
+#gate button {
+    padding: 0.55rem 1rem;
+    border: 1px solid #26231e;
+    border-radius: 0.5rem;
+    background: transparent;
+    color: inherit;
+    font: inherit;
+    cursor: pointer;
+}
+
+#gate button {
+    background: #26231e;
+    color: #fdfcf9;
+}
+
+#problem {
+    color: #a3261b;
+}

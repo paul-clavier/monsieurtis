@@ -21,6 +21,7 @@ const tool: LocalTool = {
     script: "echo hi",
     enabled: true,
     author: "user",
+    sessionId: "s1",
 };
 
 it("writes a tool and reads it back", () => {

@@ -28,41 +28,12 @@ import { toast } from "sonner";
 import { CopyField, Form, TextField } from "./connector-forms";
 
 export interface CliPreset {
+    provider: string;
+    /** What to call it, to change if the user likes. */
     name: string;
     binary: string;
-    description: string;
     variables: string[];
 }
-
-export const CLI_PRESETS: CliPreset[] = [
-    {
-        name: "AWS",
-        binary: "aws",
-        description: "Amazon Web Services",
-        variables: [
-            "AWS_ACCESS_KEY_ID",
-            "AWS_SECRET_ACCESS_KEY",
-            "AWS_DEFAULT_REGION",
-        ],
-    },
-    {
-        name: "Scaleway",
-        binary: "scw",
-        description: "Scaleway projects",
-        variables: [
-            "SCW_ACCESS_KEY",
-            "SCW_SECRET_KEY",
-            "SCW_DEFAULT_ORGANIZATION_ID",
-            "SCW_DEFAULT_PROJECT_ID",
-        ],
-    },
-    {
-        name: "1Password",
-        binary: "op",
-        description: "Vaults and items",
-        variables: ["OP_SERVICE_ACCOUNT_TOKEN"],
-    },
-];
 
 export const GithubForm = ({ onDone }: { onDone: () => void }) => {
     const [code, setCode] = useState<string | null>(null);
@@ -299,7 +270,7 @@ export const CliForm = ({
         );
     return (
         <Form
-            title={preset ? `Connect ${preset.name}` : "Add CLI"}
+            title={preset ? `Connect ${preset.provider}` : "Add CLI"}
             action={preset ? "Connect" : "Add"}
             ready={name.trim() !== "" && binary.trim() !== ""}
             onSave={() =>

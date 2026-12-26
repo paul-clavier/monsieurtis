@@ -100,11 +100,14 @@ variable "apps" {
       databases = { linlin = "DATABASE_URL" }
       bucket    = true
     }
-    # The bucket is only for its backups.
+    # The bucket is for its backups, and the sessions of its users (`users/`),
+    # encrypted by their Kuma.
     kuma = {
       databases = { kuma = "DATABASE_URL" }
       bucket    = true
     }
+    # The MCP gateway: it keeps nothing.
+    tis = {}
   }
   validation {
     condition     = alltrue([for app in keys(var.apps) : can(regex("^[a-z][a-z0-9-]{2,20}$", app))])

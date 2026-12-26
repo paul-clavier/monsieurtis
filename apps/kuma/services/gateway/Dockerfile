@@ -1,6 +1,7 @@
 # syntax=docker/dockerfile:1.10-labs
 
-# Kuma's public side (kuma.monsieurtis.com): webhooks, and the routines' clock.
+# Kuma's public side (kuma.monsieurtis.com): webhooks, the routines' clock, and
+# the users' encrypted sessions.
 #
 # Build context is the monorepo root:
 #
@@ -22,6 +23,7 @@ RUN bun install --frozen-lockfile --filter kuma-gateway
 # >>> tis repo sync: workspace sources (generated, do not edit)
 COPY lib/eslint-config lib/eslint-config
 COPY lib/tsconfig lib/tsconfig
+COPY lib/packages/ory lib/packages/ory
 COPY lib/core lib/core
 COPY lib/packages/prisma lib/packages/prisma
 COPY lib/packages/task-queue lib/packages/task-queue
@@ -70,6 +72,7 @@ COPY --from=build /app/apps/kuma/services/gateway/tsconfig.json ./apps/kuma/serv
 # >>> tis repo sync: workspace sources, deps only, from=build:/app (generated, do not edit)
 COPY --from=build /app/lib/eslint-config lib/eslint-config
 COPY --from=build /app/lib/tsconfig lib/tsconfig
+COPY --from=build /app/lib/packages/ory lib/packages/ory
 COPY --from=build /app/lib/core lib/core
 COPY --from=build /app/lib/packages/prisma lib/packages/prisma
 COPY --from=build /app/lib/packages/task-queue lib/packages/task-queue
