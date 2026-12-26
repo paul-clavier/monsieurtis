@@ -19,13 +19,13 @@ After [bootstrap](../bootstrap/BOOTSTRAP.md): its secrets are in 1Password and i
 3. **Backups**: run them once, without waiting for the night.
 
     ```bash
-    for app in identity linlin kuma; do
+    for app in identity linlin kuma hawkeye; do
         gcloud run jobs execute $app-backup --region europe-west1 --project monsieurtis-498621 --wait
     done
     ```
 
-- [ ] Neon has the projects `identity`, `linlin` and `kuma`
-- [ ] R2 has the buckets `identity`, `linlin` and `kuma`, each with a dump in `dbBackup/`
+- [ ] Neon has the projects `identity`, `linlin`, `kuma` and `hawkeye`
+- [ ] R2 has the buckets `identity`, `linlin`, `kuma` and `hawkeye`, each with a dump in `dbBackup/`
 - [ ] A message to `support@monsieurtis.com` arrives
 
 Next: [identity](../identity/BOOTSTRAP.md).

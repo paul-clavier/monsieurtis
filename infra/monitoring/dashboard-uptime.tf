@@ -55,7 +55,7 @@ locals {
 
   # The menus above the dashboard. They only filter the logs.
   log_menus = {
-    app   = { label = "Logs of", options = { "All apps" = ".*", "Sign-in" = "identity", "Kuma" = "kuma", "Linlin" = "linlin", "Tis" = "tis" }, default = "All apps" }
+    app   = { label = "Logs of", options = { "All apps" = ".*", "Sign-in" = "identity", "Kuma" = "kuma", "Linlin" = "linlin", "Hawkeye" = "hawkeye", "Tis" = "tis" }, default = "All apps" }
     level = { label = "Log level", options = { "Everything" = "DEFAULT", "Warnings and errors" = "WARNING", "Errors" = "ERROR" }, default = "Everything" }
   }
 
@@ -204,7 +204,8 @@ locals {
             }
             overrides = [for job, name in {
               "identity-backup" = "Sign-in backup", "kuma-backup" = "Kuma backup", "linlin-backup" = "Linlin backup"
-              "identity-setup"  = "Sign-in deploy", "kuma-gateway-migrate" = "Kuma deploy", "linlin-server-migrate" = "Linlin deploy"
+              "hawkeye-backup"  = "Hawkeye backup", "hawkeye-import" = "Hawkeye import", "hawkeye-refresh" = "Hawkeye refresh"
+              "identity-setup"  = "Sign-in deploy", "kuma-gateway-migrate" = "Kuma deploy", "linlin-server-migrate" = "Linlin deploy", "hawkeye-migrate" = "Hawkeye deploy"
               "usage"           = "Costs and usage"
             } : { matcher = { id = "byRegexp", options = "/^${job}$/" }, properties = [{ id = "displayName", value = name }] }]
           }
