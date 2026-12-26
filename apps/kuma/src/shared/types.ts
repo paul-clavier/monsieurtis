@@ -344,6 +344,7 @@ export interface AppState {
     release: ReleaseState | null;
     /** The keys that are set. */
     keys: Record<KeyName, boolean>;
+    /** Null: not signed in. Only triggers need it. */
     user: { email: string | null; name: string | null } | null;
     authError: string | null;
     accounts: Record<Provider, Account>;
@@ -355,6 +356,8 @@ export interface AppState {
     version: number;
     /** On the server: why the clock doesn't know its routines. */
     clockError?: string | null;
+    /** On the server: what links it to its user's MonsieurTis account. */
+    linkToken?: string | null;
     home: string;
 }
 

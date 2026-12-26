@@ -1,7 +1,7 @@
 import type { Group, Profile, Skill } from "./types";
 
 /** Raised when the server needs an update to understand the app. */
-export const REMOTE_VERSION = 3;
+export const REMOTE_VERSION = 4;
 
 /** What the app on a computer decides for the server too. */
 export interface RemoteSetup {

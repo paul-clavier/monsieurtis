@@ -255,6 +255,7 @@ const main = async () => {
     const api = createApi({
         ...core,
         clockError: () => clock?.error ?? null,
+        linkToken: clockToken,
         noAuth: true,
         auth: {
             user: () => null,

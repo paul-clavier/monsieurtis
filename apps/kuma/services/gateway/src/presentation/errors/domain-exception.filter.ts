@@ -1,11 +1,7 @@
 import {
-    ReleaseNotFoundError,
-    SignInRefusedError,
-    StorageNotSetUpError,
-} from "@/domain/release/release.error";
-import {
     InvalidScheduleError,
     ServerNotConfirmedError,
+    ServerNotLinkedError,
 } from "@/domain/routine/routine.error";
 import { WebhookNotFoundError } from "@/domain/webhook/webhook.error";
 import { DomainError } from "@/utils/errors";
@@ -14,15 +10,12 @@ import { Catch, HttpStatus } from "@nestjs/common";
 import type { Response } from "express";
 
 const statusOf = (error: DomainError): HttpStatus => {
+    if (error instanceof WebhookNotFoundError) return HttpStatus.NOT_FOUND;
     if (
-        error instanceof WebhookNotFoundError ||
-        error instanceof ReleaseNotFoundError
+        error instanceof ServerNotConfirmedError ||
+        error instanceof ServerNotLinkedError
     )
-        return HttpStatus.NOT_FOUND;
-    if (error instanceof SignInRefusedError) return HttpStatus.UNAUTHORIZED;
-    if (error instanceof StorageNotSetUpError)
-        return HttpStatus.SERVICE_UNAVAILABLE;
-    if (error instanceof ServerNotConfirmedError) return HttpStatus.FORBIDDEN;
+        return HttpStatus.FORBIDDEN;
     if (error instanceof InvalidScheduleError)
         return HttpStatus.UNPROCESSABLE_ENTITY;
     return HttpStatus.BAD_GATEWAY;

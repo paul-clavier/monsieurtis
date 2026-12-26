@@ -88,6 +88,7 @@ export const createApi = (app: {
     place: Pick<Place, "attachment" | "deliver" | "readFile" | "away">;
     remote?: () => RemoteState;
     clockError?: () => string | null;
+    linkToken?: string | null;
     /** What only an app with a window can do. */
     desktop: Desktop;
     updates?: Pick<Updates, "state" | "check" | "download" | "restart">;
@@ -138,6 +139,7 @@ export const createApi = (app: {
             home: homedir(),
             version: REMOTE_VERSION,
             clockError: app.clockError?.() ?? null,
+            linkToken: app.linkToken ?? null,
         }),
         signIn: () => auth.signIn(),
         signOut: () => auth.signOut(),
