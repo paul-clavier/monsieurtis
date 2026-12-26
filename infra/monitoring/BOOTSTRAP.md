@@ -22,7 +22,7 @@ cd infra/bootstrap && tofu init && tofu apply
       scopes `accesspolicies:read`, `accesspolicies:write`, `accesspolicies:delete`,
       `stacks:read`, `stack-service-accounts:write`, `stack-plugins:read`,
       `stack-plugins:write` and `stack-plugins:delete`. Add a token to it.
-- [ ] 1Password: the token, in `grafana.GRAFANA_CLOUD_TOFU_TOKEN`, then `make sync-secrets`.
+- [ ] 1Password: the token, in `grafana.cloud.GRAFANA_CLOUD_ACCESS_POLICY_TOFU_TOKEN`, then `make sync-secrets`.
 
 ### 3. Deploy
 
