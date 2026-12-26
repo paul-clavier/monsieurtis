@@ -48,13 +48,15 @@ export interface CompletedRequest {
     redirect_to: string;
 }
 
+/** `null` when the challenge is unknown (404), or already used (410). */
 export const getLoginRequest = async (
     client: HydraAdminClient,
     loginChallenge: string,
-): Promise<OAuth2LoginRequest> => {
+): Promise<OAuth2LoginRequest | null> => {
     const res = await hydra(client)(
         `${client.adminUrl}/admin/oauth2/auth/requests/login?login_challenge=${encodeURIComponent(loginChallenge)}`,
     );
+    if (res.status === 404 || res.status === 410) return null;
     if (!res.ok) throw new Error(`getLoginRequest failed (${res.status})`);
     return (await res.json()) as OAuth2LoginRequest;
 };

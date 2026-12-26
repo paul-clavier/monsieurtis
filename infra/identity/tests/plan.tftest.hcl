@@ -25,6 +25,16 @@ run "plan" {
     condition     = alltrue([for c in google_cloud_run_v2_service.identity.template[0].containers : length(c.ports) == 0 if c.name != "proxy"])
     error_message = "Only the proxy can be reached."
   }
+
+  assert {
+    condition     = length(setsubtract(["/login", "/registration", "/recovery", "/consent", "/denied", "/logout", "/favicon.svg"], local.crocus_paths)) == 0
+    error_message = "A page of the sign-in can't be opened from outside."
+  }
+
+  assert {
+    condition     = length(setintersection(["/healthz", "/token-hook", "/__root", "/index", "/*"], local.crocus_paths)) == 0
+    error_message = "Something private, or everything, can be opened from outside."
+  }
 }
 
 run "refuses_an_admin_without_access" {

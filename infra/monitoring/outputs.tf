@@ -1,4 +1,4 @@
-output "dashboard_url" {
-  description = "The overview dashboard."
-  value       = grafana_dashboard.overview.url
+output "dashboard_urls" {
+  description = "The dashboards."
+  value       = [grafana_dashboard.uptime.url, grafana_dashboard.billing.url]
 }

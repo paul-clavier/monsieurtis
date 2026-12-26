@@ -11,8 +11,9 @@ import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
 
 import { FlowForm } from "../components/flow-form";
+import { StoppedCard } from "../components/stopped-card";
 import { kratosPublic } from "../server/ory";
-import { getCookieHeader } from "../server/request";
+import { getCookieHeader, keepsCookies } from "../server/request";
 
 /**
  * /registration handles two states:
@@ -30,12 +31,15 @@ const startRegistration = createServerFn({ method: "GET" })
     .inputValidator((d: unknown) => search.parse(d))
     .handler(async ({ data }) => {
         if (data.flow) {
+            const cookieHeader = getCookieHeader();
             const flow = await getRegistrationFlow(
                 kratosPublic,
                 data.flow,
-                getCookieHeader(),
+                cookieHeader,
             );
             if (flow) return { flow };
+            if (!keepsCookies(cookieHeader))
+                return { stopped: "cookies" as const };
             // Expired/foreign flow → fall through and start a fresh one.
         }
 
@@ -55,6 +59,8 @@ export const Route = createFileRoute("/registration")({
 
 function RegistrationPage() {
     const data = Route.useLoaderData();
+    if (data.stopped)
+        return <StoppedCard reason={data.stopped} flow="registration" />;
 
     return (
         <Card className="w-full max-w-md">
