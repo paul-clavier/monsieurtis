@@ -75,6 +75,10 @@ export class FetchSourcesUseCase implements UseCase<
                 !file.canShrink &&
                 content.length < kept.length * SMALLEST_PART
             ) {
+                if (file.isWiki) {
+                    issues.push({ kind: "broken-page", key: file.key });
+                    return;
+                }
                 throw new SourceFileShrankError(
                     file.key,
                     kept.length,

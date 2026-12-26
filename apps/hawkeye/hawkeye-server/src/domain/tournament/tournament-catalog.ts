@@ -3,22 +3,24 @@ import type {
     TournamentCategory,
 } from "@monsieurtis/hawkeye-interfaces/domain/tournament.entity";
 
-/** A line of data/tournament-names.csv. */
-export interface TournamentNameRow {
-    /** When given, the line is for this edition only. */
-    source_id: string;
-    source_name: string;
+export interface TournamentAlias {
+    /** The name of a source, or the id of an edition: the line is for it only. */
+    sourceKey: string;
     name: string;
-    label: string;
+    label: string | null;
 }
 
-/** A line of data/tournament-editions.csv. */
-export interface TournamentEditionRow {
-    source_id: string;
-    category: string;
-    points_class: string;
-    sponsor_name: string;
-    city: string;
+/** What a source says of an edition, or what was checked by hand. */
+export interface TournamentFacts {
+    category?: TournamentCategory | null;
+    pointsClass?: string | null;
+    sponsorName?: string | null;
+    city?: string | null;
+}
+
+export interface TournamentCatalogRepository {
+    findAliases: () => Promise<TournamentAlias[]>;
+    findFacts: () => Promise<(TournamentFacts & { sourceId: string })[]>;
 }
 
 export type TournamentIdentity = Pick<
@@ -31,6 +33,13 @@ export type TournamentIdentity = Pick<
     | "pointsClass"
     | "isNameReviewed"
 >;
+
+/** "Bangkok 2 CH": the second one in Bangkok this season. */
+export function splitChallengerName(sourceName: string) {
+    const [, city, number] =
+        /^(.*?) ?(\d+|I{1,3}|IV)? CH$/.exec(sourceName) ?? [];
+    return { city: city ?? sourceName, number: number ?? null };
+}
 
 const LEVELS: Record<string, TournamentCategory> = {
     G: "GRAND_SLAM",
@@ -57,16 +66,15 @@ const BY_NAME: Record<string, TournamentCategory> = {
  * ways, and doesn't tell a 500 from a 250.
  */
 export class TournamentCatalog {
-    private readonly names = new Map<string, TournamentNameRow>();
-    private readonly namesOfEdition = new Map<string, TournamentNameRow>();
-    private readonly editions = new Map<string, TournamentEditionRow>();
+    private readonly aliases: Map<string, TournamentAlias>;
+    private readonly facts: Map<string, TournamentFacts>;
 
-    constructor(names: TournamentNameRow[], editions: TournamentEditionRow[]) {
-        for (const row of names) {
-            if (row.source_id) this.namesOfEdition.set(row.source_id, row);
-            else this.names.set(row.source_name.trim(), row);
-        }
-        for (const row of editions) this.editions.set(row.source_id, row);
+    constructor(
+        aliases: TournamentAlias[],
+        facts: (TournamentFacts & { sourceId: string })[],
+    ) {
+        this.aliases = new Map(aliases.map((row) => [row.sourceKey, row]));
+        this.facts = new Map(facts.map((row) => [row.sourceId, row]));
     }
 
     /** Null when the category is unknown: the caller must not guess it. */
@@ -74,24 +82,24 @@ export class TournamentCatalog {
         sourceId: string,
         sourceName: string,
         level: string,
-        /** When the source says it, for an edition we don't know. */
-        sourceCategory?: string,
+        /** For an edition that nobody checked. */
+        said: TournamentFacts = {},
     ): TournamentIdentity | null {
-        const edition = this.editions.get(sourceId);
+        const checked = this.facts.get(sourceId);
         const naming = this.nameOf(sourceId, sourceName.trim(), level);
         const category =
             BY_NAME[naming.name] ??
             LEVELS[level] ??
             (/^(S|\d+)$/.test(level)
                 ? "ITF"
-                : edition?.category || sourceCategory);
+                : (checked?.category ?? said.category));
         if (!category) return null;
         return {
             ...naming,
-            category: category as TournamentCategory,
-            pointsClass: edition?.points_class || null,
-            sponsorName: edition?.sponsor_name || null,
-            city: edition?.city || null,
+            category,
+            pointsClass: checked?.pointsClass ?? said.pointsClass ?? null,
+            sponsorName: checked?.sponsorName ?? said.sponsorName ?? null,
+            city: checked?.city ?? said.city ?? null,
         };
     }
 
@@ -101,11 +109,11 @@ export class TournamentCatalog {
         level: string,
     ): Pick<Tournament, "name" | "label" | "isNameReviewed"> {
         const known =
-            this.namesOfEdition.get(sourceId) ?? this.names.get(sourceName);
+            this.aliases.get(sourceId) ?? this.aliases.get(sourceName);
         // A Challenger may share its city with an event of the main tour.
         if (known && level !== "C") {
-            const label = known.label || null;
-            return { name: known.name, label, isNameReviewed: true };
+            const { name, label } = known;
+            return { name, label, isNameReviewed: true };
         }
         const davis = /^Davis Cup (.*)$/.exec(sourceName);
         if (davis) {
@@ -116,12 +124,10 @@ export class TournamentCatalog {
             };
         }
         if (level === "C") {
-            const [, city, number] = /^(.*?) ?(\d+|I{1,3}|IV)? CH$/.exec(
-                sourceName,
-            ) ?? [null, sourceName, undefined];
+            const { city, number } = splitChallengerName(sourceName);
             return {
                 name: `${city} Challenger`,
-                label: number ?? null,
+                label: number,
                 isNameReviewed: false,
             };
         }

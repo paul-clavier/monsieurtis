@@ -1,0 +1,42 @@
+{
+    "name": "ennies",
+    "private": true,
+    "type": "module",
+    "scripts": {
+        "dev": "vite dev --port 3004",
+        "build": "vite build",
+        "preview": "vite preview",
+        "ingest": "bun scripts/ingest.ts",
+        "coverage": "bun scripts/coverage.ts",
+        "typecheck": "tsc --noEmit",
+        "lint": "eslint .",
+        "test": "vitest run --passWithNoTests",
+        "format": "prettier --write . --ignore-path ../../.gitignore --ignore-path ../../.prettierignore && eslint --fix .",
+        "check": "prettier --check . --ignore-path ../../.gitignore --ignore-path ../../.prettierignore"
+    },
+    "dependencies": {
+        "@fontsource-variable/geist": "5.2.8",
+        "@fontsource-variable/geist-mono": "5.2.7",
+        "@monsieurtis/ui": "workspace:*",
+        "@tailwindcss/vite": "catalog:tailwind",
+        "lucide-react": "catalog:react",
+        "react": "catalog:react",
+        "react-dom": "catalog:react",
+        "tailwindcss": "catalog:tailwind"
+    },
+    "devDependencies": {
+        "@monsieurtis/eslint-config": "workspace:*",
+        "@monsieurtis/tsconfig": "workspace:*",
+        "@types/node": "catalog:tooling",
+        "@types/react": "catalog:react",
+        "@types/react-dom": "catalog:react",
+        "@vitejs/plugin-react": "catalog:build",
+        "eslint": "catalog:tooling",
+        "hyparquet": "1.35.3",
+        "hyparquet-compressors": "1.1.5",
+        "prettier": "catalog:tooling",
+        "typescript": "catalog:tooling",
+        "vite": "catalog:build",
+        "vitest": "catalog:build"
+    }
+}

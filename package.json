@@ -5,7 +5,9 @@
         "packages": [
             "cli",
             "apps/crocus",
+            "apps/ennies",
             "apps/harley",
+            "apps/hawkeye/hawkeye-client",
             "apps/hawkeye/hawkeye-server",
             "apps/hawkeye/interfaces",
             "apps/kuma",

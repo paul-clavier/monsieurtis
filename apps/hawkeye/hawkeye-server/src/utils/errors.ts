@@ -7,3 +7,14 @@ export class DomainError extends Error {
         this.name = code;
     }
 }
+
+export class ObjectNotFoundError<
+    Identifiers extends object,
+> extends DomainError {
+    constructor(name: string, identifiers: Identifiers) {
+        super(
+            `${name}NotFound`,
+            `${name} not found: ${JSON.stringify(identifiers)}`,
+        );
+    }
+}

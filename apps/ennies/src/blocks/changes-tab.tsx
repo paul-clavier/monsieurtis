@@ -1,0 +1,211 @@
+import { useMemo } from "react";
+import type { Subject } from "../domain/comparison.ts";
+import { LAW_IN_FORCE, compare, contributions } from "../domain/comparison.ts";
+import type { Dossier } from "../domain/dossier.entity.ts";
+import { typeset } from "../domain/text.ts";
+import type { View } from "./article-diff.tsx";
+import { ArticleDiff, FileIcon, Problems, Stat } from "./article-diff.tsx";
+import type { Option } from "./compare-bar.tsx";
+import { CompareBar } from "./compare-bar.tsx";
+import { count } from "./components/format.ts";
+
+/** The same version, without the chosen amendments. */
+export const WITHOUT = "sans";
+
+const oneOf = <T extends string>(
+    value: string | null,
+    options: readonly T[],
+): T => options.find((option) => option === value) ?? options[0]!;
+
+export const ChangesTab = ({
+    dossier,
+    params,
+    setParams,
+}: {
+    dossier: Dossier;
+    params: URLSearchParams;
+    setParams: (changes: Record<string, string | null>) => void;
+}) => {
+    const { versions } = dossier;
+    const version =
+        versions.find((v) => v.id === params.get("version")) ??
+        versions[versions.length - 1]!;
+    const view = oneOf<View>(params.get("vue"), ["unifie", "cote", "texte"]);
+    const subject = oneOf<Subject>(params.get("objet"), ["loi", "projet"]);
+    const chosenParam = params.get("amendements") ?? "";
+    const chosen = useMemo(
+        () => chosenParam.split(",").filter(Boolean),
+        [chosenParam],
+    );
+    const at = versions.indexOf(version);
+    const others = versions.filter((v) => v !== version);
+    const befores: Option[] = [
+        ...(subject === "loi"
+            ? [
+                  {
+                      value: LAW_IN_FORCE,
+                      label: dossier.enacted
+                          ? "Ancienne loi"
+                          : "Loi en vigueur",
+                  },
+              ]
+            : []),
+        ...(chosen.length
+            ? [{ value: WITHOUT, label: `${version.label}, non amendé` }]
+            : []),
+        // The version just before is what one compares a bill to.
+        ...[...others]
+            .sort(
+                (a, b) =>
+                    Number(b === versions[at - 1]) -
+                    Number(a === versions[at - 1]),
+            )
+            .map((v) => ({ value: v.id, label: v.label })),
+    ];
+    const before = oneOf(
+        params.get("depuis"),
+        befores.map((b) => b.value),
+    );
+
+    const { texts, standalone, missed, amendmentTraces } = useMemo(
+        () =>
+            compare(
+                dossier,
+                subject,
+                {
+                    versionId: before === WITHOUT ? version.id : before,
+                    amendmentIds: [],
+                },
+                { versionId: version.id, amendmentIds: chosen },
+            ),
+        [dossier, subject, before, version.id, chosen],
+    );
+    const authors = useMemo(
+        () => contributions(dossier, version.id),
+        [dossier, version.id],
+    );
+    const contributors = (key: string) =>
+        subject === "projet"
+            ? []
+            : [
+                  ...new Set((authors.get(key) ?? []).map((a) => a.authorId)),
+              ].flatMap((id) => dossier.people.find((p) => p.id === id) ?? []);
+    const changed = texts.filter((t) => t.changed);
+    const problems = [...amendmentTraces, ...missed].flatMap(
+        ({ from, instruction, outcome }) =>
+            outcome.status === "applied"
+                ? []
+                : [{ from, instruction, reason: outcome.reason }],
+    );
+
+    return (
+        <div className="space-y-4">
+            <CompareBar
+                before={before}
+                befores={befores}
+                onBefore={(depuis) => setParams({ depuis })}
+                after={version.id}
+                afters={versions.map((v) => ({ value: v.id, label: v.label }))}
+                onAfter={(id) =>
+                    setParams({
+                        version: id,
+                        amendements: null,
+                        depuis:
+                            before === LAW_IN_FORCE
+                                ? null
+                                : params.get("depuis") === id
+                                  ? null
+                                  : params.get("depuis"),
+                    })
+                }
+                amendments={dossier.amendments.filter(
+                    (a) => a.versionId === version.id,
+                )}
+                chosen={chosen}
+                onChosen={(ids) =>
+                    setParams({
+                        amendements: ids.join(","),
+                        // The first question is what the amendment itself changes.
+                        ...(ids.length
+                            ? chosen.length
+                                ? {}
+                                : { depuis: WITHOUT }
+                            : { depuis: null }),
+                    })
+                }
+                subject={subject}
+                onSubject={(objet) =>
+                    setParams({ objet, depuis: chosen.length ? WITHOUT : null })
+                }
+                view={view}
+                onView={(vue) => setParams({ vue })}
+            />
+            <div className="grid items-start gap-6 lg:grid-cols-[13rem_minmax(0,1fr)]">
+                <nav
+                    aria-label="Articles"
+                    className="sticky top-4 max-h-[calc(100vh-2rem)] overflow-y-auto max-lg:hidden"
+                >
+                    <p
+                        className="px-2 pb-2 text-sm text-muted-foreground"
+                        aria-live="polite"
+                    >
+                        {count(changed.length, "article")}
+                    </p>
+                    <ul>
+                        {changed.map((text) => (
+                            <li key={text.key}>
+                                <a
+                                    href={`#${text.key}`}
+                                    className="flex items-center gap-2 rounded-md px-2 py-1 text-sm hover:bg-accent"
+                                >
+                                    <FileIcon
+                                        text={text}
+                                        className="size-4 shrink-0"
+                                    />
+                                    <span className="truncate">
+                                        {text.title.replace("Article ", "")}
+                                    </span>
+                                    <span className="ml-auto">
+                                        <Stat text={text} />
+                                    </span>
+                                </a>
+                            </li>
+                        ))}
+                    </ul>
+                </nav>
+                <div className="min-w-0 space-y-4">
+                    {problems.length > 0 && (
+                        <div className="overflow-hidden rounded-md border border-warning/30">
+                            <Problems items={problems} />
+                        </div>
+                    )}
+                    {changed.map((text) => (
+                        <ArticleDiff
+                            key={text.key}
+                            text={text}
+                            view={view}
+                            contributors={contributors(text.key)}
+                        />
+                    ))}
+                    {!changed.length && (
+                        <p className="rounded-md border py-10 text-center text-sm text-muted-foreground">
+                            Aucune différence
+                        </p>
+                    )}
+                    {subject === "loi" && standalone.length > 0 && (
+                        <details className="rounded-md border">
+                            <summary className="list-none bg-muted px-4 py-2 text-sm font-medium">
+                                Dispositions hors code
+                            </summary>
+                            <div className="space-y-2 border-t p-4 text-sm/6 whitespace-pre-line">
+                                {standalone.map((s, i) => (
+                                    <p key={i}>{typeset(s.text)}</p>
+                                ))}
+                            </div>
+                        </details>
+                    )}
+                </div>
+            </div>
+        </div>
+    );
+};

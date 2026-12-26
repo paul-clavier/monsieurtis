@@ -1,3 +1,9 @@
+export const PORT = Number(process.env.PORT ?? 8000);
+
+export const APP_ID = "hawkeye";
+export const OIDC_ISSUER_URL =
+    process.env.OIDC_ISSUER_URL ?? "https://oauth.monsieurtis.com";
+
 export const DATABASE_URL = process.env.DATABASE_URL!;
 
 /** Where the files of the sources are kept: a folder, or a bucket when set. */

@@ -14,7 +14,7 @@ import {
     type Point,
     type Random,
 } from "./ink";
-import { cake, mountain, tree, type Drawing } from "./terrain";
+import { cake, courthouse, mountain, tree, type Drawing } from "./terrain";
 
 interface Standing {
     draw: Drawing;
@@ -85,6 +85,31 @@ const ISLANDS: Record<string, (s: number, next: Random) => Land> = {
                 [-0.335, 0.16, 0.085],
                 [0.37, 0.05, 0.085],
                 [0.365, 0.15, 0.1],
+            ].map(([x = 0, y = 0, size = 0]) => ({
+                draw: tree,
+                at: [x * s, y * s] as const,
+                size: size * s * (0.95 + next() * 0.1),
+            })),
+        ],
+    }),
+    // A round rock, for the courthouse and two groves.
+    ennies: (s, next) => ({
+        shores: [
+            ring(
+                [0, s * 0.2],
+                [s * 0.45, s * 0.2],
+                0,
+                (a) => 1 + 0.025 * Math.sin(a * 7 + 1),
+                160,
+            ),
+        ],
+        standing: [
+            { draw: courthouse, at: [0, s * 0.2], size: s * 0.56 },
+            ...[
+                [-0.37, 0.19, 0.1],
+                [-0.33, 0.27, 0.085],
+                [0.365, 0.2, 0.1],
+                [0.33, 0.28, 0.085],
             ].map(([x = 0, y = 0, size = 0]) => ({
                 draw: tree,
                 at: [x * s, y * s] as const,
