@@ -15,6 +15,9 @@ it("takes a key without the spaces around it", () => {
 
 it.each([
     ["openrouter", { id: "", secret: "sk-ant-1" }],
+    ["gemini", { id: "", secret: "sk-or-0123456789012345678901" }],
+    ["gemini", { id: "", secret: "AIza" }],
+    ["groq", { id: "", secret: "sk-or-1" }],
     ["modal", { id: "as-2", secret: "ak-1" }],
     ["google", { id: "someone@gmail.com", secret: "x" }],
     ["google", { id: "1.apps.googleusercontent.com", secret: " " }],

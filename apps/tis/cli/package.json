@@ -1,0 +1,24 @@
+{
+    "name": "tis-cli",
+    "version": "0.0.1",
+    "private": true,
+    "type": "module",
+    "scripts": {
+        "generate": "bun scripts/generate.ts",
+        "compile": "cd generated/cli && cargo build --release",
+        "typecheck": "tsc --noEmit",
+        "lint": "eslint .",
+        "test": "vitest run --passWithNoTests",
+        "format": "prettier --write . --ignore-path ../../../.gitignore --ignore-path ../../../.prettierignore && eslint --fix .",
+        "check": "prettier --check . --ignore-path ../../../.gitignore --ignore-path ../../../.prettierignore"
+    },
+    "devDependencies": {
+        "@monsieurtis/eslint-config": "workspace:*",
+        "@monsieurtis/linlin-interfaces": "workspace:*",
+        "@monsieurtis/tsconfig": "workspace:*",
+        "@types/bun": "catalog:tooling",
+        "eslint": "catalog:tooling",
+        "prettier": "catalog:tooling",
+        "vitest": "catalog:build"
+    }
+}

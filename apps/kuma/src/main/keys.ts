@@ -1,4 +1,4 @@
-/** The keys that the user enters in Settings. Kuma ships with none. */
+/** The keys that the user enters in Settings and Connectors. Kuma ships with none. */
 import type { KeyName, KeyPair } from "#shared/types";
 import type { Store } from "./store";
 
@@ -19,6 +19,17 @@ const SHAPES: Record<
         id: null,
         secret: /^sk-or-\S+$/,
         error: "An OpenRouter key starts with sk-or-",
+    },
+    gemini: {
+        id: null,
+        // Google has changed what its keys look like: it's asked instead.
+        secret: /^(?!sk-|ak-|as-|GOCSPX-)[\w.-]{20,}$/,
+        error: "This isn't a Gemini key: copy it from Google AI Studio",
+    },
+    groq: {
+        id: null,
+        secret: /^gsk_\S+$/,
+        error: "A Groq key starts with gsk_",
     },
     modal: {
         id: /^ak-\S+$/,

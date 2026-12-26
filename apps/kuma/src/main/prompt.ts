@@ -20,6 +20,8 @@ export const systemPrompt = (input: {
     memories: Memory[];
     triggered: boolean;
     apps: App[];
+    /** What the user can load by its name. Null: all there is, is loaded. */
+    unloaded: string[] | null;
     /** Their tools have to be searched for. */
     search: boolean;
     /** For a side chat: what was said in its session. */
@@ -36,9 +38,14 @@ export const systemPrompt = (input: {
         parts.push(
             `<profile name="${profile.name}">\n${profile.prompt.trim()}\n</profile>`,
         );
-    parts.push(
-        `<apps>\nWhat the user keeps in an app is only reached with that app's tools: use them first, and don't look for it in their files.${input.search ? " Find these tools with tool_search." : ""} If the app isn't connected or isn't listed, say so at once: it is connected in Connectors.\n${input.apps.map((a) => `- ${a.name}: ${a.connected ? "connected" : "not connected"}`).join("\n") || "(none)"}\n</apps>`,
-    );
+    if (input.unloaded?.length)
+        parts.push(
+            `<not_loaded>\nThe user loads tools and skills one by one, by writing their name in a message. These aren't loaded: ${input.unloaded.join(", ")}\nIf you need one, say in a sentence what to write, for example: "Write ${input.unloaded[0]} and I'll do it." Never act as if you had it.\n</not_loaded>`,
+        );
+    if (!input.unloaded || input.apps.length > 0)
+        parts.push(
+            `<apps>\nWhat the user keeps in an app is only reached with that app's tools: use them first, and don't look for it in their files.${input.search ? " Find these tools with tool_search." : ""} If the app isn't connected or isn't listed, say so at once: it is connected in Connectors.\n${input.apps.map((a) => `- ${a.name}: ${a.connected ? "connected" : "not connected"}`).join("\n") || "(none)"}\n</apps>`,
+        );
     if (skills.length > 0)
         parts.push(
             `<skills>\nLoad one with the skill tool when the task matches, or when the user writes /name.\n${skills.map((s) => `- ${s.name}: ${s.description}`).join("\n")}\n</skills>`,

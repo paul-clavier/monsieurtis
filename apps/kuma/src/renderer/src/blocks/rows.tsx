@@ -11,7 +11,7 @@ import {
 import { Spinner } from "@monsieurtis/ui/components/spinner";
 import { cn } from "@monsieurtis/ui/lib/utils";
 import type { LucideIcon } from "lucide-react";
-import { PlusIcon, Trash2Icon } from "lucide-react";
+import { ChevronDownIcon, PlusIcon, Trash2Icon } from "lucide-react";
 import type { ReactNode } from "react";
 import { Children } from "react";
 
@@ -74,6 +74,7 @@ export const Row = ({
     status,
     detail,
     onOpen,
+    expanded,
     children,
 }: {
     /** A `Mark`, or nothing. */
@@ -84,6 +85,8 @@ export const Row = ({
     detail?: ReactNode;
     /** Makes the whole row open it. */
     onOpen?: () => void;
+    /** Whether what `onOpen` shows under the row is there. */
+    expanded?: boolean;
     children?: ReactNode;
 }) => (
     <Item
@@ -104,6 +107,7 @@ export const Row = ({
                 {onOpen ? (
                     <button
                         type="button"
+                        aria-expanded={expanded}
                         className="truncate rounded-sm text-left outline-none after:absolute after:inset-0 focus-visible:after:ring-2 focus-visible:after:ring-ring focus-visible:after:ring-inset"
                         onClick={onOpen}
                     >
@@ -120,6 +124,15 @@ export const Row = ({
                 </ItemDescription>
             )}
         </ItemContent>
+        {expanded !== undefined && (
+            <ChevronDownIcon
+                aria-hidden
+                className={cn(
+                    "size-4 shrink-0 text-muted-foreground transition-transform",
+                    expanded && "rotate-180",
+                )}
+            />
+        )}
         {children && (
             // Over the button that covers the row.
             <ItemActions className="relative z-1 shrink-0 gap-1">
@@ -154,9 +167,11 @@ export const RowAction = ({
 /** The red one: always the last of its `Row`. */
 export const RowDelete = ({
     label,
+    disabled,
     onClick,
 }: {
     label: string;
+    disabled?: boolean;
     onClick: () => void;
 }) => (
     <Button
@@ -165,6 +180,7 @@ export const RowDelete = ({
         className="text-destructive hover:bg-destructive/10 hover:text-destructive dark:hover:bg-destructive/15"
         aria-label={label}
         title={label}
+        disabled={disabled}
         onClick={onClick}
     >
         <Trash2Icon />

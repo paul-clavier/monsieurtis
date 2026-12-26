@@ -40,6 +40,7 @@ import { useEffect, useState } from "react";
 import { iconOf } from "./artefact-frame";
 import { DiffView } from "./diff-view";
 import { PanelHeader } from "./panel";
+import { profileIcon } from "./profile-select";
 
 /** What the buttons ask the session: it has the accesses, and its approvals. */
 const REQUESTS = {
@@ -147,7 +148,7 @@ export const EnvironmentPanel = ({
                     {profile && (
                         <>
                             <Line
-                                icon={UserIcon}
+                                icon={profileIcon(profile.id) ?? UserIcon}
                                 end="Profile"
                                 onClick={() =>
                                     go({ page: "profiles", id: profile.id })

@@ -205,3 +205,31 @@ it("lists each model once, under a name that lasts", () => {
         { id: "claude-sonnet-4-6", name: "Sonnet 4.6" },
     ]);
 });
+
+it("counts the tokens of each message", () => {
+    const { claude, events } = follow();
+    for (const message of [
+        stream({
+            type: "message_start",
+            message: {
+                model: "claude-sonnet-4-6",
+                usage: {
+                    input_tokens: 3,
+                    cache_read_input_tokens: 100,
+                    cache_creation_input_tokens: 20,
+                    output_tokens: 1,
+                },
+            },
+        }),
+        ...text("Hello"),
+        stream({ type: "message_delta", usage: { output_tokens: 42 } }),
+        stop,
+        done,
+    ])
+        claude.handle(message);
+    expect(events.find((event) => event.type === "message_end")).toMatchObject({
+        message: {
+            usage: { input: 3, output: 42, cacheRead: 100, cacheWrite: 20 },
+        },
+    });
+});

@@ -25,7 +25,14 @@ const serve = async (
 };
 
 /** A server at Modal and the gateway, and what the gateway was told. */
-const setUp = async (account: { user: string; token: string } | null) => {
+const setUp = async (
+    account: { user: string; token: string } | null,
+    server: { version: number; sessions: { id: string; status: string }[] } = {
+        version: REMOTE_VERSION,
+        sessions: [],
+    },
+    updates = true,
+) => {
     const told: string[] = [];
     let status = 204;
     const gateway = await serve(({ method, url, headers }) => {
@@ -36,8 +43,10 @@ const setUp = async (account: { user: string; token: string } | null) => {
         status: 200,
         body:
             request.url === "/api/getState"
-                ? { version: REMOTE_VERSION, linkToken: "link" }
-                : [],
+                ? { version: server.version, linkToken: "link" }
+                : request.url === "/api/listSessions"
+                  ? server.sessions
+                  : [],
     }));
     const store = new Store(
         join(mkdtempSync(join(tmpdir(), "kuma-")), "kuma.db"),
@@ -47,20 +56,29 @@ const setUp = async (account: { user: string; token: string } | null) => {
         },
     );
     store.setSecret("remote", JSON.stringify({ url, key: "key" }));
+    const deploy = vi.fn(
+        async (_: unknown, beforeSwitch: () => Promise<void>) => {
+            await beforeSwitch();
+            server.version = REMOTE_VERSION;
+            return { url, key: "key", dataKey: "data" };
+        },
+    );
     const remote = new Remote({
         store,
         gateway,
+        usage: vi.fn(),
         account: () => Promise.resolve(account),
         setup: vi.fn(),
         changed: vi.fn(),
         push: vi.fn(),
-        deploy: vi.fn(),
+        deploy,
+        updates,
         delete: vi.fn(),
     });
     closing.push(() => remote.close());
     const signOut = vi.fn();
     const api = remote.join({ signOut } as never);
-    return { told, remote, api, signOut, fail: () => (status = 500) };
+    return { told, remote, api, signOut, deploy, fail: () => (status = 500) };
 };
 
 it("links its server to the account once, and unlinks it", async () => {
@@ -94,4 +112,70 @@ it("signs out even when the gateway can't be told, and says it", async () => {
     fail();
     await expect(api.signOut()).rejects.toThrow("may go on");
     expect(signOut).toHaveBeenCalledOnce();
+});
+
+it("updates an older server by itself, and leaves a current one", async () => {
+    const older = await setUp(null, { version: 1, sessions: [] });
+    await older.remote.connect();
+    await vi.waitFor(() =>
+        expect(older.remote.state()).toMatchObject({
+            status: "ready",
+            outdated: false,
+        }),
+    );
+    await older.remote.connect();
+    expect(older.deploy).toHaveBeenCalledOnce();
+
+    const current = await setUp(null);
+    await current.remote.connect();
+    expect(current.deploy).not.toHaveBeenCalled();
+
+    const fromCode = await setUp(null, { version: 1, sessions: [] }, false);
+    await fromCode.remote.connect();
+    expect(fromCode.deploy).not.toHaveBeenCalled();
+    expect(fromCode.remote.state().outdated).toBe(true);
+});
+
+it("doesn't update a server where a session runs, even one just started", async () => {
+    const running = { id: "a", status: "running" };
+    const server = { version: 1, sessions: [running] };
+    const { remote, deploy } = await setUp(null, server);
+    await remote.connect();
+    expect(deploy).not.toHaveBeenCalled();
+
+    server.sessions = [];
+    deploy.mockImplementationOnce(async (_, beforeSwitch) => {
+        server.sessions = [running];
+        await beforeSwitch();
+        throw new Error("Went on");
+    });
+    await remote.connect();
+    await vi.waitFor(() =>
+        expect(remote.state()).toMatchObject({
+            status: "ready",
+            error: null,
+            outdated: true,
+        }),
+    );
+
+    // One that waits for the user goes on after it.
+    server.sessions = [{ id: "a", status: "waiting" }];
+    await remote.connect();
+    await vi.waitFor(() => expect(remote.state().outdated).toBe(false));
+    expect(deploy).toHaveBeenCalledTimes(2);
+});
+
+it("says why an update failed, and doesn't try again by itself", async () => {
+    const { remote, deploy } = await setUp(null, { version: 1, sessions: [] });
+    deploy.mockRejectedValue(new Error("Modal failed"));
+    await remote.connect();
+    await vi.waitFor(() =>
+        expect(remote.state()).toMatchObject({
+            status: "ready",
+            error: "Modal failed",
+            outdated: true,
+        }),
+    );
+    await remote.connect();
+    expect(deploy).toHaveBeenCalledOnce();
 });

@@ -1,3 +1,4 @@
+import { useCanEditCatalog } from "@/api/auth";
 import type { IngredientWithTagsAndUsage } from "@/api/ingredients";
 import { ingredientUsageQueryOptions } from "@/api/ingredients";
 import { tagsQueryOptions } from "@/api/setups";
@@ -58,6 +59,7 @@ export const IngredientsPage = () => {
     const { t, lang } = useI18n();
     const { data } = useSuspenseQuery(ingredientUsageQueryOptions());
     const { data: tagCatalog } = useSuspenseQuery(tagsQueryOptions("all"));
+    const canEdit = useCanEditCatalog();
     const remove = useDeleteIngredient();
     const [query, setQuery] = useState("");
     const [dialog, setDialog] = useState<DialogState | null>(null);
@@ -129,10 +131,15 @@ export const IngredientsPage = () => {
                                 <button
                                     type="button"
                                     className="pantry-row"
+                                    disabled={!canEdit}
                                     onClick={() =>
                                         setDialog({ mode: "edit", ingredient })
                                     }
-                                    aria-label={t.ingredientsPage.edit(label)}
+                                    aria-label={
+                                        canEdit
+                                            ? t.ingredientsPage.edit(label)
+                                            : undefined
+                                    }
                                 >
                                     <span className="pantry-row-names">
                                         <span className="font-medium">

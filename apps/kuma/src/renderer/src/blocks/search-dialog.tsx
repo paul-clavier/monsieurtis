@@ -22,6 +22,7 @@ import {
     FileCode2Icon,
     MessageSquareIcon,
     PlusIcon,
+    ScrollTextIcon,
     SettingsIcon,
     SparklesIcon,
     UserRoundIcon,
@@ -31,6 +32,11 @@ import { useEffect, useState } from "react";
 
 const PAGES: { label: string; view: View; icon: typeof ZapIcon }[] = [
     { label: "Artefacts", view: { page: "artefacts" }, icon: FileCode2Icon },
+    {
+        label: "Scripts",
+        view: { page: "artefacts", tab: "scripts" },
+        icon: ScrollTextIcon,
+    },
     { label: "Triggers", view: { page: "triggers" }, icon: ZapIcon },
     { label: "Profiles", view: { page: "profiles" }, icon: UserRoundIcon },
     { label: "Connectors", view: { page: "connectors" }, icon: CableIcon },

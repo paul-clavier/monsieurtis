@@ -195,12 +195,14 @@ const syncTuples = async () => {
                       relation: "access",
                       subject_id,
                   },
-                  ...desired.owner.apps.map((object) => ({
-                      namespace: "app",
-                      object,
-                      relation: "access",
-                      subject_id,
-                  })),
+                  ...desired.owner.apps.flatMap((object) =>
+                      ["access", "admin"].map((relation) => ({
+                          namespace: "app",
+                          object,
+                          relation,
+                          subject_id,
+                      })),
+                  ),
               ]
             : []),
     ];
