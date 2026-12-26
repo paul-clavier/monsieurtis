@@ -121,6 +121,13 @@
                         >Claude</a
                     ><a
                         role="tab"
+                        id="tab-kuma"
+                        href="#kuma"
+                        aria-controls="kuma"
+                        aria-selected="false"
+                        >Kuma</a
+                    ><a
+                        role="tab"
                         id="tab-codex"
                         href="#codex"
                         aria-controls="codex"
@@ -175,6 +182,21 @@
                         secret empty:
                     </p>
                     <pre><code>tis-mcp</code></pre>
+                </div>
+                <div
+                    role="tabpanel"
+                    id="kuma"
+                    aria-labelledby="tab-kuma"
+                    hidden
+                >
+                    <p>
+                        Connectors → Add MCP server → Remote. Give it a name,
+                        <code>tis</code> for example. The address:
+                    </p>
+                    <pre><code>https://mcp.monsieurtis.com/mcp</code></pre>
+                    <p>The client ID. Leave the token empty:</p>
+                    <pre><code>tis-mcp</code></pre>
+                    <p>Your browser opens to sign in.</p>
                 </div>
                 <div
                     role="tabpanel"
