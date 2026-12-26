@@ -1,10 +1,40 @@
 # Grafana reads Google's metrics and logs where they are: Cloud Run writes them
 # there anyway, for free, and nothing has to run to copy them.
 
+# Read only, and no access to secrets, databases or images.
+resource "google_service_account" "grafana" {
+  account_id   = "grafana-reader"
+  display_name = "Grafana Cloud (reads metrics and logs)"
+}
+
+# The only two roles that infra/bootstrap lets this root give.
+resource "google_project_iam_member" "grafana" {
+  for_each = toset(["roles/logging.viewer", "roles/monitoring.viewer"])
+
+  project = var.project_id
+  role    = each.key
+  member  = google_service_account.grafana.member
+}
+
+# Whoever applies this root makes the key below: keys of this account only.
+resource "google_service_account_iam_member" "deployer_makes_keys" {
+  service_account_id = google_service_account.grafana.name
+  role               = "roles/iam.serviceAccountKeyAdmin"
+  member             = "serviceAccount:github-deployer@${var.project_id}.iam.gserviceaccount.com"
+}
+
+# Google takes a minute or two to apply a new right.
+resource "time_sleep" "rights" {
+  create_duration = "120s"
+  triggers        = { right = google_service_account_iam_member.deployer_makes_keys.id }
+}
+
 # A key, and not the keyless access that GitHub has: Grafana Cloud can't use
-# that for alerts. The account is read only (infra/bootstrap/monitoring.tf).
+# that for alerts.
 resource "google_service_account_key" "grafana" {
-  service_account_id = "projects/${var.project_id}/serviceAccounts/grafana-reader@${var.project_id}.iam.gserviceaccount.com"
+  service_account_id = google_service_account.grafana.name
+
+  depends_on = [time_sleep.rights]
 }
 
 locals {

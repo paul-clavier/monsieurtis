@@ -17,7 +17,7 @@ import { CloudIcon, LaptopIcon } from "lucide-react";
 import { useState } from "react";
 import { KeyRow } from "./keys";
 import { QUIET } from "./profile-select";
-import { Row, Rows, Section, Status } from "./rows";
+import { Row, RowDelete, Rows, Section, Status } from "./rows";
 import { RemoteSpending } from "./usage";
 
 /** Next to what is on the server. */
@@ -86,9 +86,12 @@ export const RemoteSection = () => {
     const [deletion, setDeletion] = useState<Deletion | null>(null);
     if (!state) return null;
     const { status, error, outdated } = state.remote;
-    const { tone, label } =
-        status === "ready" && outdated
-            ? ({ tone: "busy", label: "Needs an update" } as const)
+    const { tone, label } = !outdated
+        ? STATES[status]
+        : status === "deploying"
+          ? ({ tone: "busy", label: "Updating" } as const)
+          : status === "ready"
+            ? ({ tone: "attention", label: "Needs an update" } as const)
             : STATES[status];
     const busy = status === "deploying";
     return (
@@ -100,27 +103,26 @@ export const RemoteSection = () => {
                     status={<Status tone={tone}>{error ?? label}</Status>}
                     detail="Sessions that go on without this computer"
                 >
-                    <Button
-                        size="sm"
-                        variant={status === "none" ? "default" : "outline"}
-                        disabled={busy}
-                        onClick={() => void act("deployRemote")}
-                    >
-                        {status === "none" ? "Set up" : "Update"}
-                    </Button>
-                    {status !== "none" && !busy && (
+                    {(status === "none" || status === "error" || outdated) && (
                         <Button
                             size="sm"
-                            variant="destructive"
+                            variant="outline"
+                            disabled={busy}
+                            onClick={() => void act("deployRemote")}
+                        >
+                            {status === "none" ? "Set up" : "Update"}
+                        </Button>
+                    )}
+                    {status !== "none" && !busy && (
+                        <RowDelete
+                            label="Delete the server"
                             onClick={() =>
                                 setDeletion({
                                     title: "Delete the server, its sessions and their files?",
                                     run: () => act("deleteRemote"),
                                 })
                             }
-                        >
-                            Delete
-                        </Button>
+                        />
                     )}
                 </Row>
                 {status !== "none" && !busy && <RemoteSpending />}

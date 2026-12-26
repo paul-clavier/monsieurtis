@@ -1,5 +1,12 @@
 # Plans with made up providers: no account, no secret.
+mock_provider "time" {}
 mock_provider "google" {
+  mock_resource "google_service_account" {
+    defaults = {
+      name   = "projects/demo/serviceAccounts/grafana-reader@demo.iam.gserviceaccount.com"
+      member = "serviceAccount:grafana-reader@demo.iam.gserviceaccount.com"
+    }
+  }
   mock_resource "google_service_account_key" {
     # {"client_email":"grafana-reader@demo.iam.gserviceaccount.com","private_key":"demo"}
     defaults = { private_key = "eyJjbGllbnRfZW1haWwiOiJncmFmYW5hLXJlYWRlckBkZW1vLmlhbS5nc2VydmljZWFjY291bnQuY29tIiwicHJpdmF0ZV9rZXkiOiJkZW1vIn0=" }
