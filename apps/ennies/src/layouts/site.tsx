@@ -26,7 +26,13 @@ export const Site = ({ children }: { children: ReactNode }) => (
         <footer className="mt-12 border-t">
             <div className="mx-auto flex max-w-7xl flex-wrap gap-x-6 gap-y-1 px-4 py-4 text-xs text-muted-foreground sm:px-6">
                 <span>Textes calculés, sans valeur officielle</span>
-                <span className="sm:ml-auto">
+                <Link
+                    to="/methodo"
+                    className="hover:text-foreground hover:underline sm:ml-auto"
+                >
+                    Méthodo
+                </Link>
+                <span>
                     Inspiré de{" "}
                     <a
                         href="https://github.com/tissad-101010/LoiHub"
