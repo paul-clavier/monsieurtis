@@ -5,6 +5,10 @@ uv.lock
 # Generated code
 **/routeTree.gen.ts
 **/src/infrastructure/prisma/generated/
+apps/linlin/interfaces/openapi.json
 
 # OpenTofu's own files
 **/.terraform/
+
+# The CLI, made by Fern
+apps/tis/cli/generated/

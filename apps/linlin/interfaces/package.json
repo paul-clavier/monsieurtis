@@ -5,7 +5,8 @@
     "type": "module",
     "exports": {
         "./domain/*": "./domain/*.ts",
-        "./dto/*": "./dto/*.ts"
+        "./dto/*": "./dto/*.ts",
+        "./openapi.json": "./openapi.json"
     },
     "scripts": {
         "typecheck": "tsc --noEmit",

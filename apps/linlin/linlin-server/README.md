@@ -25,32 +25,45 @@
 
 [Nest](https://github.com/nestjs/nest) framework TypeScript starter repository.
 
-## MCP
+## OpenAPI spec
 
-`https://linlin.monsieurtis.com/api/mcp` is a remote MCP server (Streamable
-HTTP, stateless) for saving recipes as setups. It takes structured data only:
-reading a recipe from the web is the MCP client's job.
+`apps/linlin/interfaces/openapi.json` describes the published routes. It is
+generated: after a change to a route or a DTO, run `bun run openapi` and commit
+the result (a test fails until then).
 
-| Tool                 | What it does                                                          |
-| -------------------- | --------------------------------------------------------------------- |
-| `match_ingredients`  | Finds the catalog ingredient(s) each ingredient name may be.          |
-| `search_ingredients` | Searches the ingredient catalog.                                      |
-| `create_ingredient`  | Adds an ingredient to the catalog, or returns the one with that name. |
-| `list_tags`          | Lists the tags a setup can be given.                                  |
-| `create_setup`       | Creates a setup, with the body of `POST /api/setups`.                 |
-| `add_setup_photo`    | Downloads a photo from a public https link and adds it to a setup.    |
+A route is published by its `@Operation()` decorator; without one it stays out
+of the spec. Bodies come from the zod schemas of `interfaces/dto`, answers from
+`interfaces/dto/response.dto.ts`, which must match the types of
+`interfaces/domain` to compile.
 
-Clients sign in through Hydra with the public client `linlin-mcp` (PKCE),
-whose tokens are accepted on `/api/mcp` only; the web app's `linlin` tokens are
-not accepted there. A 401 points clients to
-`/.well-known/oauth-protected-resource` (RFC 9728).
+## Permissions
 
-- claude.ai: add a custom connector with that URL, and `linlin-mcp` as the
-  OAuth client ID under Advanced settings.
-- Claude Code:
-  `claude mcp add --transport http --client-id linlin-mcp --callback-port 54217 linlin https://linlin.monsieurtis.com/api/mcp`
+Each route says who can call it with `@Permission()`
+(`src/presentation/auth/permission.decorator.ts`):
 
-The client's redirect URIs live in `infra/identity/variables.tf`.
+| Permission       | What for                                                          | Who              | Asked by                   |
+| ---------------- | ----------------------------------------------------------------- | ---------------- | -------------------------- |
+| `linlin:read`    | Read. Public setups, ingredients and tags need no sign-in         | Everyone         | the site, the CLI, the MCP |
+| `linlin:write`   | Change your setups, photos and cook-ups; add ingredients and tags | Users of Linlin  | the site, the CLI, the MCP |
+| `linlin:catalog` | Change or delete the ingredients and tags, which everyone shares  | Admins of Linlin | the site, the CLI          |
+
+A call goes through when the token has the scope, the person has the role, and
+the setup or cook-up is theirs. Otherwise it is a 403, with a `code`:
+`InsufficientScope`, `RoleRequired` or `SetupNotOwned`.
+
+The scopes of each client and the admins (`admin_of`) are in
+`infra/identity/variables.tf`. The role is in the token: a change takes up to an
+hour to apply.
+
+## What is made from the spec
+
+- **MCP**: the gateway (`apps/tis/gateway`) reads the spec from
+  `/api/openapi.json` of the running server. `mcp: false` in `@Operation()`
+  leaves a route out of its tools. Routes with files, and those for admins, are
+  always out.
+- **CLI**: `tis linlin …` (`apps/tis/cli`), and **docs**
+  (`apps/linlin/docs`): made again by `linlin-cd` after each deploy.
+- **Playground**: `apps/linlin/linlin-playground`, built with the spec.
 
 ## Project setup
 

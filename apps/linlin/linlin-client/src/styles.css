@@ -719,7 +719,11 @@ a.tag-chip-segment:hover {
     cursor: pointer;
 }
 
-.pantry-row:hover {
+.pantry-row:disabled {
+    cursor: default;
+}
+
+.pantry-row:enabled:hover {
     background: var(--accent);
 }
 
