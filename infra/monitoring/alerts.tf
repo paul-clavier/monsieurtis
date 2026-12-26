@@ -46,7 +46,7 @@ locals {
         }
         "Usage can't be read" = {
           datasource = "prometheus"
-          expr       = "absent_over_time(provider_free_used[13h])"
+          expr       = "absent_over_time({__name__=~\"provider_cost|provider_free_used\"}[13h])"
           summary    = "No usage of the providers for 13 hours. Look at the job `usage`."
         }
       }
