@@ -1,3 +1,4 @@
+import { SUFFIX } from "./references.ts";
 import { tidy } from "./text.ts";
 
 /**
@@ -16,16 +17,22 @@ export interface Instruction {
     source: string;
 }
 
-const MARKERS: [RegExp, number][] = [
-    [/^[IVX]+(?: (?:bis|ter|quater|[A-Z]))*(?: ?\(nouveau\))?\.? ?[–-] ?/, 1],
-    [/^[A-Z](?: (?:bis|ter))?(?: ?\(nouveau\))?\. ?[–-] ?/, 2],
+const NEW = String.raw`(?: ?\(nouveau\))?`;
+const NTH = String.raw`(?: (?:${SUFFIX}|[A-Z](?![\p{L}’])))*`;
+const MARKERS: [RegExp, number][] = (
     [
-        /^\d+°?(?: (?:bis|ter|quater|[A-Z]))*(?:° | (?=\(nouveau\))|(?<=°.*) )/,
-        3,
-    ],
-    [/^[a-z](?: (?:bis|ter))?\) ?/, 4],
-    [/^[–-] ?/, 5],
-];
+        [String.raw`[IVX]+${NTH}${NEW}(?:\.? ?[–-] ?|\. )`, 1],
+        [String.raw`[A-Z]${NTH}${NEW}(?:\. ?[–-] ?|\. (?=[A-ZÀ-Ý0-9]))`, 2],
+        // The tax code counts "1." above "1°".
+        [String.raw`\d+${NTH}${NEW}\. ?(?:[–-] ?)?(?=\D)`, 3],
+        [String.raw`\d+°${NTH}${NEW} ?(?:[–-] )?`, 4],
+        [
+            String.raw`[a-z]{1,2}(?: (?:${SUFFIX}))?${NEW} ?(?:\)|\. (?=[A-ZÀ-Ý])) ?`,
+            5,
+        ],
+        [String.raw`[–-] ?`, 6],
+    ] as const
+).map(([pattern, level]) => [new RegExp(`^${pattern}`, "u"), level]);
 
 export const splitMarker = (line: string): { level: number; body: string } => {
     for (const [pattern, level] of MARKERS) {
@@ -93,8 +100,16 @@ export const parseInstructions = (
 ): Instruction[] => {
     const nodes: { level: number; line: string; payload: string[] }[] = [];
     for (const raw of lines) {
-        const line = tidy(raw);
-        if (!line || /^\((?:Supprimé|Non modifié|Conforme)e?\)$/.test(line))
+        const line = tidy(raw).replace(
+            /^((?:.{0,12} )?)\((?:Non modifié|Supprimé)e?s?\) (?=\S)/,
+            "$1",
+        );
+        if (
+            !line ||
+            /^(?:.{0,40} )?\((?:Supprimé|Non modifié|Conforme)e?s?\)[ ;.]*$/.test(
+                line,
+            )
+        )
             continue;
         const last = nodes.at(-1);
         const { level, body } = splitMarker(line);
@@ -128,11 +143,17 @@ export const parseInstructions = (
     }
     const stack: { level: number; text: string }[] = [];
     return nodes.flatMap(({ level, line, payload }, index) => {
-        while (stack.length && stack[stack.length - 1]!.level >= level)
-            stack.pop();
         const { text, quotes } = extractQuotes(line);
-        const parents = stack.map((node) => node.text).reverse();
-        stack.push({ level, text });
+        // A plain paragraph in the middle of a list doesn't end the list.
+        const aside = level === 0 && !text.endsWith(":") && index > 0;
+        while (
+            !aside &&
+            stack.length &&
+            stack[stack.length - 1]!.level >= level
+        )
+            stack.pop();
+        const parents = aside ? [] : stack.map((node) => node.text).reverse();
+        if (!aside) stack.push({ level, text });
         const next = nodes.at(index + 1);
         const opensList =
             next && next.level > level && !payload.length && /:$/.test(text);

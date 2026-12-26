@@ -19,12 +19,14 @@ import { compare } from "../domain/comparison.ts";
 import type { Amendment, Dossier } from "../domain/dossier.entity.ts";
 import { joinSentences } from "../domain/instructions.ts";
 import { typeset } from "../domain/text.ts";
+import { useChosen } from "../hooks/use-amendments.ts";
 import { ArticleDiff, Problems } from "./article-diff.tsx";
 import { BallotBar, BallotCount } from "./components/ballot-bar.tsx";
 import { count } from "./components/format.ts";
 import { PersonLine } from "./components/person.tsx";
 import { FateBadge } from "./components/status.tsx";
 
+const PAGE = 100;
 const ALL = "tous";
 const plain = (text: string) =>
     text
@@ -46,12 +48,15 @@ const Detail = ({
     amendment: Amendment;
     onCompare: () => void;
 }) => {
-    const { versionId, dispositif, summary, amends } = amendment;
+    const { versionId, amends } = amendment;
+    const chosen = useMemo(() => [amendment], [amendment]);
+    const words = useChosen(dossier, chosen);
+    const { dispositif = [], summary = [] } = words.amendments[0] ?? {};
     const vote = dossier.votes.find((v) => v.id === amendment.voteId);
     const { texts, problems } = useMemo(() => {
-        const from = { versionId, amendmentIds: [] };
-        const to = { versionId, amendmentIds: [amendment.id] };
-        const law = compare(dossier, "loi", from, to);
+        const from = { versionId, amendments: [] };
+        const to = { versionId, amendments: words.amendments };
+        const law = compare(dossier, "loi", from, to, words.law);
         // What an amendment does to the bill is shown when the law doesn't move.
         const changed = law.texts.filter((t) => t.changed);
         const shown = changed.length
@@ -74,9 +79,19 @@ const Detail = ({
                           ],
             ),
         };
-    }, [dossier, versionId, amendment.id]);
+    }, [dossier, versionId, words]);
     return (
         <div className="space-y-4 border-t bg-muted/50 p-4">
+            {!words.ready && (
+                <p className="text-sm text-muted-foreground">
+                    {words.error ?? "Chargement…"}
+                </p>
+            )}
+            {amendment.file === null && (
+                <p className="text-sm text-muted-foreground">
+                    Texte non publié
+                </p>
+            )}
             {dispositif.length > 0 && (
                 <div className="space-y-1 rounded-md border bg-card p-3 font-mono text-xs/5 break-words">
                     {joinSentences(dispositif).map((p, i) => (
@@ -116,7 +131,11 @@ const Detail = ({
                     </Button>
                 )}
                 <Button size="sm" variant="ghost" asChild>
-                    <a href={amendment.url} target="_blank" rel="noreferrer">
+                    <a
+                        href={`https://www.assemblee-nationale.fr/dyn/opendata/${amendment.id}.html`}
+                        target="_blank"
+                        rel="noreferrer"
+                    >
                         <ExternalLinkIcon />
                         Texte officiel
                     </a>
@@ -156,11 +175,13 @@ const Filter = ({
 
 export const AmendmentsTab = ({
     dossier,
+    amendments,
     authorId,
     onAuthor,
     onCompare,
 }: {
     dossier: Dossier;
+    amendments: Amendment[];
     authorId: string | null;
     onAuthor: (id: string | null) => void;
     onCompare: (amendment: Amendment) => void;
@@ -170,7 +191,8 @@ export const AmendmentsTab = ({
     const [version, setVersion] = useState(ALL);
     const [group, setGroup] = useState(ALL);
     const [open, setOpen] = useState<string | null>(null);
-    const { amendments, people, groups, versions } = dossier;
+    const { people, groups, versions } = dossier;
+    const [limit, setLimit] = useState(PAGE);
     const words = plain(search);
     const shown = amendments.filter(
         (a) =>
@@ -183,9 +205,8 @@ export const AmendmentsTab = ({
                     [
                         a.number,
                         a.author,
+                        people.find((p) => p.id === a.authorId)?.name,
                         place(a),
-                        ...a.dispositif,
-                        ...a.summary,
                     ].join(" "),
                 ).includes(words)),
     );
@@ -252,7 +273,7 @@ export const AmendmentsTab = ({
                     {count(shown.length, "amendement")}
                 </p>
                 <ul className="divide-y">
-                    {shown.map((a) => {
+                    {shown.slice(0, limit).map((a) => {
                         const person = people.find((p) => p.id === a.authorId);
                         const isOpen = open === a.id;
                         return (
@@ -313,6 +334,15 @@ export const AmendmentsTab = ({
                         );
                     })}
                 </ul>
+                {shown.length > limit && (
+                    <Button
+                        variant="ghost"
+                        className="w-full rounded-none border-t"
+                        onClick={() => setLimit(limit + PAGE)}
+                    >
+                        Afficher la suite
+                    </Button>
+                )}
             </div>
         </div>
     );
