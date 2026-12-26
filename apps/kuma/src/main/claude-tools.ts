@@ -14,6 +14,7 @@ import type { IncomingMessage, ServerResponse } from "node:http";
 import { SERVER } from "./claude-events";
 import type { ConnectorHub } from "./connectors/hub";
 import type { ToolContext } from "./connectors/types";
+import { guardedFiles } from "./file-tools";
 import { paths } from "./paths";
 import { sandboxed } from "./sandbox";
 import type { StoredSession } from "./store";
@@ -76,13 +77,24 @@ const localTools = async (
     env: Record<string, string>,
 ): Promise<LocalTool[]> => {
     const pi = await loadPi();
+    const files = guardedFiles(shell);
+    const steady = files?.steady ?? (<T>(tool: T) => tool);
     const make: Record<string, () => unknown> = {
-        read: () => pi.createReadTool(folder),
-        ls: () => pi.createLsTool(folder),
-        grep: () => pi.createGrepTool(folder),
-        find: () => pi.createFindTool(folder),
-        write: () => pi.createWriteTool(folder),
-        edit: () => pi.createEditTool(folder),
+        read: () =>
+            pi.createReadTool(folder, {
+                operations: files
+                    ? {
+                          ...files.read,
+                          detectImageMimeType:
+                              pi.detectSupportedImageMimeTypeFromFile,
+                      }
+                    : undefined,
+            }),
+        ls: () => pi.createLsTool(folder, { operations: files?.ls }),
+        grep: () => steady(pi.createGrepTool(folder)),
+        find: () => steady(pi.createFindTool(folder)),
+        write: () => pi.createWriteTool(folder, { operations: files?.write }),
+        edit: () => pi.createEditTool(folder, { operations: files?.edit }),
         bash: () =>
             // Never without its sandbox.
             shell &&
@@ -156,8 +168,9 @@ export const serveTools = async (
                 name,
                 arguments: (tool.prepareArguments?.(given) ?? given) as never,
             }) as Record<string, unknown>;
-            const refused = await hub.authorize(name, args, context);
-            if (refused !== null) return answer(refused, true);
+            const { error, path } = await hub.authorize(name, args, context);
+            if (error) return answer(error, true);
+            if (path) args.path = path;
             const { content } = await tool.execute(name, args, signal);
             return { content } as CallToolResult;
         } catch (error) {

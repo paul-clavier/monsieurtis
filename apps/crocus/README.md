@@ -69,16 +69,8 @@ Notes:
 
 ## Running locally
 
-Crocus expects the in-cluster Ory services. Two options:
-
-1. **Port-forward** from a live cluster:
-    ```bash
-    kubectl -n identity port-forward svc/kratos-public 4433:80 &
-    kubectl -n identity port-forward svc/kratos-admin  4434:80 &
-    kubectl -n identity port-forward svc/hydra-admin   4445:4445 &
-    kubectl -n identity port-forward svc/keto-read     4466:80 &
-    ```
-2. **docker-compose** (TODO) for a fully offline dev loop.
+Crocus needs Ory's servers. Their image and config are in `infra/identity/image`; run them with
+a Postgres, and with their public addresses on localhost.
 
 Then:
 
@@ -93,6 +85,8 @@ bun run dev
 
 ## Deploying
 
-CI builds and pushes the image as `ghcr.io/paul-clavier/crocus:<sha>`. The
-`infra/identity` Terraform module references the image tag via
-`var.crocus_image` and rolls out a new Deployment on apply.
+It is a container of the sign-in's service, next to Ory's servers: a merge into
+`infra_identity_main` builds its image and deploys it. See `infra/identity`.
+
+`KRATOS_INTERNAL_URL` is optional: where the server reaches Kratos, when that is shorter than the
+public address.

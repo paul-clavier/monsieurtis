@@ -9,10 +9,18 @@ import { conversationFromSession, textOf } from "#shared/conversation";
 import type { Approval } from "#shared/types";
 import { createHash, randomBytes } from "node:crypto";
 
+/** What the user said to a question that has this mark. */
+export interface Answer {
+    mark: string;
+    allowed: boolean;
+    /** To something the agent asked. */
+    text?: string;
+}
+
 export interface Parked {
     approvals: (Omit<Approval, "sessionId"> & { key: string; mark: string })[];
     /** Already answered, by mark. */
-    answers: { mark: string; allowed: boolean }[];
+    answers: Answer[];
     /** Calls made with the waiting ones that were over, by ID. */
     finished: Record<string, { content: unknown; isError: boolean }>;
     /** One of the calls that wait. */
@@ -24,9 +32,13 @@ export interface Parked {
 type Json = Record<string, any>;
 
 /** Stands for a question and all it showed, however long. */
-export const markOf = (title: string, detail: string) =>
+export const markOf = (
+    kind: "approval" | "question",
+    title: string,
+    detail: string,
+) =>
     createHash("sha256")
-        .update(JSON.stringify([title, detail]))
+        .update(JSON.stringify([kind, title, detail]))
         .digest("hex");
 
 const callsOf = (entry: Json): Json[] =>
@@ -66,11 +78,9 @@ export const parkedConversation = (
         ...state,
         status: "waiting",
         queued: messages,
-        approvals: approvals.map(({ id, title, detail }) => ({
-            id,
+        approvals: approvals.map(({ key: _, mark: __, ...approval }) => ({
+            ...approval,
             sessionId,
-            title,
-            detail,
         })),
         items: state.items.map((item) =>
             item.type !== "assistant"

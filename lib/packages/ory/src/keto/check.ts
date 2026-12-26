@@ -6,8 +6,8 @@ import { AppId, ketoUserSubject } from "../types";
  * Calls `GET /relation-tuples/check` against Keto's READ API. Returns true iff
  * the tuple exists (directly or by transitive expansion of subject sets).
  *
- * Designed to be called from a request hot path — Keto serves checks in
- * sub-millisecond from in-cluster DNS.
+ * Designed to be called from a request hot path: next to Keto, a check takes
+ * less than a millisecond.
  */
 export interface KetoCheckInput {
     namespace: string;

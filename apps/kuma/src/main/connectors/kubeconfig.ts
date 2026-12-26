@@ -93,15 +93,14 @@ export const listContexts = async (text: string): Promise<KubeContext[]> => {
     );
 };
 
-/** The variable kubectl gets the login in. */
-export const LOGIN_VARIABLE = "KUMA_KUBE_LOGIN";
-
 /**
- * Takes the login out of a kubeconfig that `keepContext` made: the file can
- * then be written, and kubectl asks a shell for what the variable holds.
+ * Takes the login out of a kubeconfig that `keepContext` made. kubectl asks for
+ * it once, by reading `loginFile`, which is gone after: not in its environment,
+ * that any program of the user can read.
  */
 export const splitLogin = (
     kubeconfig: string,
+    loginFile: string,
 ): { file: string; login: string } => {
     const config = JSON.parse(kubeconfig) as Kubeconfig;
     const user = config.users?.[0]?.user;
@@ -117,7 +116,7 @@ export const splitLogin = (
     const exec = {
         ...kind,
         command: "/bin/sh",
-        args: ["-c", `printf %s "$${LOGIN_VARIABLE}"`],
+        args: ["-c", 'cat -- "$1" && rm -f -- "$1"', "login", loginFile],
         interactiveMode: "Never",
     };
     return {

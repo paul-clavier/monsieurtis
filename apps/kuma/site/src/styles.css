@@ -1,0 +1,213 @@
+/* Kuma's own colours: ink, off-white, lilac (`src/renderer/src/styles.css`). */
+:root {
+    --lilac: #ddd0ea;
+    --pad: #cbb9de;
+    --ink: #2c2743;
+    --night: #17161c;
+}
+
+* {
+    box-sizing: border-box;
+}
+
+body {
+    position: relative;
+    margin: 0;
+    background: var(--lilac);
+    color: var(--ink);
+    font:
+        400 1.0625rem / 1.5 ui-sans-serif,
+        system-ui,
+        -apple-system,
+        sans-serif;
+}
+
+a {
+    color: inherit;
+    text-underline-offset: 0.2em;
+}
+
+:focus-visible {
+    outline: 3px solid var(--ink);
+    outline-offset: 3px;
+}
+
+/* One large paw, that the window stands on. */
+.ground {
+    position: absolute;
+    inset: 0;
+    overflow: hidden;
+}
+
+.print {
+    position: absolute;
+    top: 1rem;
+    left: 50%;
+    width: 60rem;
+    translate: -17% 0;
+    rotate: 8deg;
+    fill: var(--pad);
+}
+
+@media (prefers-reduced-motion: no-preference) {
+    .print {
+        animation: press 0.7s cubic-bezier(0.2, 1.5, 0.4, 1) both;
+    }
+
+    @keyframes press {
+        from {
+            opacity: 0;
+            scale: 0.86;
+        }
+    }
+}
+
+main {
+    position: relative;
+    max-width: 76rem;
+    margin: auto;
+    padding: clamp(3rem, 9vw, 7rem) clamp(1.25rem, 4vw, 3rem) 0;
+}
+
+h1 {
+    margin: 0;
+    font-size: clamp(5rem, 15vw, 11rem);
+    font-weight: 800;
+    letter-spacing: -0.065em;
+    line-height: 0.85;
+    text-indent: -0.05em;
+}
+
+.lead {
+    max-width: 24ch;
+    margin: 1.8rem 0 2.2rem;
+    font-size: clamp(1.35rem, 2.6vw, 1.9rem);
+    font-weight: 500;
+    letter-spacing: -0.02em;
+    line-height: 1.25;
+}
+
+.downloads {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.9rem 1.5rem;
+}
+
+.button {
+    padding: 0.95rem 1.7rem;
+    border-radius: 999px;
+    background: var(--night);
+    color: #fff;
+    font-size: 1.125rem;
+    font-weight: 600;
+    text-decoration: none;
+}
+
+.button:hover {
+    background: var(--ink);
+}
+
+.or {
+    margin: 2rem 0 0.5rem;
+    font-weight: 500;
+}
+
+.command {
+    display: flex;
+    max-width: 41rem;
+    align-items: center;
+    gap: 0.5rem;
+    padding: 0.4rem 0.4rem 0.4rem 1.1rem;
+    border-radius: 0.8rem;
+    background: var(--night);
+    color: var(--lilac);
+}
+
+code {
+    min-width: 0;
+    flex: 1;
+    overflow-wrap: anywhere;
+    font:
+        0.9rem / 1.5 ui-monospace,
+        SFMono-Regular,
+        Menlo,
+        monospace;
+}
+
+button {
+    min-width: 5.2rem;
+    padding: 0.6rem 0.9rem;
+    border: 0;
+    border-radius: 0.5rem;
+    background: var(--lilac);
+    color: var(--night);
+    font: inherit;
+    font-size: 0.95rem;
+    font-weight: 600;
+    cursor: pointer;
+}
+
+button:hover {
+    background: #fff;
+}
+
+button:focus-visible {
+    outline-color: #fff;
+    outline-offset: -5px;
+}
+
+.window {
+    display: block;
+    width: 100%;
+    height: auto;
+    margin-top: clamp(3rem, 7vw, 5rem);
+    border-radius: clamp(0.5rem, 1.1vw, 0.9rem);
+    box-shadow: 0 2.5rem 5rem -1.5rem #2c274388;
+}
+
+section {
+    padding: clamp(3.5rem, 8vw, 6rem) 0;
+}
+
+h2 {
+    margin: 0 0 1.8rem;
+    font-size: clamp(1.8rem, 4vw, 2.6rem);
+    letter-spacing: -0.035em;
+    line-height: 1.1;
+}
+
+dl {
+    display: grid;
+    margin: 0;
+    gap: 2rem 3rem;
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 26rem), 1fr));
+}
+
+dt {
+    font-size: 1.2rem;
+    font-weight: 700;
+    letter-spacing: -0.015em;
+}
+
+dd {
+    max-width: 48ch;
+    margin: 0.3rem 0 0;
+}
+
+footer {
+    position: relative;
+    display: flex;
+    max-width: 76rem;
+    margin: auto;
+    gap: 1.5rem;
+    padding: 0 clamp(1.25rem, 4vw, 3rem) 2.5rem;
+}
+
+@media (max-width: 640px) {
+    .print {
+        top: 0;
+        width: 34rem;
+        translate: -34% 0;
+    }
+}

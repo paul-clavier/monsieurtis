@@ -8,9 +8,11 @@
             "apps/harley",
             "apps/kuma",
             "apps/kuma/services/gateway",
+            "apps/kuma/site",
             "apps/linlin/interfaces",
             "apps/linlin/linlin-server",
             "apps/linlin/linlin-client",
+            "apps/sunny",
             "lib/tsconfig",
             "lib/eslint-config",
             "lib/core",
@@ -69,7 +71,8 @@
                 "rxjs": "7.8.2",
                 "@swc/cli": "0.7.10",
                 "@swc/core": "1.15.33",
-                "@types/express": "5.0.6"
+                "@types/express": "5.0.6",
+                "express": "5.2.1"
             },
             "prisma": {
                 "prisma": "7.7.0",

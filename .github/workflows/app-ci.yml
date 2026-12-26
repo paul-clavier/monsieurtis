@@ -18,7 +18,7 @@ jobs:
     repo-checks:
         runs-on: ubuntu-latest
         steps:
-            - uses: actions/checkout@v4
+            - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
             - uses: ./.github/actions/setup-bun
             - run: bunx prettier --ignore-unknown --check .
             - run: bun cli/src/main.ts repo sync --check
@@ -31,7 +31,7 @@ jobs:
         outputs:
             matrix: ${{ steps.compute.outputs.matrix }}
         steps:
-            - uses: actions/checkout@v4
+            - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
               with:
                   fetch-depth: 0 # full history so `git merge-base` works
             - uses: ./.github/actions/setup-bun
@@ -52,7 +52,7 @@ jobs:
             matrix: ${{ fromJson(needs.detect-apps-checks.outputs.matrix) }}
         name: quality-ts-checks (${{ matrix.name }})
         steps:
-            - uses: actions/checkout@v4
+            - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
             - uses: ./.github/actions/setup-bun
             # Run only the checks this package declares, in the order
             # `tis repo affected` listed them (prep steps like prisma:generate first).

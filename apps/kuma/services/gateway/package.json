@@ -19,11 +19,13 @@
     },
     "dependencies": {
         "@monsieurtis/prisma": "workspace:*",
+        "@monsieurtis/task-queue": "workspace:*",
         "@nestjs/common": "catalog:nest",
         "@nestjs/core": "catalog:nest",
         "@nestjs/platform-express": "catalog:nest",
         "@prisma/client": "catalog:prisma",
         "croner": "catalog:build",
+        "express": "catalog:nest",
         "nestjs-zod": "catalog:nest",
         "reflect-metadata": "catalog:nest",
         "rxjs": "catalog:nest",

@@ -1,3 +1,4 @@
+import type { RunStatus } from "#shared/types";
 import { mkdtempSync, readFileSync } from "node:fs";
 import { createServer } from "node:http";
 import type { AddressInfo } from "node:net";
@@ -138,11 +139,11 @@ describe("Store", () => {
 
 describe("Triggers", () => {
     const start = vi.fn(() => "session");
-    const running = vi.fn(() => false);
+    const running = vi.fn((): RunStatus[] => []);
     let triggers: Triggers;
     beforeEach(() => {
         start.mockClear();
-        running.mockReturnValue(false);
+        running.mockReturnValue([]);
         triggers = new Triggers(store, start, running, () => undefined);
     });
     const routine = () =>
@@ -168,7 +169,7 @@ describe("Triggers", () => {
     it("skips a run while the last one is still going", () => {
         const id = routine();
         store.updateTrigger(id, { nextRunAt: 1 });
-        running.mockReturnValue(true);
+        running.mockReturnValue(["waiting"]);
         triggers.tick();
         expect(start).not.toHaveBeenCalled();
     });
@@ -270,6 +271,14 @@ describe("Triggers", () => {
                     expect.objectContaining({ id }),
                     expect.stringContaining("hello"),
                 );
+                expect(await call("b")).toBe(202);
+                expect(start).toHaveBeenCalledTimes(2);
+                running.mockReturnValue(
+                    Array(5).fill("running") as RunStatus[],
+                );
+                // It waits for its turn.
+                expect(await call("busy")).toBe(202);
+                expect(start).toHaveBeenCalledTimes(2);
                 expect(await call("b")).toBe(202);
                 expect(start).toHaveBeenCalledTimes(2);
                 onServer.save({

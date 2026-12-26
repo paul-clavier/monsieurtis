@@ -4,6 +4,8 @@ import type { Routine } from "./routine.entity";
 export interface RoutineRepository {
     findByServer: (name: string) => Promise<Routine[]>;
     findDue: (now: Date, limit: number) => Promise<Routine[]>;
+    /** When the first of all the routines is due. */
+    findNextRunAt: () => Promise<Date | null>;
     /** All the routines of a server, in place of those it had. */
     replace: (server: KumaServer, routines: Routine[]) => Promise<void>;
     /** Moves it to its next run. `false`: it changed since it was read. */

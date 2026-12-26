@@ -50,9 +50,12 @@ const theme = () => {
 /** The user's shell, in the session's folder. It goes on while it is hidden. */
 export const TerminalPanel = ({
     sessionId,
+    remote,
     onClose,
 }: {
     sessionId: string;
+    /** In its sandbox, which may have to start. */
+    remote: boolean;
     onClose: () => void;
 }) => {
     const box = useRef<HTMLDivElement>(null);
@@ -71,13 +74,28 @@ export const TerminalPanel = ({
 
         let open = true;
         let ready = false;
+        /** For the first thing its sandbox says. */
+        let waiting = false;
         const start = async () => {
             ready = false;
             const { cols, rows } = terminal;
+            if (remote) terminal.write("Starting the sandbox…");
             const opened = await act("openTerminal", sessionId, cols, rows);
             if (!open || !opened.ok) return;
-            terminal.write(opened.value);
+            if (!remote || opened.value) {
+                terminal.reset();
+                terminal.write(opened.value);
+            }
+            waiting = remote && !opened.value;
             ready = true;
+            // Its panel may have found its size in the meantime.
+            if (terminal.cols !== cols || terminal.rows !== rows)
+                void invoke(
+                    "resizeTerminal",
+                    sessionId,
+                    terminal.cols,
+                    terminal.rows,
+                );
             terminal.focus();
         };
         const stop = window.kuma.onPush((message) => {
@@ -85,6 +103,8 @@ export const TerminalPanel = ({
                 return;
             // What comes before the answer is already in it.
             if (!ready) return;
+            if (waiting) terminal.reset();
+            waiting = false;
             if (message.data !== null) return terminal.write(message.data);
             terminal.write("\r\n[Ended. Press Return to start again]\r\n");
             ready = false;
@@ -119,7 +139,7 @@ export const TerminalPanel = ({
             themed.disconnect();
             terminal.dispose();
         };
-    }, [sessionId]);
+    }, [sessionId, remote]);
 
     return (
         <section

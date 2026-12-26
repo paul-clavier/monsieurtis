@@ -2,9 +2,11 @@ import { act, useApi } from "#/api";
 import { AccountRow } from "#/blocks/account-row";
 import { Appearance } from "#/blocks/appearance";
 import { ChatGptLogo } from "#/blocks/chatgpt";
+import { KeysSection } from "#/blocks/keys";
 import { RemoteSection } from "#/blocks/place";
 import { ModelSelect } from "#/blocks/profile-select";
 import { Row, Rows, Section } from "#/blocks/rows";
+import { VersionSection } from "#/blocks/update";
 import { Page } from "#/layouts/page";
 import { Button } from "@monsieurtis/ui/components/button";
 
@@ -47,7 +49,9 @@ export const SettingsPage = () => {
                 </Rows>
             </Section>
             <RemoteSection />
+            <KeysSection />
             <Appearance />
+            <VersionSection />
             <Section title="Account">
                 <Rows>
                     <Row

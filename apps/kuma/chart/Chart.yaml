@@ -1,8 +1,0 @@
-apiVersion: v2
-name: kuma
-description: Kuma's public side (webhooks) on the monsieurtis cluster. The app itself runs on its user's computer.
-type: application
-# Chart version; bump on template changes. The deployed app version is the
-# image tag passed by CI (`--set image.tag=<sha>`).
-version: 0.1.0
-appVersion: "0.0.1"

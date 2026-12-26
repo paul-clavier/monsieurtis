@@ -14,11 +14,13 @@ import type { ReactNode } from "react";
 export const SessionLayout = ({
     panels,
     sessionId,
+    remote,
     onClose,
     children,
 }: {
     panels: Panels;
     sessionId: string;
+    remote: boolean;
     onClose: (name: PanelName) => void;
     children: ReactNode;
 }) => {
@@ -40,6 +42,7 @@ export const SessionLayout = ({
                             >
                                 <TerminalPanel
                                     sessionId={sessionId}
+                                    remote={remote}
                                     onClose={() => onClose("terminal")}
                                 />
                             </ResizablePanel>

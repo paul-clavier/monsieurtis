@@ -27,6 +27,10 @@ export const paths = {
     passing: join(root, "runtime", "passing"),
     /** Kuma's own gh, git and kubectl. */
     programs: join(root, "programs"),
+    /** A new version of the app, while it is downloaded. */
+    updates: join(root, "updates"),
+    /** What the user gave each session with a message. */
+    attachments: join(root, "attachments"),
     /** A home folder for each access, apart from the user's. */
     accesses: join(root, "accesses"),
 };

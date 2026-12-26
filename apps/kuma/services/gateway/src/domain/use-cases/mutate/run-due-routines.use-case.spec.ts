@@ -19,18 +19,21 @@ const setUp = (due: Routine[], answer: number | null) => {
     const routines = {
         findByServer: vi.fn(),
         findDue: vi.fn().mockResolvedValue(due),
+        findNextRunAt: vi.fn().mockResolvedValue(tomorrow),
         replace: vi.fn(),
         claim: vi.fn().mockResolvedValue(true),
         reached: vi.fn().mockResolvedValue(undefined),
         retryAt: vi.fn().mockResolvedValue(undefined),
         missed: vi.fn().mockResolvedValue(undefined),
     };
+    const runRoutinesAt = vi.fn().mockResolvedValue(undefined);
     const useCase = new RunDueRoutinesUseCase(
         { startRoutine, callWebhook: vi.fn(), knowsClock: vi.fn() },
         routines,
         new DeliveryService(),
+        { runRoutinesAt, deliverWebhook: vi.fn(), isCaller: vi.fn() },
     );
-    return { startRoutine, routines, useCase };
+    return { startRoutine, routines, runRoutinesAt, useCase };
 };
 
 describe("RunDueRoutinesUseCase", () => {
@@ -44,7 +47,8 @@ describe("RunDueRoutinesUseCase", () => {
     it("runs a missed routine once, and plans it in its own time zone", async () => {
         const { startRoutine, routines, useCase } = setUp([routine], 202);
         await useCase.execute({ now });
-        await vi.waitFor(() => expect(routines.reached).toHaveBeenCalledOnce());
+        // Before the answer: the service sleeps after it.
+        expect(routines.reached).toHaveBeenCalledOnce();
         expect(routines.claim).toHaveBeenCalledWith(routine, tomorrow);
         expect(startRoutine).toHaveBeenCalledOnce();
         expect(startRoutine).toHaveBeenCalledWith(routine.server, routine.id, {
@@ -62,24 +66,18 @@ describe("RunDueRoutinesUseCase", () => {
     it("counts the calls to a routine that is gone", async () => {
         const { routines, useCase } = setUp([routine], 404);
         await useCase.execute({ now });
-        await vi.waitFor(() =>
-            expect(routines.missed).toHaveBeenCalledWith(routine, 10),
-        );
+        expect(routines.missed).toHaveBeenCalledWith(routine, 10);
     });
 
     it("tries again later when the server can't be reached", async () => {
-        const { routines, useCase } = setUp([routine], null);
+        const { routines, runRoutinesAt, useCase } = setUp([routine], null);
         vi.spyOn(DeliveryService.prototype, "deliver").mockResolvedValueOnce(
             null,
         );
         await useCase.execute({ now });
-        await vi.waitFor(() =>
-            expect(routines.retryAt).toHaveBeenCalledWith(
-                routine,
-                tomorrow,
-                new Date(now.getTime() + 5 * 60_000),
-            ),
-        );
+        const again = new Date(now.getTime() + 5 * 60_000);
+        expect(routines.retryAt).toHaveBeenCalledWith(routine, tomorrow, again);
+        expect(runRoutinesAt).toHaveBeenLastCalledWith(again);
     });
 
     it("isn't stopped by a schedule that never comes again", async () => {
@@ -90,6 +88,23 @@ describe("RunDueRoutinesUseCase", () => {
         );
         await useCase.execute({ now });
         expect(routines.missed).toHaveBeenCalledWith(never, 1);
-        await vi.waitFor(() => expect(startRoutine).toHaveBeenCalledOnce());
+        expect(startRoutine).toHaveBeenCalledOnce();
+    });
+
+    it("books the next time before it calls a server", async () => {
+        const { startRoutine, runRoutinesAt, useCase } = setUp([routine], 202);
+        await useCase.execute({ now });
+        expect(runRoutinesAt).toHaveBeenCalledExactlyOnceWith(tomorrow);
+        expect(runRoutinesAt.mock.invocationCallOrder[0]).toBeLessThan(
+            startRoutine.mock.invocationCallOrder[0]!,
+        );
+    });
+
+    it("still runs what it took when the next time can't be booked", async () => {
+        const { startRoutine, runRoutinesAt, useCase } = setUp([routine], 202);
+        runRoutinesAt.mockRejectedValue(new Error("no queue"));
+        // The queue then asks again.
+        await expect(useCase.execute({ now })).rejects.toThrow("no queue");
+        expect(startRoutine).toHaveBeenCalledOnce();
     });
 });
