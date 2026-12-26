@@ -7,7 +7,7 @@ export const KETO_CLIENT = "MONSIEURTIS_ORY_KETO_CLIENT";
 export const ORY_CONFIG = "MONSIEURTIS_ORY_CONFIG";
 
 export interface OryModuleOptions {
-    /** Keto read URL, e.g. `http://keto-read.identity.svc:80` (in-cluster). */
+    /** Keto read URL, e.g. `http://127.0.0.1:4466`. */
     ketoReadUrl: string;
     /** Public origin of Crocus, e.g. `https://auth.monsieurtis.com`. Used for 302 on deny. */
     publicAuthOrigin: string;

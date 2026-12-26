@@ -1,0 +1,28 @@
+{
+    "name": "@monsieurtis/task-queue",
+    "version": "0.0.0",
+    "private": true,
+    "type": "module",
+    "scripts": {
+        "typecheck": "tsc --noEmit",
+        "lint": "eslint .",
+        "test": "vitest run --passWithNoTests",
+        "format": "prettier --write . --ignore-path ../../../.gitignore --ignore-path ../../../.prettierignore && eslint --fix .",
+        "check": "prettier --check . --ignore-path ../../../.gitignore --ignore-path ../../../.prettierignore"
+    },
+    "exports": {
+        ".": "./src/index.ts"
+    },
+    "dependencies": {
+        "jose": "catalog:auth"
+    },
+    "devDependencies": {
+        "@monsieurtis/eslint-config": "workspace:*",
+        "@monsieurtis/tsconfig": "workspace:*",
+        "eslint": "catalog:tooling",
+        "prettier": "catalog:tooling",
+        "vitest": "catalog:build",
+        "@types/node": "catalog:tooling"
+    },
+    "description": "Work for later, on whatever queue the platform has."
+}

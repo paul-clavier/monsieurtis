@@ -14,7 +14,7 @@ import { KratosIdentity, KratosSession } from "../types";
  *   - Use when:  the caller is acting *as* the user, on their own behalf.
  *
  * `getIdentity(admin, identityId)` — "what are the canonical traits of user X?"
- *   - Endpoint:  GET {adminUrl}/admin/identities/{id}   (admin API, cluster-only)
+ *   - Endpoint:  GET {adminUrl}/admin/identities/{id}   (admin API, never public)
  *   - Input:     a Kratos identity ID (obtained from a trusted source — e.g.
  *                Hydra's consent.subject, a webhook, a backend record)
  *   - Output:    the canonical KratosIdentity row, always fresh from the DB

@@ -11,7 +11,12 @@ export interface KumaServerCall {
 type Answer = Promise<number | null>;
 
 export interface KumaServerClient {
-    callWebhook: (server: KumaServer, call: KumaServerCall) => Answer;
+    /** `timeoutMs`: how long to wait for it, if not until it woke up. */
+    callWebhook: (
+        server: KumaServer,
+        call: KumaServerCall,
+        timeoutMs?: number,
+    ) => Answer;
     startRoutine: (
         server: KumaServer,
         routineId: string,

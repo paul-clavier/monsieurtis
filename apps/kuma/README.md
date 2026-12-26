@@ -229,7 +229,7 @@ groups its sessions under it (`trigger-tree.tsx`).
 caller ── kuma.monsieurtis.com ─┐
                                 ├─ the user's own Kuma server (Modal) ── sandbox
 routines' clock ────────────────┘
-└──── services/gateway, a pod ──┘
+└──────── services/gateway ─────┘
 ```
 
 **`services/gateway`** is MonsieurTis's part, for every user of Kuma. It runs no agent: it
@@ -241,16 +241,16 @@ calls the user's server, which only then starts at Modal.
 - **The clock**: when a remote routine is due, it calls the server. It knows the routine's
   id, schedule and time zone; its prompt and profile stay on the server. The server sends
   its routines when it starts and when they change (`server/clock.ts`), and is asked back
-  before they are taken. One missed while the pod was down runs once when it is back. A
+  before they are taken. Between two of them the gateway sleeps, and has itself called at the
+  time of the next (`TASK_QUEUE_URL`, see `lib/packages/task-queue`). One missed runs once. A
   server that doesn't know a routine ten times in a row has it forgotten.
 - **A sleeping server gets the call when it is up**: it is sent again for about two
   minutes, under the same id, which the server runs once (`triggers.ts`). A webhook's
   caller has an answer within 8 seconds, `started` or `pending`. A routine is tried again
   five minutes later.
-- **`chart/`** deploys it with its database, on a push to `app_kuma_main`, once
-  `infra/cloud` has the `kuma` namespace and address.
+- **`infra/`** deploys it, with the site, when `main` is merged into `app_kuma_main`.
 
 Limits: Claude Code keeps its own copy of its conversations in `~/.claude`, which
 deleting a session in Kuma leaves there. A routine of this computer runs while Kuma is open (one missed
-runs once at the next start). A webhook that is called while the public service restarts
-after a crash is lost.
+runs once at the next start). A webhook
+is lost if the gateway crashes during its first try.

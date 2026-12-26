@@ -12,8 +12,8 @@ const NOT_NOW = [408, 425, 429, 500, 502, 503, 504];
 /** Kuma's servers, each on its user's Modal account. */
 @Injectable()
 export class ModalKumaServerClient implements KumaServerClient {
-    callWebhook(server: KumaServer, call: KumaServerCall) {
-        return this.post(server, `/webhooks/${server.secret}`, call);
+    callWebhook(server: KumaServer, call: KumaServerCall, timeoutMs?: number) {
+        return this.post(server, `/webhooks/${server.secret}`, call, timeoutMs);
     }
 
     startRoutine(server: KumaServer, routineId: string, call: KumaServerCall) {
@@ -24,18 +24,33 @@ export class ModalKumaServerClient implements KumaServerClient {
         return this.send(server, `/clock/${server.secret}`, { method: "GET" });
     }
 
-    private post(server: KumaServer, path: string, call: KumaServerCall) {
-        return this.send(server, path, {
-            method: "POST",
-            headers: {
-                "Content-Type": call.contentType ?? "text/plain",
-                "X-Kuma-Delivery": call.id,
+    private post(
+        server: KumaServer,
+        path: string,
+        call: KumaServerCall,
+        timeoutMs?: number,
+    ) {
+        return this.send(
+            server,
+            path,
+            {
+                method: "POST",
+                headers: {
+                    "Content-Type": call.contentType ?? "text/plain",
+                    "X-Kuma-Delivery": call.id,
+                },
+                body: new Uint8Array(call.body ?? []),
             },
-            body: new Uint8Array(call.body ?? []),
-        });
+            timeoutMs,
+        );
     }
 
-    private async send(server: KumaServer, path: string, init: RequestInit) {
+    private async send(
+        server: KumaServer,
+        path: string,
+        init: RequestInit,
+        timeoutMs = TIMEOUT_MS,
+    ) {
         try {
             const response = await fetch(
                 `https://${server.name}.modal.run${path}`,
@@ -43,7 +58,7 @@ export class ModalKumaServerClient implements KumaServerClient {
                     ...init,
                     // Only the server that was named.
                     redirect: "manual",
-                    signal: AbortSignal.timeout(TIMEOUT_MS),
+                    signal: AbortSignal.timeout(timeoutMs),
                 },
             );
             await response.body?.cancel();

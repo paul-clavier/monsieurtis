@@ -1,58 +1,12 @@
-# Resources for the Cloudflare provider to create a tunnel between Traefik and Cloudflare infra.
-# See https://app.notion.com/p/Cloudflare-tunnel-372628b1f0de8071a1a1cb67d73afc22?source=copy_link for more
-
-resource "random_id" "tunnel_secret" {
-  byte_length = 35
-}
-
-resource "cloudflare_zero_trust_tunnel_cloudflared" "monsieurtis" {
-  account_id    = var.cloudflare_account_id
-  name          = "${var.cluster_name}-civo"
-  tunnel_secret = random_id.tunnel_secret.b64_std
-  config_src    = "cloudflare"
-}
-
-data "cloudflare_zero_trust_tunnel_cloudflared_token" "monsieurtis" {
-  account_id = var.cloudflare_account_id
-  tunnel_id  = cloudflare_zero_trust_tunnel_cloudflared.monsieurtis.id
-}
-
-# This config is used to setup the cloudflared pod. Once a request arrives at the pod this config is used to route it to the accurate k3s ingress
-# In monsieurtis case, all is routed to traefik which then handles requests
-resource "cloudflare_zero_trust_tunnel_cloudflared_config" "monsieurtis" {
-  account_id = var.cloudflare_account_id
-  tunnel_id  = cloudflare_zero_trust_tunnel_cloudflared.monsieurtis.id
-
-  config = {
-    ingress = [{
-      service = "http://traefik.traefik.svc.cluster.local:80"
-      origin_request = {
-        http_host_header = ""
-      }
-    }]
-  }
-}
-
-# This creates internet-wide DNS records. When user types toto.monsieurtis.com on internet, the DNS record matches it to 
-# <tunnel-id>.cfargotunnel.com which is then routed to cloudflare and handled by them. 
-# They maintain a mapping of tunnel_id <> cloudflared instances, so requests are properly routed to the cloudflared pods on the k3s instance.
-resource "cloudflare_dns_record" "apps" {
-  for_each = toset(var.subdomains)
-
-  zone_id = var.cloudflare_zone_id
-  name    = each.value == "@" ? var.domain : "${each.value}.${var.domain}"
-  content = "${cloudflare_zero_trust_tunnel_cloudflared.monsieurtis.id}.cfargotunnel.com"
-  type    = "CNAME"
-  proxied = true
-  ttl     = 1
-}
+# The domain's own settings and its mail. The hostnames of the apps are with the
+# apps: see modules/edge.
 
 ################################
 #         ZONE SECURITY        #
 ################################
 
 # Full (Strict): Cloudflare <-> origin is encrypted and the origin cert is validated.
-# Safe here because the tunnel terminates at cfargotunnel.com with a valid Cloudflare cert.
+# The Workers call the services over HTTPS, with Google's certificates.
 resource "cloudflare_zone_setting" "ssl" {
   zone_id    = var.cloudflare_zone_id
   setting_id = "ssl"
@@ -81,6 +35,27 @@ resource "cloudflare_zone_setting" "hsts" {
       nosniff            = true
     }
   }
+}
+
+# For every hostname, before a Worker or a service is called: someone who sends
+# too much gets a 429 for 10 seconds. The free plan has one such rule, with these
+# periods.
+resource "cloudflare_ruleset" "rate_limit" {
+  zone_id = var.cloudflare_zone_id
+  name    = "Rate limit"
+  kind    = "zone"
+  phase   = "http_ratelimit"
+  rules = [{
+    description = "300 calls in 10 seconds from one address"
+    expression  = "starts_with(http.request.uri.path, \"/\")"
+    action      = "block"
+    ratelimit = {
+      characteristics     = ["ip.src", "cf.colo.id"]
+      period              = 10
+      requests_per_period = 300
+      mitigation_timeout  = 10
+    }
+  }]
 }
 
 ################################

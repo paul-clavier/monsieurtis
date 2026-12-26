@@ -1,0 +1,36 @@
+name: tofu-apply
+description: >
+    Plans and applies an OpenTofu root. Its credentials and variables come from
+    the env of the job: AWS_* for the state, CLOUDFLARE_API_TOKEN, TF_VAR_*.
+
+inputs:
+    root:
+        description: Folder of the root, e.g. `infra/cloud`.
+        required: true
+    google-provider:
+        description: Workload identity provider, for a root that uses Google Cloud.
+    google-deployer:
+        description: Service account to act as.
+
+runs:
+    using: composite
+    steps:
+        - uses: opentofu/setup-opentofu@9d84900f3238fab8cd84ce47d658d25dd008be2f # v1
+          with:
+              tofu_version: 1.13.10
+              tofu_wrapper: false
+
+        # Exchanges the identity that GitHub signs for this job: no stored key.
+        - if: inputs.google-provider != ''
+          uses: google-github-actions/auth@9f7340860df7cdfaba9f643d21e26ff0024a5e77 # v3.1.0
+          with:
+              workload_identity_provider: ${{ inputs.google-provider }}
+              service_account: ${{ inputs.google-deployer }}
+
+        - shell: bash
+          working-directory: ${{ inputs.root }}
+          run: |
+              export AWS_ENDPOINT_URL_S3="https://$TF_VAR_cloudflare_account_id.r2.cloudflarestorage.com"
+              tofu init -input=false -lockfile=readonly
+              tofu plan -input=false -out=tfplan
+              tofu apply -input=false tfplan

@@ -1,7 +1,10 @@
-import { DeliveryService } from "@/domain/delivery/delivery.service";
 import type { KumaServerClient } from "@/domain/delivery/kuma-server.client";
 import { parseServerToken } from "@/domain/delivery/kuma-server.entity";
-import { KUMA_SERVER_CLIENT } from "@/domain/injection-tokens";
+import {
+    KUMA_SERVER_CLIENT,
+    TASK_QUEUE_CLIENT,
+} from "@/domain/injection-tokens";
+import type { TaskQueueClient } from "@/domain/task/task-queue.client";
 import type { WebhookDelivery } from "@/domain/webhook/webhook.entity";
 import {
     WebhookNotFoundError,
@@ -9,7 +12,6 @@ import {
 } from "@/domain/webhook/webhook.error";
 import { Inject, Injectable } from "@nestjs/common";
 import { randomUUID } from "node:crypto";
-import { setTimeout as sleep } from "node:timers/promises";
 import type { UseCase } from "../use-case";
 
 export interface DeliverWebhookPort {
@@ -23,6 +25,7 @@ export type DeliverWebhookResult = WebhookDelivery;
 /** Callers often give up after 10 seconds; a sleeping server may need more. */
 const ANSWER_WITHIN_MS = 8000;
 
+/** Tries once, then leaves the call to the queue. */
 @Injectable()
 export class DeliverWebhookUseCase implements UseCase<
     DeliverWebhookPort,
@@ -31,7 +34,8 @@ export class DeliverWebhookUseCase implements UseCase<
     constructor(
         @Inject(KUMA_SERVER_CLIENT)
         private readonly client: KumaServerClient,
-        private readonly deliveries: DeliveryService,
+        @Inject(TASK_QUEUE_CLIENT)
+        private readonly tasks: TaskQueueClient,
     ) {}
 
     async execute({
@@ -41,21 +45,17 @@ export class DeliverWebhookUseCase implements UseCase<
     }: DeliverWebhookPort): Promise<DeliverWebhookResult> {
         const server = parseServerToken(token);
         if (!server) throw new WebhookNotFoundError();
-        if (this.deliveries.isFull) throw new WebhookRefusedError();
 
         const call = { id: randomUUID(), contentType, body };
-        const timer = new AbortController();
-        const status = await Promise.race([
-            this.deliveries.deliver(call.id, () =>
-                this.client.callWebhook(server, call),
-            ),
-            sleep(ANSWER_WITHIN_MS, null, { signal: timer.signal }).catch(
-                () => null,
-            ),
-        ]);
-        timer.abort();
+        const status = await this.client.callWebhook(
+            server,
+            call,
+            ANSWER_WITHIN_MS,
+        );
         if (status === 404) throw new WebhookNotFoundError();
         if (status !== null && status >= 400) throw new WebhookRefusedError();
+        // Under the same id: the server may have taken it without a word.
+        if (status === null) await this.tasks.deliverWebhook({ token, call });
         return { status };
     }
 }
