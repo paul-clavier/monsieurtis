@@ -4,6 +4,7 @@ terraform {
   required_providers {
     google  = { source = "hashicorp/google", version = "~> 8.12" }
     grafana = { source = "grafana/grafana", version = "~> 5.3" }
+    time    = { source = "hashicorp/time", version = "~> 0.13" }
   }
 }
 
