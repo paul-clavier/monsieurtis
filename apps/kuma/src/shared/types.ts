@@ -390,4 +390,10 @@ export interface RemoteState {
     outdated?: boolean;
     /** Why its routines aren't run, when they aren't. */
     clockError?: string | null;
+    /** Whose models it can run now. */
+    providers: Provider[];
+    /** What it runs when no model was chosen. */
+    model: string;
+    /** Its own sign-in to the user's ChatGPT plan. */
+    chatgpt: Account;
 }

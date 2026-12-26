@@ -241,7 +241,7 @@ app ──https, wss── server (one small container, asleep when idle)
   (`src/server`) both run it. `place.ts` is where Pi runs: this computer, or a
   sandbox (`src/server/sandboxes.ts`).
 - **`src/main/remote.ts`** joins the server's sessions to this computer's, and
-  sends it the profiles, skills, groups and OpenRouter key before each start.
+  sends it the profiles, skills, groups and keys (OpenRouter, Gemini, Groq) before each start.
 - **`src/sandbox/runner.ts`** calls the server, with a pass that works once. The
   bridge's calls go through that connection.
 - **No key or sign-in enters a sandbox**: the server adds it to the call.
@@ -264,8 +264,10 @@ app ──https, wss── server (one small container, asleep when idle)
   the server keeps is encrypted with another. A webhook's address is a secret.
 - **`remote/server.py`** is the only Python: what only Modal's library can do.
 
-On the server there is OpenRouter only (ChatGPT's and Claude Code's sign-ins, and
-the Gemini and Groq keys, are for the user's computer), and no connector to sign in to yet. A sandbox lasts 24
+On the server there are OpenRouter, Gemini and Groq, with the user's keys, and ChatGPT with
+a sign-in of its own: it is made in this computer's browser, handed over, and renewed by
+the server only, since a refresh token is good for one use. Claude Code stays on the
+computer: its sign-in isn't Kuma's to pass on. There is no connector to sign in to yet. A sandbox lasts 24
 hours at most, and a lost connection ends the answer that was being written.
 Modal bills what is over the month's free credits: set a budget in its settings.
 

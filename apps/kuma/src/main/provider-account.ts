@@ -28,8 +28,13 @@ export const NO_COST = {
     cacheWrite: 0,
 } as const;
 
+export type AccountStore = Pick<
+    Store,
+    "secret" | "setSecret" | "setting" | "setSetting"
+>;
+
 export interface AccountOptions {
-    store: Store;
+    store: AccountStore;
     open: (url: string) => Promise<void>;
     onChange: () => void;
     onModels: () => void;
@@ -132,6 +137,13 @@ export abstract class ProviderAccount implements ModelAccount {
         this.waiting = false;
         this.error = null;
         this.options.onChange();
+    }
+
+    /** Uses a secret that was obtained in the user's app, or none. */
+    adopt(secret: string | null) {
+        this.secret = secret;
+        this.listedAt = 0;
+        this.cancel();
     }
 
     signOut() {

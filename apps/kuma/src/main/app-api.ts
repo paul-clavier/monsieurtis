@@ -152,7 +152,13 @@ export const createApi = (app: {
             welcomeChatGpt:
                 accounts.chatgpt.state().status === "ready" &&
                 !store.setting(WELCOMED),
-            remote: app.remote?.() ?? { status: "none", error: null },
+            remote: app.remote?.() ?? {
+                status: "none",
+                error: null,
+                providers: [],
+                model: "",
+                chatgpt: { status: "none", error: null },
+            },
             release: app.updates?.state() ?? null,
             sync: app.sync?.state() ?? null,
             home: homedir(),
@@ -208,6 +214,10 @@ export const createApi = (app: {
         },
         // The app on a computer answers these (`remote.ts`).
         deployRemote: () => Promise.reject(new Error("Not available")),
+        connectRemoteChatGpt: () => Promise.reject(new Error("Not available")),
+        cancelRemoteChatGpt: () => undefined,
+        disconnectRemoteChatGpt: () =>
+            Promise.reject(new Error("Not available")),
         deleteRemote: () => Promise.reject(new Error("Not available")),
         getRemoteUsage: () => Promise.resolve(null),
         getUsage: async (provider, model) => {

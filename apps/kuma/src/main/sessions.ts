@@ -23,7 +23,7 @@ import { findClaude } from "./claude-program";
 import { projectInstructions } from "./claude-tools";
 import type { Ask, AskUser, ConnectorHub, Question } from "./connectors/hub";
 import { hasSkill } from "./grants";
-import type { Answer, Parked } from "./parked";
+import type { Answer, AnswerFormat, Json, Parked } from "./parked";
 import { answerWith, markOf, parkedConversation, takeBack } from "./parked";
 import { paths } from "./paths";
 import { PiProcess } from "./pi-process";
@@ -108,7 +108,7 @@ export class Sessions {
     /** Those going on again: what to send once their calls are made. */
     private readonly resuming = new Map<
         string,
-        { calls: string | null; messages: string[] }
+        { calls: Json[] | null; messages: string[] }
     >();
     /** Answers to questions that are about to be asked again. */
     private readonly decided = new Map<string, Parked["answers"]>();
@@ -612,7 +612,7 @@ export class Sessions {
     private async resume(id: string) {
         const parked = this.parked.get(id)!;
         const going = {
-            calls: null as string | null,
+            calls: null as Json[] | null,
             messages: parked.messages,
         };
         this.resuming.set(id, going);
@@ -626,7 +626,7 @@ export class Sessions {
                 parked,
             );
             appendFileSync(piFile!, lines);
-            going.calls = answerWith(calls);
+            going.calls = calls;
             this.decided.set(id, parked.answers);
             this.parked.delete(id);
             this.options.store.updateSession(id, { parked: null });
@@ -649,9 +649,15 @@ export class Sessions {
     }
 
     /** The calls that a session was stopped before, once, for its next answer. */
-    replay(id: string, body: Record<string, unknown>): string | null {
+    replay(
+        id: string,
+        body: Record<string, unknown>,
+        format: AnswerFormat,
+    ): string | null {
         const going = this.resuming.get(id);
-        const messages = body.messages as unknown[] | undefined;
+        const messages = (body.messages ?? body.input ?? body.contents) as
+            | unknown[]
+            | undefined;
         // Pi may first have the conversation summarized.
         if (
             !going?.calls ||
@@ -664,7 +670,7 @@ export class Sessions {
                 .get(id)
                 ?.agent.send(promptOf(id, message))
                 .catch(() => undefined);
-        return going.calls;
+        return answerWith(going.calls, format);
     }
 
     // ---- processes ---------------------------------------------------------
