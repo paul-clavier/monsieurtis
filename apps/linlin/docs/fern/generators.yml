@@ -1,0 +1,4 @@
+# The reference is made from the spec that Linlin's server generates.
+api:
+    specs:
+        - openapi: ../../interfaces/openapi.json

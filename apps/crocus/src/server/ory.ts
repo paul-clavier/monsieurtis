@@ -11,6 +11,7 @@
  *   HYDRA_ADMIN_URL      private
  *   KETO_READ_URL        private
  *   PUBLIC_AUTH_ORIGIN   Crocus as the browser reaches it
+ *   TOKEN_HOOK_SECRET    what Hydra sends to `/token-hook`
  *
  * Crocus is read-only against Keto — permission changes are managed
  * declaratively in `infra/identity/variables.tf` (`user_groups`). No
@@ -34,6 +35,7 @@ export const oryConfig = {
     hydraAdminUrl: required("HYDRA_ADMIN_URL"),
     ketoReadUrl: required("KETO_READ_URL"),
     publicAuthOrigin: required("PUBLIC_AUTH_ORIGIN"),
+    tokenHookSecret: required("TOKEN_HOOK_SECRET"),
 } as const;
 
 export const ketoRead: KetoCheckClient = { readUrl: oryConfig.ketoReadUrl };

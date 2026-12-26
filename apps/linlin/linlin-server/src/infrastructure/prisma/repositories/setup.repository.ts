@@ -343,6 +343,15 @@ export class PrismaSetupRepository
         };
     }
 
+    /** Its ingredient lines first: unlike its blocks, they don't cascade. */
+    override async delete(id: string): Promise<string> {
+        await this.prisma.$transaction([
+            this.prisma.setupIngredient.deleteMany({ where: { setupId: id } }),
+            this.prisma.setup.delete({ where: { id } }),
+        ]);
+        return id;
+    }
+
     /**
      * Creates a setup after its new sub-setups (depth first), so that its
      * blocks can point at them.

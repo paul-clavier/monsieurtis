@@ -233,12 +233,29 @@
         "vitest": "catalog:build",
       },
     },
+    "apps/linlin/linlin-playground": {
+      "name": "linlin-playground",
+      "dependencies": {
+        "@monsieurtis/linlin-interfaces": "workspace:*",
+        "@monsieurtis/ory-react": "workspace:*",
+        "swagger-ui-dist": "5.36.0",
+      },
+      "devDependencies": {
+        "@monsieurtis/eslint-config": "workspace:*",
+        "@monsieurtis/tsconfig": "workspace:*",
+        "@types/node": "catalog:tooling",
+        "@types/swagger-ui-dist": "3.30.6",
+        "eslint": "catalog:tooling",
+        "prettier": "catalog:tooling",
+        "vite": "catalog:build",
+        "vitest": "catalog:build",
+      },
+    },
     "apps/linlin/linlin-server": {
       "name": "linlin-server",
       "version": "0.0.1",
       "dependencies": {
         "@aws-sdk/client-s3": "catalog:storage",
-        "@modelcontextprotocol/sdk": "catalog:mcp",
         "@monsieurtis/core": "workspace:*",
         "@monsieurtis/linlin-interfaces": "workspace:*",
         "@monsieurtis/nest-rest-crud": "workspace:*",
@@ -285,6 +302,46 @@
         "prettier": "catalog:tooling",
         "typescript": "catalog:tooling",
         "vite": "catalog:build",
+        "vitest": "catalog:build",
+      },
+    },
+    "apps/tis/cli": {
+      "name": "tis-cli",
+      "version": "0.0.1",
+      "devDependencies": {
+        "@monsieurtis/eslint-config": "workspace:*",
+        "@monsieurtis/linlin-interfaces": "workspace:*",
+        "@monsieurtis/tsconfig": "workspace:*",
+        "@types/bun": "catalog:tooling",
+        "eslint": "catalog:tooling",
+        "prettier": "catalog:tooling",
+        "vitest": "catalog:build",
+      },
+    },
+    "apps/tis/gateway": {
+      "name": "tis-gateway",
+      "version": "0.0.1",
+      "dependencies": {
+        "@modelcontextprotocol/sdk": "catalog:mcp",
+        "@monsieurtis/ory": "workspace:*",
+        "@monsieurtis/ory-nest": "workspace:*",
+        "@nestjs/common": "catalog:nest",
+        "@nestjs/core": "catalog:nest",
+        "@nestjs/platform-express": "catalog:nest",
+        "reflect-metadata": "catalog:nest",
+        "rxjs": "catalog:nest",
+      },
+      "devDependencies": {
+        "@monsieurtis/eslint-config": "workspace:*",
+        "@monsieurtis/linlin-interfaces": "workspace:*",
+        "@monsieurtis/tsconfig": "workspace:*",
+        "@nestjs/cli": "catalog:nest",
+        "@swc/cli": "catalog:nest",
+        "@swc/core": "catalog:nest",
+        "@types/express": "catalog:nest",
+        "@types/node": "catalog:tooling",
+        "eslint": "catalog:tooling",
+        "prettier": "catalog:tooling",
         "vitest": "catalog:build",
       },
     },
@@ -1508,6 +1565,8 @@
 
     "@types/supertest": ["@types/supertest@6.0.3", "", { "dependencies": { "@types/methods": "^1.1.4", "@types/superagent": "^8.1.0" } }, "sha512-8WzXq62EXFhJ7QsH3Ocb/iKQ/Ty9ZVWnVzoTKc9tyyFRRF3a74Tk2+TLFgaFFw364Ere+npzHKEJ6ga2LzIL7w=="],
 
+    "@types/swagger-ui-dist": ["@types/swagger-ui-dist@3.30.6", "", {}, "sha512-FVxN7wjLYRtJsZBscOcOcf8oR++m38vbUFjT33Mr9HBuasX9bRDrJsp7iwixcOtKSHEEa2B7o2+4wEiXqC+Ebw=="],
+
     "@types/unist": ["@types/unist@3.0.3", "", {}, "sha512-ko/gIFJRv177XgZsZcBwnqJN5x/Gien8qNOn0D5bQU/zAzVf9Zt3BlcUiLqhV9y4ARk0GbT3tnUiPNgnTXzc/Q=="],
 
     "@types/use-sync-external-store": ["@types/use-sync-external-store@0.0.6", "", {}, "sha512-zFDAD+tlpf2r4asuHEj0XH6pY6i0g5NeAHPn+15wk3BV6JA69eERFXC1gyGThDkVa1zCyKr5jox1+2LbV/AMLg=="],
@@ -2454,6 +2513,8 @@
 
     "linlin-client": ["linlin-client@workspace:apps/linlin/linlin-client"],
 
+    "linlin-playground": ["linlin-playground@workspace:apps/linlin/linlin-playground"],
+
     "linlin-server": ["linlin-server@workspace:apps/linlin/linlin-server"],
 
     "lint-staged": ["lint-staged@16.4.0", "", { "dependencies": { "commander": "^14.0.3", "listr2": "^9.0.5", "picomatch": "^4.0.3", "string-argv": "^0.3.2", "tinyexec": "^1.0.4", "yaml": "^2.8.2" }, "bin": { "lint-staged": "bin/lint-staged.js" } }, "sha512-lBWt8hujh/Cjysw5GYVmZpFHXDCgZzhrOm8vbcUdobADZNOK/bRshr2kM3DfgrrtR1DQhfupW9gnIXOfiFi+bw=="],
@@ -3032,7 +3093,7 @@
 
     "supports-color": ["supports-color@7.2.0", "", { "dependencies": { "has-flag": "^4.0.0" } }, "sha512-qpCAvRl9stuOHveKsn7HncJRvv501qIacKzQlO/+Lwxc9+0q2wLyv4Dfvt80/DPn2pqOBsJdDiogXGR9+OvwRw=="],
 
-    "swagger-ui-dist": ["swagger-ui-dist@5.32.4", "", { "dependencies": { "@scarf/scarf": "=1.4.0" } }, "sha512-0AADFFQNJzExEN49SrD/34Nn9cxNxVLiydYl2MBwSZFPVXNkVwC/EFAjoezGGqE8oDegiDC+p47t8lKObCinMQ=="],
+    "swagger-ui-dist": ["swagger-ui-dist@5.36.0", "", { "dependencies": { "@scarf/scarf": "=1.4.0" } }, "sha512-Lt6/Kb0gXmLdiabLhvso4VdJP9V7qJWB0zh0gzeXUV3+CMOTzMmvpJRSXN7EAjfwixwmoi9ezDbLHiexC7lA9A=="],
 
     "symbol-observable": ["symbol-observable@4.0.0", "", {}, "sha512-b19dMThMV4HVFynSAM1++gBHAbk2Tc/osgLIBZMKsyqh34jb2e8Os7T6ZW/Bt3pJFdBTd2JwAnAAEQV7rSNvcQ=="],
 
@@ -3065,6 +3126,10 @@
     "tinyglobby": ["tinyglobby@0.2.16", "", { "dependencies": { "fdir": "^6.5.0", "picomatch": "^4.0.4" } }, "sha512-pn99VhoACYR8nFHhxqix+uvsbXineAasWm5ojXoN8xEwK5Kd3/TrhNn1wByuD52UxWRLy8pu+kRMniEi6Eq9Zg=="],
 
     "tinyrainbow": ["tinyrainbow@3.1.0", "", {}, "sha512-Bf+ILmBgretUrdJxzXM0SgXLZ3XfiaUuOj/IKQHuTXip+05Xn+uyEYdVg0kYDipTBcLrCVyUzAPz7QmArb0mmw=="],
+
+    "tis-cli": ["tis-cli@workspace:apps/tis/cli"],
+
+    "tis-gateway": ["tis-gateway@workspace:apps/tis/gateway"],
 
     "tldts": ["tldts@7.0.30", "", { "dependencies": { "tldts-core": "^7.0.30" }, "bin": { "tldts": "bin/cli.js" } }, "sha512-ELrFxuqsDdHUwoh0XxDbxuLD3Wnz49Z57IFvTtvWy1hJdcMZjXLIuonjilCiWHlT2GbE4Wlv1wKVTzDFnXH1aw=="],
 
@@ -3355,6 +3420,8 @@
     "@nestjs/cli/commander": ["commander@4.1.1", "", {}, "sha512-NOKm8xhkzAjzFx8B2v5OAHT+u5pRQc2UCa2Vq9jYL/31o2wi9mxBA7LIFs3sV5VSC49z6pEhfbMULvShKj26WA=="],
 
     "@nestjs/cli/typescript": ["typescript@5.9.3", "", { "bin": { "tsc": "bin/tsc", "tsserver": "bin/tsserver" } }, "sha512-jl1vZzPDinLr9eUt3J/t7V6FgNEw9QjvBPdysz9KfQDD41fQrC2Y4vKQdiaUpFT4bXlb1RHhLpp8wtm6M5TgSw=="],
+
+    "@nestjs/swagger/swagger-ui-dist": ["swagger-ui-dist@5.32.4", "", { "dependencies": { "@scarf/scarf": "=1.4.0" } }, "sha512-0AADFFQNJzExEN49SrD/34Nn9cxNxVLiydYl2MBwSZFPVXNkVwC/EFAjoezGGqE8oDegiDC+p47t8lKObCinMQ=="],
 
     "@prisma/adapter-pg/@types/pg": ["@types/pg@8.20.0", "", { "dependencies": { "@types/node": "*", "pg-protocol": "*", "pg-types": "^2.2.0" } }, "sha512-bEPFOaMAHTEP1EzpvHTbmwR8UsFyHSKsRisLIHVMXnpNefSbGA1bD6CVy+qKjGSqmZqNqBDV2azOBo8TgkcVow=="],
 

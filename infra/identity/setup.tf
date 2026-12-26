@@ -38,6 +38,16 @@ locals {
           }
         ]
       ]),
+      flatten([
+        for name, group in var.user_groups : [
+          for app in group.admin_of : {
+            namespace   = "app"
+            object      = app
+            relation    = "admin"
+            subject_set = { namespace = "team", object = name, relation = "member" }
+          }
+        ]
+      ]),
     )
     owner = { email = var.owner_email, apps = local.gated_apps }
   }
@@ -95,6 +105,15 @@ resource "google_cloud_run_v2_job" "setup" {
         ]
       ]))
       error_message = "user_groups.apps takes \"*\", or the id of a registered app that is gated."
+    }
+    precondition {
+      condition = alltrue(flatten([
+        for group in values(var.user_groups) : [
+          for app in group.admin_of :
+          try(var.registered_apps[app].gated, false) && (contains(group.apps, app) || contains(group.apps, "*"))
+        ]
+      ]))
+      error_message = "user_groups.admin_of takes ids of gated apps that the group has access to."
     }
   }
 

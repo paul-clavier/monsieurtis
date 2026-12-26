@@ -384,6 +384,8 @@ export const en = {
     /** Messages for API error codes; others show the server's message. */
     apiErrors: {
         signInRequired: "Sign in to do this",
+        RoleRequired: "Only an admin can do this",
+        InsufficientScope: "Sign out, then sign in again to do this",
         SetupAlreadyExists: "A setup with this slug already exists",
         IngredientAlreadyExists: "An ingredient with this slug already exists",
         TagAlreadyExists: "This tag already exists",
@@ -793,6 +795,9 @@ const fr: Messages = {
     },
     apiErrors: {
         signInRequired: "Connectez-vous pour faire cela",
+        RoleRequired: "Seul un administrateur peut faire cela",
+        InsufficientScope:
+            "Déconnectez-vous puis reconnectez-vous pour faire cela",
         SetupAlreadyExists: "Une recette avec cet identifiant existe déjà",
         IngredientAlreadyExists:
             "Un ingrédient avec cet identifiant existe déjà",

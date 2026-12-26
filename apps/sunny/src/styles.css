@@ -89,6 +89,47 @@ body {
     }
 }
 
+.tabs {
+    display: flex;
+    gap: 0.4rem;
+    font-size: clamp(1.2rem, 1.7vw, 1.5rem);
+    line-height: 1;
+}
+
+.tabs a {
+    padding: 0.35em 0.7em 0.42em;
+    color: inherit;
+    text-decoration: none;
+}
+
+.tabs a[aria-current] {
+    background: var(--ink);
+    color: var(--paper);
+}
+
+.tabs a:not([aria-current]):hover {
+    text-decoration: underline;
+    text-decoration-thickness: 0.12em;
+    text-underline-offset: 0.2em;
+}
+
+.tabs a:focus-visible {
+    outline: 2px solid var(--ink);
+    outline-offset: 0.2rem;
+}
+
+main > .tabs {
+    position: absolute;
+    z-index: 1;
+    top: 2.6rem;
+    right: 5vw;
+    gap: 0;
+    border: 3px solid var(--ink);
+    /* The map goes on under it. */
+    background: var(--paper);
+    box-shadow: 0 0 0 5px var(--paper);
+}
+
 main {
     position: relative;
     height: 100svh;
@@ -208,6 +249,13 @@ h1 {
 @media (max-aspect-ratio: 1/1) {
     main {
         min-height: 42rem;
+    }
+
+    main > .tabs {
+        top: 1.5rem;
+        right: auto;
+        left: 50%;
+        translate: -50% 0;
     }
 
     h1 {

@@ -46,6 +46,11 @@ export interface OidcUser {
     sub: string;
     email: string | null;
     name: string | null;
+    /**
+     * What they are in the app, e.g. `admin`: to hide what the API would
+     * refuse. The API checks it by itself.
+     */
+    roles: string[];
 }
 
 interface StoredTokens {
@@ -74,6 +79,8 @@ export class OidcError extends Error {
     constructor(
         public readonly code: string,
         message: string,
+        /** HTTP status, when the answer came from Hydra. */
+        public readonly status?: number,
     ) {
         super(message);
         this.name = "OidcError";
@@ -116,6 +123,11 @@ const decodeJwtClaims = (jwt: string): Record<string, unknown> => {
 const stringClaim = (value: unknown): string | null =>
     typeof value === "string" && value.length > 0 ? value : null;
 
+const stringsClaim = (value: unknown): string[] =>
+    Array.isArray(value)
+        ? value.filter((item): item is string => typeof item === "string")
+        : [];
+
 const nameClaim = (value: unknown): string | null => {
     if (typeof value === "string") return value || null;
     if (value && typeof value === "object") {
@@ -140,10 +152,10 @@ export class OidcClient {
     private readonly pendingKey: string;
     private readonly listeners = new Set<() => void>();
     private refreshing: Promise<StoredTokens | null> | null = null;
-    private cachedUser: { idToken: string | null; user: OidcUser | null } = {
-        idToken: null,
-        user: null,
-    };
+    private cachedUser: {
+        accessToken: string | null;
+        user: OidcUser | null;
+    } = { accessToken: null, user: null };
 
     constructor(private readonly options: OidcClientOptions) {
         this.issuer = options.issuerUrl.replace(/\/+$/, "");
@@ -153,6 +165,7 @@ export class OidcClient {
         this.pendingKey = `${prefix}:pending`;
 
         if (typeof window !== "undefined") {
+            this.dropOutdatedSession();
             // Another tab logged in, refreshed or logged out.
             window.addEventListener("storage", (event) => {
                 if (event.key === this.tokensKey) this.emit();
@@ -170,22 +183,29 @@ export class OidcClient {
     /** Stable snapshot for `useSyncExternalStore`. */
     getUser = (): OidcUser | null => {
         const tokens = this.readTokens();
-        const idToken = tokens?.idToken ?? null;
         if (!tokens) {
-            this.cachedUser = { idToken: null, user: null };
+            this.cachedUser = { accessToken: null, user: null };
             return null;
         }
-        if (this.cachedUser.user && this.cachedUser.idToken === idToken) {
+        const { accessToken, idToken } = tokens;
+        if (
+            this.cachedUser.user &&
+            this.cachedUser.accessToken === accessToken
+        ) {
             return this.cachedUser.user;
         }
-        const access = decodeJwtClaims(tokens.accessToken);
+        const access = decodeJwtClaims(accessToken);
         const id = idToken ? decodeJwtClaims(idToken) : {};
+        const ext = access.ext as
+            | { apps?: Record<string, unknown> }
+            | undefined;
         const user: OidcUser = {
             sub: stringClaim(access.sub) ?? stringClaim(id.sub) ?? "",
             email: stringClaim(id.email),
             name: nameClaim(id.name),
+            roles: stringsClaim(ext?.apps?.[this.options.clientId]),
         };
-        this.cachedUser = { idToken, user };
+        this.cachedUser = { accessToken, user };
         return user;
     };
 
@@ -336,6 +356,20 @@ export class OidcClient {
 
     // ---- internals -------------------------------------------------------
 
+    /**
+     * A renewed token keeps the scopes of the sign-in it comes from. When the
+     * app asks for more than it did then, only a new sign-in gets them.
+     */
+    private dropOutdatedSession() {
+        const tokens = this.readTokens();
+        if (!tokens) return;
+        const granted = stringsClaim(decodeJwtClaims(tokens.accessToken).scp);
+        const missing = this.scope
+            .split(" ")
+            .some((scope) => !granted.includes(scope));
+        if (missing) this.clearTokens();
+    }
+
     private refresh(staleAccessToken: string): Promise<StoredTokens | null> {
         this.refreshing ??= this.withLock(async () => {
             // Another tab may have refreshed while we waited for the lock.
@@ -365,8 +399,11 @@ export class OidcClient {
                 return merged;
             } catch (error) {
                 // Only an explicit rejection from Hydra ends the session; a
-                // network blip keeps the tokens for the next attempt.
-                if (error instanceof OidcError) this.clearTokens();
+                // network blip, or a server that is down, keeps the tokens
+                // for the next attempt.
+                if (error instanceof OidcError && (error.status ?? 0) < 500) {
+                    this.clearTokens();
+                }
                 return null;
             }
         }).finally(() => {
@@ -401,6 +438,7 @@ export class OidcClient {
             throw new OidcError(
                 error.error ?? `http_${response.status}`,
                 error.error_description ?? "Token request failed",
+                response.status,
             );
         }
         const json = (await response.json()) as TokenResponse;

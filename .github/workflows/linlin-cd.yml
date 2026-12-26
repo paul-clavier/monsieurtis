@@ -1,6 +1,8 @@
 name: linlin-cd
 
-# Deploys Linlin (apps/linlin/infra) when `main` is merged into app_linlin_main.
+# Deploys Linlin (apps/linlin/infra) when `main` is merged into app_linlin_main,
+# then what is made from its API: the CLI and the docs. The MCP gateway reads the
+# spec from Linlin itself, so it has nothing to deploy here.
 on:
     push:
         branches:
@@ -54,11 +56,47 @@ jobs:
 
             - uses: ./.github/actions/setup-bun
 
-            - name: Build the site
-              run: bun run --filter linlin-client build
+            - name: Build the site and the playground
+              run: bun run --filter 'linlin-{client,playground}' build
 
             - uses: ./.github/actions/tofu-apply
               with:
                   root: apps/linlin/infra
                   google-provider: ${{ secrets.GOOGLE_WORKLOAD_IDENTITY_PROVIDER }}
                   google-deployer: ${{ secrets.GOOGLE_DEPLOYER }}
+
+    cli:
+        needs: [deploy]
+        permissions:
+            contents: write
+        uses: ./.github/workflows/publish-cli.yml
+
+    docs:
+        needs: [deploy]
+        runs-on: ubuntu-latest
+        environment: production
+        env:
+            FERN_DISABLE_TELEMETRY: "true"
+        defaults:
+            run:
+                working-directory: apps/linlin/docs
+        steps:
+            - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+              with:
+                  persist-credentials: false
+
+            - uses: ./.github/actions/setup-bun
+              with:
+                  install: "false"
+
+            - run: bunx "fern-api@$(jq -r .version fern/fern.config.json)" check
+
+            - name: Publish https://docs-linlin.monsieurtis.com
+              env:
+                  FERN_TOKEN: ${{ secrets.FERN_API_KEY }}
+              run: |
+                  if [ -z "$FERN_TOKEN" ]; then
+                    echo "::warning::The docs were not published: there is no FERN_API_KEY (see apps/linlin/docs/README.md)"
+                    exit 0
+                  fi
+                  bunx "fern-api@$(jq -r .version fern/fern.config.json)" generate --docs --no-prompt --strict-broken-links
