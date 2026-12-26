@@ -5,3 +5,6 @@ const need = (name: string): string => {
 };
 
 export const DATABASE_URL = need("DATABASE_URL");
+
+/** What wakes this service up later: see `@monsieurtis/task-queue`. */
+export const TASK_QUEUE_URL = need("TASK_QUEUE_URL");

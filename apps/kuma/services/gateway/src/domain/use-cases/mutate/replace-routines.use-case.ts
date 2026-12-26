@@ -3,11 +3,13 @@ import { parseServerToken } from "@/domain/delivery/kuma-server.entity";
 import {
     KUMA_SERVER_CLIENT,
     ROUTINE_REPOSITORY,
+    TASK_QUEUE_CLIENT,
 } from "@/domain/injection-tokens";
 import type { RoutineSchedule } from "@/domain/routine/routine.entity";
 import { nextRun } from "@/domain/routine/routine.entity";
 import { ServerNotConfirmedError } from "@/domain/routine/routine.error";
 import type { RoutineRepository } from "@/domain/routine/routine.repository";
+import type { TaskQueueClient } from "@/domain/task/task-queue.client";
 import { Inject, Injectable } from "@nestjs/common";
 import type { UseCase } from "../use-case";
 
@@ -27,6 +29,8 @@ export class ReplaceRoutinesUseCase implements UseCase<
         private readonly client: KumaServerClient,
         @Inject(ROUTINE_REPOSITORY)
         private readonly routines: RoutineRepository,
+        @Inject(TASK_QUEUE_CLIENT)
+        private readonly tasks: TaskQueueClient,
     ) {}
 
     async execute({ token, routines }: ReplaceRoutinesPort): Promise<void> {
@@ -54,5 +58,7 @@ export class ReplaceRoutinesUseCase implements UseCase<
                 };
             }),
         );
+        const nextRunAt = await this.routines.findNextRunAt();
+        if (nextRunAt) await this.tasks.runRoutinesAt(nextRunAt);
     }
 }

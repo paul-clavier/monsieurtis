@@ -40,7 +40,7 @@ CMD ["bun", "run", "start:dev"]
 
 # ============================================================
 # Stage 3b: migrate — applies pending Prisma migrations, then exits.
-# Run as an initContainer of the server pod (see apps/linlin/chart).
+# Run by a job before each deploy (see apps/linlin/infra).
 # The prod image ships neither the Prisma CLI nor the migrations.
 # Standalone on purpose: only the Prisma CLI (pinned to the workspace
 # catalog version), the config, the schema and the migrations. It does not

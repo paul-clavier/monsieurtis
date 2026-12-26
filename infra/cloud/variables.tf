@@ -1,84 +1,48 @@
 ################################
-#             CIVO.            #
+#          PLATFORM            #
 ################################
-variable "civo_token" {
-  description = "Civo API token, the same one the civo provider reads from CIVO_TOKEN. Used to read the cluster's kubeconfig (providers.tf)."
+variable "project_id" {
+  description = "Google Cloud project, created by infra/bootstrap."
   type        = string
-  sensitive   = true
+  default     = "monsieurtis-498621"
 }
 
-variable "civo_region" {
-  description = "Civo region code (FRA1, LON1, NYC1, ...)."
+variable "region" {
+  description = "Google Cloud region. One of the cheaper ones."
   type        = string
-  default     = "FRA1"
+  default     = "europe-west1"
 }
 
-variable "cluster_name" {
-  description = "Name of the managed k3s cluster as shown in the Civo dashboard."
+variable "neon_region" {
+  description = "Neon region, close to `region`."
   type        = string
-  default     = "monsieurtis"
+  default     = "aws-eu-central-1"
 }
 
-variable "node_size" {
-  description = "Civo node size. `g4s.kube.small` is the smallest viable option (1 vCPU / 2 GB / 50 GB)."
-  type        = string
-  default     = "g4s.kube.small"
-}
-
-variable "node_count" {
-  description = "Number of nodes in the default pool. Must fit inside the Civo instance quota."
-  type        = number
-  default     = 2
-}
-
-################################
-#          NETWORK.            #
-################################
-# The Tailscale exit node VPS that fronts the kube API: its public /32 is the
-# only address `civo_firewall.cluster` lets past. Admin access from a laptop
-# rides the tailnet (Tailscale SSH; no public port 22 on the VPS), and
-# `kubectl` works only while the exit node is selected on the client side
-# (`tailscale up --exit-node=monsieurtis-exit`).
-variable "exit_node_size" {
-  description = "Civo instance size for the Tailscale exit node. Smallest g4 works — Tailscale uses ~50 MB RAM idle."
-  type        = string
-  default     = "g4s.xsmall"
-}
-
-variable "admin_ssh_public_key" {
-  description = "SSH public key authorized on the exit node. Tailscale SSH is the primary access path; this is a break-glass fallback for the Civo console."
+variable "neon_org_id" {
+  description = "Neon organization that owns the databases."
   type        = string
 }
 
-################################
-#         CLOUDFLARE.          #
-################################
-variable "cloudflare_api_token" {
-  description = "Cloudflare API token with scopes: Account → Cloudflare Tunnel → Edit, Zone → DNS → Edit, Zone → Zone → Read."
+variable "image_tag" {
+  description = "Tag of the images to deploy. Set by the workflow."
   type        = string
-  sensitive   = true
 }
 
 variable "cloudflare_account_id" {
-  description = "Cloudflare account ID (visible on any zone overview page)."
+  description = "Cloudflare account."
   type        = string
 }
 
 variable "cloudflare_zone_id" {
-  description = "Cloudflare zone ID for the apex domain."
+  description = "Cloudflare zone of the domain."
   type        = string
 }
 
 variable "domain" {
-  description = "Apex domain managed in Cloudflare. Only 1-level subdomains are covered by free Universal SSL."
+  description = "The domain."
   type        = string
   default     = "monsieurtis.com"
-}
-
-variable "subdomains" {
-  description = "Subdomains to expose through the Cloudflare tunnel. Each becomes a proxied CNAME under `var.domain`; \"@\" is the domain itself."
-  type        = list(string)
-  default     = ["login", "oauth", "linlin", "api-linlin", "harley", "kuma", "@"]
 }
 
 ################################
@@ -107,42 +71,47 @@ variable "email_routing_catch_all" {
   default     = "tis.monsieurtis@gmail.com"
 }
 
-variable "chart_versions" {
-  description = "Pinned Helm chart versions for the cluster platform."
-  type = object({
-    traefik      = string
-    cert_manager = string
-    cloudflared  = string
-  })
-  default = {
-    traefik      = "33.0.0"
-    cert_manager = "v1.16.1"
-    cloudflared  = "0.1.2"
-  }
-}
-
 ################################
-#         APPS.                #
+#            APPS              #
 ################################
 variable "apps" {
   description = <<-EOT
-    App landing zones (see infra/APPS.md). The key is the app id: it names the
-    namespace, the Helm release and the bucket.
+    What each app needs from the platform (see infra/APPS.md). The key is the
+    app's id: it names its account, its secrets, its Neon project, its bucket.
 
-    - `bucket` Create an Object Store bucket named `<app>`, with its own
-               credential delivered as the `platform-object-store` Secret in
-               the app namespace. The app uses top-level prefixes inside it.
+    - `databases` Its Postgres databases: name => the environment variable that
+                  gets the address.
+    - `bucket`    Whether it has an R2 bucket. Its databases are then backed up
+                  there every night, under `dbBackup/`, and kept 7 days.
+                  Required with `databases`: every database has a backup.
+    - `credentials_version` Add 1 after its keys were changed.
   EOT
   type = map(object({
-    bucket = optional(bool, false)
+    databases           = optional(map(string), {})
+    bucket              = optional(bool, false)
+    credentials_version = optional(number, 1)
   }))
   default = {
-    linlin = { bucket = true }
-    kuma   = {}
-    sunny  = {}
+    identity = {
+      databases = { kratos = "KRATOS_DSN", hydra = "HYDRA_DSN", keto = "KETO_DSN" }
+      bucket    = true
+    }
+    linlin = {
+      databases = { linlin = "DATABASE_URL" }
+      bucket    = true
+    }
+    # The bucket is only for its backups.
+    kuma = {
+      databases = { kuma = "DATABASE_URL" }
+      bucket    = true
+    }
   }
   validation {
-    condition     = alltrue([for app in keys(var.apps) : can(regex("^[a-z][a-z0-9-]{1,30}$", app))])
-    error_message = "App ids must match ^[a-z][a-z0-9-]{1,30}$ (they become namespace and bucket names)."
+    condition     = alltrue([for app in keys(var.apps) : can(regex("^[a-z][a-z0-9-]{2,20}$", app))])
+    error_message = "App ids must match ^[a-z][a-z0-9-]{2,20}$: they name accounts and buckets."
+  }
+  validation {
+    condition     = alltrue([for app in values(var.apps) : app.bucket || length(app.databases) == 0])
+    error_message = "An app with databases needs `bucket = true`: its backups go there."
   }
 }

@@ -4,14 +4,22 @@ This file states all technical decisions that have been made inside the repo. Th
 
 # Infra
 
-1. `kubernetes_manifest` v `kubectl_manifest`
-   Uses kubectl_manifest (not kubernetes_manifest) so the provider tolerates the cluster being unknown at plan time on a fresh apply.
-   Example: `infra/cloud/platform.tf`
+1. Managed services that sleep v a cluster
+   Apps run on Cloud Run, their sites on Cloudflare Workers, their data on Neon and R2: nothing is paid while nobody uses it. A cluster costs the same with no visitor, and has to be kept up to date. The cost is a slower first call after a pause, and no work between two calls.
+   Example: `infra/README.md`
 
-2. Apps deploy with Helm, the platform with OpenTofu
-   Application workloads ship as an in-repo Helm chart (`apps/<app>/chart`) deployed by a GitHub workflow with `helm upgrade --install` on push to `app_<app>_main`. OpenTofu keeps owning the platform (cluster, Traefik, cert-manager, CNPG operator, identity stack). Apps get their database as a CNPG `Cluster` in their own chart.
-   Example: `apps/linlin/chart`, `.github/workflows/linlin-cd.yml`
+2. OpenTofu for everything, one root per app
+   An app is deployed by OpenTofu too, from its own root (`apps/<app>/infra`, its own state), when `main` is merged into `app_<app>_main`. So a deploy can't change the platform or another app. What roots share is in `infra/modules`.
+   Example: `apps/linlin/infra`, `.github/workflows/linlin-cd.yml`
 
-3. App landing zones: infra provisions, apps consume through `platform-*` Secrets
-   Each app gets a landing zone in `infra/cloud` (`var.apps`): its namespace and any cloud resources Kubernetes cannot create (one Civo bucket named `<app>`, with a top-level prefix per use). Infra-created credentials are written by OpenTofu as `platform-*` Secrets in the app namespace and mounted by the chart by name. They never go through GitHub secrets or Helm values. Infra applies before the app's first deploy, and app CD does not use `--create-namespace`. Full rules, resource map and new-app checklist: `infra/APPS.md`.
-   Example: `infra/cloud/apps.tf`, `apps/linlin/chart/templates/server.yaml`
+3. App landing zones: infra provisions, apps consume through Secret Manager
+   Each app has an entry in `infra/cloud` (`var.apps`): its account, its databases, its bucket. Their keys are written to Secret Manager as `<app>-<ENV_NAME>`, and the app's root asks for them by name. They never go through GitHub, an output or another root's state. Infra is applied before the app's first deploy. Full rules and new-app checklist: `infra/APPS.md`.
+   Example: `infra/modules/landing-zone`, `apps/linlin/infra/main.tf`
+
+4. App code doesn't know its platform
+   Like Docker does for a server, an interface stands between an app and each service it uses: Postgres, the S3 API, `@monsieurtis/task-queue`. The environment chooses the implementation, and one of them works on a laptop. Only `apps/<app>/infra` names a provider.
+   Example: `lib/packages/task-queue`, `apps/kuma/services/gateway/src/infrastructure/task-queue`
+
+5. Migrations are a job v a step of the server's start
+   A server that sleeps starts often, and each start is a user who waits. Migrations run once, before the new version gets a call, and stop the deploy if they fail.
+   Example: `infra/modules/service/main.tf`

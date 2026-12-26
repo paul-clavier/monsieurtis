@@ -1,0 +1,36 @@
+# Plans with made up providers: no account, no secret.
+mock_provider "google" {
+  mock_data "google_project" {
+    defaults = { number = "123456789" }
+  }
+}
+mock_provider "cloudflare" {}
+
+variables {
+  image_tag                  = "abc"
+  cloudflare_account_id      = "account"
+  cloudflare_zone_id         = "zone"
+  kratos_cookie_secret       = "a"
+  kratos_cipher_secret       = "b"
+  hydra_system_secret        = "c"
+  google_oauth_client_id     = "d"
+  google_oauth_client_secret = "e"
+  smtp_connection_uri        = "smtp://localhost"
+}
+
+run "plan" {
+  command = plan
+
+  assert {
+    condition     = alltrue([for c in google_cloud_run_v2_service.identity.template[0].containers : length(c.ports) == 0 if c.name != "proxy"])
+    error_message = "Only the proxy can be reached."
+  }
+}
+
+run "refuses_a_group_for_an_unknown_app" {
+  command = plan
+  variables {
+    user_groups = { friends = { apps = ["nothing"] } }
+  }
+  expect_failures = [google_cloud_run_v2_job.setup]
+}

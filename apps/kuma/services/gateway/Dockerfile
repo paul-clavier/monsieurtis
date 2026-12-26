@@ -24,12 +24,13 @@ COPY lib/eslint-config lib/eslint-config
 COPY lib/tsconfig lib/tsconfig
 COPY lib/core lib/core
 COPY lib/packages/prisma lib/packages/prisma
+COPY lib/packages/task-queue lib/packages/task-queue
 COPY apps/kuma/services/gateway apps/kuma/services/gateway
 # <<< tis repo sync
 RUN cd apps/kuma/services/gateway && bun --bun run prisma generate && bun run build
 
 ###############################################################################
-# 2. Migrations: applied by an initContainer of the pod, then it exits. Only
+# 2. Migrations: applied before each deploy, by a job that then exits. Only
 #    the Prisma CLI, at the workspace's version, and what it reads.
 ###############################################################################
 FROM oven/bun:${BUN_VERSION}-alpine AS migrate
@@ -71,6 +72,7 @@ COPY --from=build /app/lib/eslint-config lib/eslint-config
 COPY --from=build /app/lib/tsconfig lib/tsconfig
 COPY --from=build /app/lib/core lib/core
 COPY --from=build /app/lib/packages/prisma lib/packages/prisma
+COPY --from=build /app/lib/packages/task-queue lib/packages/task-queue
 # <<< tis repo sync
 WORKDIR /app/apps/kuma/services/gateway
 USER bun

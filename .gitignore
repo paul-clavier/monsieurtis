@@ -17,3 +17,12 @@ todos.json
 # Bun workspaces: only the root lockfile is authoritative
 **/bun.lock
 !/bun.lock
+
+# OpenTofu: providers, plans, a local state, and local-only settings
+**/.terraform/
+*.tfplan
+tfplan
+*.tfstate
+*.tfstate.*
+*.tfvars
+*_override.tf

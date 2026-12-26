@@ -3,10 +3,12 @@ import type { KumaServerClient } from "@/domain/delivery/kuma-server.client";
 import {
     KUMA_SERVER_CLIENT,
     ROUTINE_REPOSITORY,
+    TASK_QUEUE_CLIENT,
 } from "@/domain/injection-tokens";
 import type { Routine } from "@/domain/routine/routine.entity";
 import { nextRun } from "@/domain/routine/routine.entity";
 import type { RoutineRepository } from "@/domain/routine/routine.repository";
+import type { TaskQueueClient } from "@/domain/task/task-queue.client";
 import { Inject, Injectable, Logger } from "@nestjs/common";
 import type { UseCase } from "../use-case";
 
@@ -23,7 +25,8 @@ const MAX_MISSES = 10;
 /**
  * Calls the servers whose routines are due. The next time is stored first: a
  * routine missed while the clock was stopped runs once, however many it missed,
- * and two clocks can't both run it.
+ * and two clocks can't both run it. Then the queue is asked for the next time,
+ * before the calls: a sleeping server can't delay the other routines.
  */
 @Injectable()
 export class RunDueRoutinesUseCase implements UseCase<
@@ -38,10 +41,12 @@ export class RunDueRoutinesUseCase implements UseCase<
         @Inject(ROUTINE_REPOSITORY)
         private readonly routines: RoutineRepository,
         private readonly deliveries: DeliveryService,
+        @Inject(TASK_QUEUE_CLIENT)
+        private readonly tasks: TaskQueueClient,
     ) {}
 
     async execute({ now }: RunDueRoutinesPort): Promise<void> {
-        if (this.deliveries.isFull) return;
+        const claimed: { routine: Routine; next: Date }[] = [];
         for (const routine of await this.routines.findDue(now, AT_ONCE)) {
             let next: Date;
             try {
@@ -52,11 +57,24 @@ export class RunDueRoutinesUseCase implements UseCase<
                 continue;
             }
             if (await this.routines.claim(routine, next))
-                // Not waited for: a sleeping server can't delay the others.
-                void this.deliveries
-                    .track(this.call(routine, next))
-                    .catch((error: Error) => this.logger.error(error.message));
+                claimed.push({ routine, next });
         }
+        try {
+            await this.wakeUpForNext();
+        } finally {
+            // These were taken: no other clock runs them.
+            const calls = await Promise.allSettled(
+                claimed.map(({ routine, next }) => this.call(routine, next)),
+            );
+            for (const call of calls)
+                if (call.status === "rejected")
+                    this.logger.error((call.reason as Error).message);
+        }
+    }
+
+    private async wakeUpForNext() {
+        const nextRunAt = await this.routines.findNextRunAt();
+        if (nextRunAt) await this.tasks.runRoutinesAt(nextRunAt);
     }
 
     private async call(routine: Routine, next: Date) {
@@ -66,7 +84,10 @@ export class RunDueRoutinesUseCase implements UseCase<
         );
         if (status === null) {
             const again = new Date(Date.now() + TRY_AGAIN_MS);
-            if (again < next) await this.routines.retryAt(routine, next, again);
+            if (again < next) {
+                await this.routines.retryAt(routine, next, again);
+                await this.tasks.runRoutinesAt(again);
+            }
         } else if (status === 404)
             await this.routines.missed(routine, MAX_MISSES);
         else await this.routines.reached(routine);
