@@ -69,8 +69,9 @@ locals {
       defaults = {
         unit        = p.unit, min = 0
         displayName = join(" ", [for label in p.legend : "$${__field.labels.${label}}"])
-        # A job runs once in a while, and a bar alone fills the panel.
-        custom = p.title == "Jobs" ? { drawStyle = "points", pointSize = 10, fillOpacity = 0 } : { drawStyle = "bars", pointSize = 5, fillOpacity = 60 }
+        # A job runs once in a while, and a bar alone fills the panel: it
+        # gets points, and the others narrow bars.
+        custom = p.title == "Jobs" ? { drawStyle = "points", pointSize = 10, fillOpacity = 0 } : { drawStyle = "bars", pointSize = 5, fillOpacity = 60, barMaxWidth = 8 }
       }
       overrides = []
     }
