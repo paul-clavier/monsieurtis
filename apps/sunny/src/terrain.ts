@@ -315,3 +315,159 @@ export const cake: Drawing = (pen, [x, y], size) => {
     );
     pen.stroke();
 };
+
+/** Ennies' landmark: a courthouse and its tower, before a sun that never sets. */
+export const courthouse: Drawing = (pen, [x, y], size) => {
+    const line = size * 0.014 + 1;
+    const at = (dx: number, dy: number): Point => [
+        x + dx * size,
+        y - dy * size,
+    ];
+    const shape = (points: readonly (readonly [number, number])[]) => {
+        const path = new Path2D();
+        points.forEach(([dx, dy], i) =>
+            i ? path.lineTo(...at(dx, dy)) : path.moveTo(...at(dx, dy)),
+        );
+        path.closePath();
+        return path;
+    };
+    const paint = (path: Path2D, fill: string, width = line * 1.25) => {
+        pen.fillStyle = fill;
+        pen.fill(path);
+        pen.lineWidth = width;
+        pen.stroke(path);
+    };
+    const shine = (from: Point, bend: Point, to: Point, width = line) => {
+        pen.strokeStyle = PAPER;
+        pen.lineWidth = width;
+        pen.beginPath();
+        pen.moveTo(...from);
+        pen.quadraticCurveTo(...bend, ...to);
+        pen.stroke();
+        pen.strokeStyle = INK;
+    };
+
+    // The sun, and its rays: one long, one short.
+    const [sx, sy] = at(0, 0.66);
+    pen.lineWidth = line * 1.4;
+    for (let i = 0; i < 20; i++) {
+        const angle = (i / 20) * Math.PI * 2;
+        const [from, to] = [0.37, i % 2 ? 0.43 : 0.49];
+        pen.beginPath();
+        pen.moveTo(
+            sx + Math.cos(angle) * from * size,
+            sy + Math.sin(angle) * from * size,
+        );
+        pen.lineTo(
+            sx + Math.cos(angle) * to * size,
+            sy + Math.sin(angle) * to * size,
+        );
+        pen.stroke();
+    }
+    const sun = new Path2D();
+    sun.arc(sx, sy, size * 0.32, 0, Math.PI * 2);
+    paint(sun, PAPER);
+
+    // The wings: a colonnade under a black roof.
+    paint(
+        shape([
+            [-0.44, 0.02],
+            [-0.44, 0.27],
+            [0.44, 0.27],
+            [0.44, 0.02],
+        ]),
+        PAPER,
+    );
+    for (const side of [-1, 1]) {
+        for (const dx of [0.2, 0.285, 0.37]) {
+            const column = new Path2D();
+            const [left, top] = at(side * dx - 0.02, 0.27);
+            column.roundRect(left, top, size * 0.04, size * 0.25, size * 0.012);
+            paint(column, INK, line * 0.5);
+        }
+        const roof = shape([
+            [side * 0.12, 0.27],
+            [side * 0.5, 0.27],
+            [side * 0.43, 0.37],
+            [side * 0.12, 0.37],
+        ]);
+        paint(roof, INK);
+    }
+    shine(at(-0.44, 0.3), at(-0.43, 0.33), at(-0.4, 0.345));
+
+    // The tower, that swells a little like all that is drawn here.
+    const tower = new Path2D();
+    tower.moveTo(...at(-0.16, 0));
+    tower.quadraticCurveTo(...at(-0.185, 0.3), ...at(-0.15, 0.62));
+    tower.lineTo(...at(0.15, 0.62));
+    tower.quadraticCurveTo(...at(0.185, 0.3), ...at(0.16, 0));
+    tower.closePath();
+    paint(tower, PAPER);
+    // Its shade, on the east side.
+    pen.save();
+    pen.clip(tower);
+    pen.fillStyle = INK;
+    pen.beginPath();
+    pen.moveTo(...at(0.115, 0.62));
+    pen.quadraticCurveTo(...at(0.14, 0.3), ...at(0.11, 0));
+    pen.lineTo(...at(0.3, 0));
+    pen.lineTo(...at(0.3, 0.62));
+    pen.fill();
+    pen.restore();
+    pen.stroke(tower);
+
+    const spire = new Path2D();
+    spire.moveTo(...at(-0.21, 0.61));
+    spire.quadraticCurveTo(...at(-0.05, 0.72), ...at(0, 1.04));
+    spire.quadraticCurveTo(...at(0.05, 0.72), ...at(0.21, 0.61));
+    spire.quadraticCurveTo(...at(0, 0.56), ...at(-0.21, 0.61));
+    paint(spire, INK);
+    shine(at(-0.12, 0.665), at(-0.055, 0.73), at(-0.035, 0.82), line * 1.2);
+
+    // A round window, with the scales in it.
+    const [wx, wy] = at(-0.015, 0.45);
+    const r = size * 0.085;
+    const window = new Path2D();
+    window.arc(wx, wy, r, 0, Math.PI * 2);
+    paint(window, PAPER);
+    pen.lineWidth = line * 0.9;
+    pen.beginPath();
+    pen.moveTo(wx, wy - r * 0.62);
+    pen.lineTo(wx, wy + r * 0.6);
+    pen.moveTo(wx - r * 0.55, wy - r * 0.38);
+    pen.lineTo(wx + r * 0.55, wy - r * 0.38);
+    pen.stroke();
+    pen.fillStyle = INK;
+    for (const side of [-1, 1]) {
+        pen.beginPath();
+        pen.arc(wx + side * r * 0.52, wy + r * 0.02, r * 0.26, 0, Math.PI);
+        pen.fill();
+    }
+
+    // The door, and the steps up to it.
+    const door = new Path2D();
+    const [left, foot] = at(-0.08, 0);
+    door.moveTo(left, foot);
+    door.lineTo(left, foot - size * 0.15);
+    door.arc(left + size * 0.065, foot - size * 0.15, size * 0.065, Math.PI, 0);
+    door.lineTo(left + size * 0.13, foot);
+    door.closePath();
+    paint(door, INK);
+    shine(at(-0.055, 0.05), at(-0.058, 0.12), at(-0.05, 0.165));
+    for (const [half, dy] of [
+        [0.47, 0],
+        [0.51, -0.035],
+        [0.55, -0.07],
+    ] as const) {
+        const step = new Path2D();
+        const [stepX, stepY] = at(-half, dy + 0.02);
+        step.roundRect(
+            stepX,
+            stepY,
+            half * 2 * size,
+            size * 0.035,
+            size * 0.01,
+        );
+        paint(step, PAPER, line);
+    }
+};
