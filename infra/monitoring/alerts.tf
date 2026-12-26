@@ -71,26 +71,32 @@ locals {
         "Job failed" = {
           datasource = "stackdriver"
           expr       = "sum by (job_name) (increase(run_googleapis_com:job_completed_execution_count{result=\"failed\"}[25m])) > 0"
-          summary    = "The job {{ $labels.job_name }} failed (a backup, or the migration of a deploy)."
+          summary    = "The job {{ $labels.job_name }} failed (a backup, an import, or the migration of a deploy)."
         }
         # Also when the job never started, which is not a failure to Google.
         # An app is in it from its first backup on.
         "Backup missing" = {
           datasource = "stackdriver"
-          expr       = "(sum by (job_name) (increase(run_googleapis_com:job_completed_execution_count{result=\"succeeded\", job_name=~\".+-backup\"}[14d])) > 0) unless (sum by (job_name) (increase(run_googleapis_com:job_completed_execution_count{result=\"succeeded\", job_name=~\".+-backup\"}[26h])) > 0)"
+          expr       = "(sum by (job_name) (increase(run_googleapis_com:job_completed_execution_count{result=\"succeeded\", job_name=~\".+-backup\", job_name!=\"hawkeye-backup\"}[14d])) > 0) unless (sum by (job_name) (increase(run_googleapis_com:job_completed_execution_count{result=\"succeeded\", job_name=~\".+-backup\"}[26h])) > 0)"
           summary    = "No {{ $labels.job_name }} succeeded for 26 hours. Backups are deleted after 7 days."
+        }
+        # Once a week: see `var.apps` in infra/cloud.
+        "Weekly backup missing" = {
+          datasource = "stackdriver"
+          expr       = "(sum by (job_name) (increase(run_googleapis_com:job_completed_execution_count{result=\"succeeded\", job_name=\"hawkeye-backup\"}[21d])) > 0) unless (sum by (job_name) (increase(run_googleapis_com:job_completed_execution_count{result=\"succeeded\", job_name=\"hawkeye-backup\"}[8d])) > 0)"
+          summary    = "No {{ $labels.job_name }} succeeded for 8 days. Its backups are deleted after 28 days."
         }
         "Service memory" = {
           datasource = "stackdriver"
           expr       = "histogram_quantile(0.99, sum by (service_name, container_name, le) (increase(run_googleapis_com:container_memory_utilizations_bucket{${local.run_service}}[25m]))) > 0.9"
           summary    = "{{ $labels.service_name }} uses more than 90% of its memory: it is stopped at 100%."
         }
-        # The sign-in is paid by the second it is up, whatever it does: 240,000
-        # a month are free, with its one CPU. The other services are far from it.
+        # Paid by the second it starts or answers: 180,000 a month are free, with
+        # its one CPU. The other services are far from it.
         "Free tier: sign-in" = {
           datasource = "stackdriver"
-          expr       = "sum by (service_name) (increase(run_googleapis_com:container_billable_instance_time{${local.run_service}, service_name=\"identity\"}[30d])) > 180000"
-          summary    = "The sign-in was up for more than 50 hours in 30 days. After 66 in a month, Google charges for it. Is something calling it all the time?"
+          expr       = "sum by (service_name) (increase(run_googleapis_com:container_billable_instance_time{${local.run_service}, service_name=\"identity\"}[30d])) > 135000"
+          summary    = "The sign-in was up for more than 37 hours in 30 days. After 50 in a month, Google charges for it. Is something calling it all the time?"
         }
       }
     }

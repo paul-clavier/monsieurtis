@@ -31,6 +31,11 @@ export const providerOf = (model: string): Provider => {
     return "chatgpt";
 };
 
-/** The server only has OpenRouter: the others stay on a computer. */
-export const serverModel = (model: string | null): string =>
-    model && providerOf(model) === "openrouter" ? model : FREE_ROUTER;
+/** `model` if the server can run it, or the one it has by default. */
+export const remoteModel = (
+    model: string | null,
+    remote: { providers: Provider[]; model: string },
+): string =>
+    model && remote.providers.includes(providerOf(model))
+        ? model
+        : remote.model;

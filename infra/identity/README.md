@@ -28,8 +28,10 @@ wake up in turn; together they start at once and talk on `localhost`, where thei
 which have no password, can't be reached from outside. Caddy only takes calls with the secret
 that our Worker adds.
 
-There is one instance at most, and it stays up for about 15 minutes after the last call: Kratos
-sends its emails after it has answered.
+There is one instance at most, paid only while it answers: between two calls it is paused, and
+after about 15 minutes without any it stops. But Kratos sends its emails after it has answered,
+when it may be paused already. So the calls that can write one go through Crocus, which keeps
+the answer until the email is sent, 8 seconds at most (`apps/crocus/src/server/emails.ts`).
 
 ## Change who may do what
 
@@ -54,10 +56,14 @@ The job makes the servers match these: it adds what is missing, and **removes wh
 
 - **Never change the three `SECRETS`** without a plan: with another `HYDRA_SYSTEM_SECRET` or
   `KRATOS_CIPHER_SECRET`, the data they encrypted can't be read any more.
-- **Crawlers don't reach it.** Each call keeps the service up, and paid, for 15 minutes. So
-  the Worker only lets the paths of `service.tf` through, and sends who opens `login.` with
-  neither cookies nor a challenge to the homepage. A new page of Crocus is added by itself; a
-  new path of Kratos or Hydra is not.
+- **Crawlers don't reach it.** Each start takes seconds, and is paid. So the Worker only
+  lets the paths of `service.tf` through, and sends who opens `login.` with neither cookies
+  nor a challenge to the homepage. A new page of Crocus is added by itself; a new path of
+  Kratos or Hydra is not.
+- **Nothing runs between two calls.** A path of Kratos that can write an email must be in
+  `@emails` of the `Caddyfile`, and work for later belongs in a job.
+- **The database sleeps too**, after 5 minutes, and closes its connections. `image/serve.sh`
+  makes the servers drop them before that: without it, the next call can fail.
 - **Never change `oauth.monsieurtis.com`**: it is in every token, and every app checks it.
 - **Apps talk to `https://oauth.monsieurtis.com`**, like any other client. They verify a token
   with its public keys, and never call the servers' private APIs.

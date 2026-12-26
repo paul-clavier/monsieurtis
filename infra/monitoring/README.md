@@ -3,14 +3,16 @@
 Alerts by email, uptime checks and two dashboards, on the free plan of Grafana Cloud. Only one
 small job of it runs on our side, for the usage.
 
-| File               | Purpose                                                                |
-| ------------------ | ---------------------------------------------------------------------- |
-| `google.tf`        | Lets Grafana read the metrics and logs of Google Cloud, where they are |
-| `uptime.tf`        | Opens the sites from outside, every 5 minutes                          |
-| `alerts.tf`        | What is worth an email                                                 |
-| `usage.tf`         | The costs and free plans of Google, Neon and Modal, every 6 hours      |
-| `dashboard.tf`     | Two dashboards: "Uptime and performance", and "Billing"                |
-| `grafana-cloud.tf` | The Grafana Cloud stack, and the credentials this root manages it with |
+| File                   | Purpose                                                                |
+| ---------------------- | ---------------------------------------------------------------------- |
+| `google.tf`            | Lets Grafana read the metrics and logs of Google Cloud, where they are |
+| `uptime.tf`            | Opens the sites from outside, every 5 minutes                          |
+| `alerts.tf`            | What is worth an email                                                 |
+| `usage.tf`             | The costs and free plans of Google, Neon and Modal, every 6 hours      |
+| `dashboards.tf`        | What both dashboards share: names, colors, and how a chart draws       |
+| `dashboard-uptime.tf`  | "Uptime and performance"                                               |
+| `dashboard-billing.tf` | "Billing"                                                              |
+| `grafana-cloud.tf`     | The Grafana Cloud stack, and the credentials this root manages it with |
 
 From scratch: [BOOTSTRAP.md](BOOTSTRAP.md).
 
@@ -63,7 +65,8 @@ Open a pull request to `main`, then one from `main` to `infra_monitoring_main`: 
 applies it. What is changed in Grafana's own pages is lost at the next one.
 
 - **A new app**: its service, jobs, backups and logs are already there. Add its site to
-  `var.uptime_checks` once it is online, and its name to `log_menus` in `dashboard.tf`.
+  `var.uptime_checks` once it is online, and its name to `log_menus` in `dashboard-uptime.tf` and to `services` in
+  `dashboards.tf`.
 - **Change the Google key**: `tofu apply -replace=google_service_account_key.grafana`.
 
 ## Stay on the free plan

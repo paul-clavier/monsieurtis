@@ -2,7 +2,7 @@ import { act, useApi } from "#/api";
 import { useNavigation } from "#/hooks/navigation";
 import { useAttachments } from "#/hooks/use-attachments";
 import { DEFAULT_PROFILE } from "#shared/mentions";
-import { serverModel } from "#shared/models";
+import { remoteModel } from "#shared/models";
 import { Button } from "@monsieurtis/ui/components/button";
 import {
     InputGroup,
@@ -28,10 +28,14 @@ export const NewSessionForm = () => {
     const { data: state } = useApi("getState");
     const [folder, setFolder] = useState<string | null>(null);
     const [profileId, setProfileId] = useState(DEFAULT_PROFILE);
-    const [model, setModel] = useState<string | null>(null);
+    const [chosen, setModel] = useState<string | null>(null);
     const [prompt, setPrompt] = useState("");
     const [saving, setSaving] = useState(false);
     const [remote, setRemote] = useState(false);
+    const model =
+        remote && state
+            ? remoteModel(chosen ?? state.model, state.remote)
+            : chosen;
     const usable = isUsable(state, model, remote);
     const attachments = useAttachments("new");
     const field = useRef<HTMLTextAreaElement>(null);
@@ -53,7 +57,7 @@ export const NewSessionForm = () => {
             files,
             folder: remote ? null : folder,
             profileId,
-            model: remote ? serverModel(model ?? state!.model) : model,
+            model,
             remote,
         });
         setSaving(false);
@@ -161,7 +165,7 @@ export const NewSessionForm = () => {
                     </div>
                 </InputGroupAddon>
             </InputGroup>
-            {!remote && <PlanBadge model={model} />}
+            <PlanBadge model={model} />
         </form>
     );
 };

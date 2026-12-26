@@ -1,7 +1,8 @@
 import type { ApiMethod, KumaApi, PushMessage } from "#shared/api";
 import { BROWSER_PARTITION } from "#shared/api";
-import { serverModel } from "#shared/models";
-import type { Topic } from "#shared/types";
+import type { Provider } from "#shared/models";
+import { FREE_ROUTER, PROVIDERS, remoteModel } from "#shared/models";
+import type { RemoteState, Topic } from "#shared/types";
 import { GATEWAY_URL } from "#shared/webhook";
 import {
     app,
@@ -23,6 +24,7 @@ import { createApi } from "./app-api";
 import { ARTEFACT_SCHEME, serveArtefact } from "./artefacts";
 import { Auth } from "./auth";
 import { BrowserPages } from "./browser-pages";
+import { ChatGptAccount } from "./chatgpt-account";
 import { createCore } from "./core";
 import { GEMINI_URL } from "./gemini-account";
 import { GROQ_URL } from "./groq-account";
@@ -333,6 +335,49 @@ const start = async () => {
     const remoteUsage = keptFor(5 * 60_000, () =>
         modalUsage(remoteFolder, modalToken(store)),
     );
+    /** The server's own sign-in, until the server has it. */
+    const forServer = (key: string) => `remote:${key}`;
+    const remoteChatGpt: ChatGptAccount = new ChatGptAccount(
+        chatgptUrls,
+        {
+            store: {
+                secret: (key) => store.secret(forServer(key)),
+                setSecret: (key, value) =>
+                    store.setSecret(forServer(key), value),
+                setting: (key) => store.setting(forServer(key)),
+                setSetting: (key, value) =>
+                    store.setSetting(forServer(key), value),
+            },
+            open: (url) => shell.openExternal(url),
+            onChange: () => {
+                changed("state");
+                void remote.handOver().catch(() => undefined);
+            },
+            onModels: () => undefined,
+        },
+        () => accounts.chatgpt.clientId(),
+    );
+    const remoteState = (): RemoteState => {
+        const state = remote.state();
+        const providers = PROVIDERS.filter((provider: Provider) => {
+            // Claude Code's sign-in stays with the Claude Code of a computer.
+            if (provider === "claude") return false;
+            if (accounts[provider].state().status !== "ready") return false;
+            if (provider === "openrouter") return true;
+            if (state.outdated) return false;
+            return provider !== "chatgpt" || state.chatgpt.status === "ready";
+        });
+        const [first] = providers;
+        const model =
+            !first || first === "openrouter"
+                ? FREE_ROUTER
+                : accounts[first].firstModel();
+        return {
+            ...state,
+            providers,
+            model: remoteModel(store.setting("model"), { providers, model }),
+        };
+    };
     const remote: Remote = new Remote({
         store,
         changed,
@@ -341,7 +386,9 @@ const start = async () => {
         gateway: gatewayUrl,
         setup: () => ({
             openrouterKey: accounts.openrouter.key(),
-            model: serverModel(store.setting("model")),
+            geminiKey: accounts.gemini.key(),
+            groqKey: accounts.groq.key(),
+            model: remoteState().model,
             profiles: store.profiles(),
             groups: store.groups(),
             skills: skills.list(),
@@ -362,6 +409,14 @@ const start = async () => {
                 await deleteServer(remoteFolder, modalToken(store));
         },
         usage: () => remoteUsage(modalToken(store)?.id),
+        chatgpt: {
+            signIn: () => remoteChatGpt.signIn(),
+            // One that couldn't be handed over is given up too.
+            cancel: () => remoteChatGpt.signOut(),
+            state: () => remoteChatGpt.state(),
+            secret: () => store.secret(forServer("chatgpt")),
+            handedOver: () => remoteChatGpt.handedOver(),
+        },
     });
 
     setupChanged = () => remote.setupChanged();
@@ -377,7 +432,7 @@ const start = async () => {
         accounts,
         defaultModel,
         place: core.place,
-        remote: () => remote.state(),
+        remote: remoteState,
         desktop: {
             pick: async (options) => {
                 const { filePaths } = window
@@ -456,6 +511,7 @@ const start = async () => {
         sessions.closeAll();
         terminals.closeAll();
         for (const account of Object.values(accounts)) account.cancel();
+        remoteChatGpt.cancel();
         remote.close();
         sync.close();
         void hub.mcp.closeAll();

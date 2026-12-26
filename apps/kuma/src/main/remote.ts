@@ -6,6 +6,7 @@ import type { ApiMethod, KumaApi, PushMessage } from "#shared/api";
 import type { RemoteSetup } from "#shared/remote";
 import { REMOTE_VERSION } from "#shared/remote";
 import type {
+    Account,
     Artefact,
     RemoteState,
     Session,
@@ -37,6 +38,20 @@ const SETUP_AFTER_MS = 2000;
 /** The server got busy while its update was prepared. */
 class BusyError extends Error {}
 
+/** What `Remote` says itself: the app adds what the server can run. */
+export type ServerState = Omit<RemoteState, "providers" | "model">;
+
+/** The sign-in to ChatGPT made on this computer for the server. */
+export interface ChatGptForServer {
+    signIn: () => Promise<void>;
+    cancel: () => void;
+    state: () => Account;
+    /** What to hand over, once signed in. */
+    secret: () => string | null;
+    /** The server has it: this computer has no more use for it. */
+    handedOver: () => void;
+}
+
 type Listed = "listSessions" | "listTriggers" | "listArtefacts";
 
 export class Remote {
@@ -48,7 +63,13 @@ export class Remote {
     private readonly sides = new Set<string>();
     /** Sessions whose terminal is open there. */
     private readonly terminals = new Set<string>();
-    private current: RemoteState = { status: "none", error: null };
+    private current: Omit<ServerState, "chatgpt"> = {
+        status: "none",
+        error: null,
+    };
+    /** The server's own sign-in, as it last said. */
+    private chatgpt: Account = { status: "none", error: null };
+    private handing: Promise<void> | null = null;
     private socket: WebSocket | null = null;
     private idle: NodeJS.Timeout | null = null;
     private again: NodeJS.Timeout | null = null;
@@ -79,10 +100,23 @@ export class Remote {
             /** The MonsieurTis account, for triggers. */
             account: () => Promise<{ user: string; token: string } | null>;
             gateway: string;
+            chatgpt: ChatGptForServer;
         },
     ) {}
 
-    state = (): RemoteState => this.current;
+    state = (): ServerState => {
+        const { chatgpt } = this.options;
+        const { status, error } = chatgpt.state();
+        return {
+            ...this.current,
+            chatgpt:
+                status !== "none"
+                    ? { status: "waiting", error: null }
+                    : this.chatgpt.status === "ready"
+                      ? this.chatgpt
+                      : { status: "none", error: error ?? this.chatgpt.error },
+        };
+    };
 
     private access(): ServerAccess | null {
         const kept = this.options.store.secret(SECRET);
@@ -151,7 +185,48 @@ export class Remote {
         }
     }
 
+    // ---- its ChatGPT ----------------------------------------------------------
+
+    /**
+     * The browser only comes back to the computer it runs on: the sign-in is
+     * made here, then handed over. The server renews it from then on.
+     */
+    async connectChatGpt() {
+        if (this.current.status !== "ready" || this.outdated)
+            throw new Error("Remote isn't ready: try again once it is");
+        await this.options.chatgpt.signIn();
+    }
+
+    /** Does nothing until the user is through in the browser. */
+    handOver(): Promise<void> {
+        this.handing ??= this.giveChatGpt().finally(
+            () => (this.handing = null),
+        );
+        return this.handing;
+    }
+
+    private async giveChatGpt() {
+        const { chatgpt } = this.options;
+        const secret = chatgpt.secret();
+        if (!secret || !this.access()) return;
+        // Kept when it fails: it is tried again at the next connection.
+        await this.post("/chatgpt", { secret });
+        this.chatgpt = { status: "ready", error: null };
+        chatgpt.handedOver();
+        this.options.changed("state");
+    }
+
+    async disconnectChatGpt() {
+        this.options.chatgpt.cancel();
+        await this.post("/chatgpt", { secret: null });
+        this.chatgpt = { status: "none", error: null };
+        this.options.changed("state");
+    }
+
     async delete() {
+        // OpenAI would keep it as connected for a month.
+        if (this.chatgpt.status === "ready")
+            await this.disconnectChatGpt().catch(() => undefined);
         this.close();
         await this.unlink().catch(() => undefined);
         await this.options.delete();
@@ -162,6 +237,7 @@ export class Remote {
         this.artefacts = [];
         this.outdated = false;
         this.clockError = null;
+        this.chatgpt = { status: "none", error: null };
         this.become("none");
         this.options.changed("sessions", "triggers", "artefacts");
     }
@@ -176,6 +252,7 @@ export class Remote {
                     version?: number;
                     clockError?: string | null;
                     linkToken?: string | null;
+                    accounts?: { chatgpt: Account };
                 }>,
                 this.refresh(["sessions", "triggers", "artefacts"]),
             ]);
@@ -184,7 +261,9 @@ export class Remote {
             this.lookedAt = Date.now();
             this.outdated = version < REMOTE_VERSION;
             this.clockError = clockError;
+            if (state.accounts) this.chatgpt = state.accounts.chatgpt;
             this.become("ready");
+            if (!this.outdated) void this.handOver().catch(() => undefined);
             this.watch();
             this.setupChanged();
             // Triggers say it when this fails, and it is tried again.
@@ -325,8 +404,9 @@ export class Remote {
             void this.refresh(message.topics).catch(() => undefined);
             if (message.topics.includes("state"))
                 void this.ask("getState")
-                    .then(({ clockError = null }) => {
+                    .then(({ clockError = null, accounts }) => {
                         this.clockError = clockError;
+                        this.chatgpt = accounts.chatgpt;
                         if (this.current.status === "ready")
                             this.become("ready");
                     })
@@ -472,6 +552,16 @@ export class Remote {
             ...api,
             deployRemote: () => this.deploy(),
             deleteRemote: () => this.delete(),
+            connectRemoteChatGpt: () => this.connectChatGpt(),
+            cancelRemoteChatGpt: () => this.options.chatgpt.cancel(),
+            disconnectRemoteChatGpt: () => this.disconnectChatGpt(),
+            signOutOf: async (provider) => {
+                await api.signOutOf(provider);
+                if (provider !== "chatgpt") return;
+                this.options.chatgpt.cancel();
+                if (this.chatgpt.status === "ready")
+                    await this.disconnectChatGpt();
+            },
             getRemoteUsage: async () =>
                 this.access() ? this.options.usage() : null,
             signOut: async () => {
