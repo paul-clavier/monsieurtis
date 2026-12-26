@@ -6,6 +6,8 @@
             "cli",
             "apps/crocus",
             "apps/harley",
+            "apps/hawkeye/hawkeye-server",
+            "apps/hawkeye/interfaces",
             "apps/kuma",
             "apps/kuma/services/gateway",
             "apps/kuma/site",
