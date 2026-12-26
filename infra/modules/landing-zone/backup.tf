@@ -94,7 +94,7 @@ resource "cloudflare_r2_bucket_lifecycle" "backup" {
     enabled    = true
     conditions = { prefix = "dbBackup/" }
     delete_objects_transition = {
-      condition = { type = "Age", max_age = 30 * 24 * 3600 }
+      condition = { type = "Age", max_age = 7 * 24 * 3600 }
     }
   }]
 }

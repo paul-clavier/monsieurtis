@@ -24,3 +24,11 @@ variables {
 run "plan" {
   command = plan
 }
+
+run "refuses_a_database_without_backup" {
+  command = plan
+  variables {
+    apps = { demo = { databases = { demo = "DATABASE_URL" } } }
+  }
+  expect_failures = [var.apps]
+}

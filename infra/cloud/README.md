@@ -19,9 +19,10 @@ An entry of `var.apps` gives an app:
   can't reach the data of another
 - its **R2 bucket**, with a key that opens this bucket only
 - the **addresses and keys**, in Secret Manager, as `<app>-<ENV_NAME>`
-- a **dump of its databases** each night at 03:00 UTC, in `dbBackup/` of its bucket, kept 30 days
+- a **dump of its databases** each night at 03:00 UTC, in `dbBackup/` of its bucket, kept 7 days
 
-An app with databases and no bucket has no backup.
+An app with databases must have a bucket, so that every database has a backup. A mistake noticed
+after 7 days can't be undone.
 
 ## Change it
 
