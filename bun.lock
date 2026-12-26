@@ -134,7 +134,7 @@
       "name": "kuma-gateway",
       "version": "0.0.1",
       "dependencies": {
-        "@aws-sdk/client-s3": "3.1168.0",
+        "@aws-sdk/client-s3": "catalog:storage",
         "@monsieurtis/ory": "workspace:*",
         "@monsieurtis/prisma": "workspace:*",
         "@monsieurtis/task-queue": "workspace:*",
@@ -237,7 +237,7 @@
       "name": "linlin-server",
       "version": "0.0.1",
       "dependencies": {
-        "@aws-sdk/client-s3": "3.1168.0",
+        "@aws-sdk/client-s3": "catalog:storage",
         "@modelcontextprotocol/sdk": "catalog:mcp",
         "@monsieurtis/core": "workspace:*",
         "@monsieurtis/linlin-interfaces": "workspace:*",
@@ -293,6 +293,7 @@
       "version": "0.0.0",
       "bin": {
         "tis": "./bin/tis",
+        "tisctl": "./bin/tisctl",
       },
       "devDependencies": {
         "@monsieurtis/eslint-config": "workspace:*",
@@ -540,6 +541,9 @@
       "react": "19.2.5",
       "react-dom": "19.2.5",
       "sonner": "2.0.7",
+    },
+    "storage": {
+      "@aws-sdk/client-s3": "3.1168.0",
     },
     "tailwind": {
       "@tailwindcss/postcss": "4.2.4",

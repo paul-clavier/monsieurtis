@@ -325,7 +325,9 @@ it("gives another profile nothing more for a mention", () => {
 
 it("never asks in Auto, and still refuses what is off or protected", async () => {
     const { call, authorize, store } = setUp({ profileId: "auto" });
-    await expect(authorize("bash", { command: "ls" })).resolves.toEqual({});
+    // Elsewhere there is no terminal.
+    if (process.platform === "darwin")
+        await expect(authorize("bash", { command: "ls" })).resolves.toEqual({});
     await expect(
         authorize("write", { path: "/tmp/elsewhere.txt", content: "a" }),
     ).resolves.toHaveProperty("path");
@@ -338,9 +340,9 @@ it("never asks in Auto, and still refuses what is off or protected", async () =>
     ).resolves.toHaveProperty("error");
     store.saveProfile({
         ...store.profile("auto"),
-        connectors: { terminal: { enabled: false, tools: {} } },
+        connectors: { files: { enabled: false, tools: {} } },
     });
-    await expect(authorize("bash", { command: "ls" })).resolves.toHaveProperty(
+    await expect(authorize("read", { path: "." })).resolves.toHaveProperty(
         "error",
     );
     expect(ask).not.toHaveBeenCalled();
