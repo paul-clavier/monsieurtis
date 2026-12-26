@@ -13,7 +13,7 @@ export const NewSessionDialog = () => {
         <Dialog open={open} onOpenChange={(o) => !o && openDialog(null)}>
             <DialogContent
                 aria-describedby={undefined}
-                className="top-[15vh] translate-y-0 gap-3 rounded-2xl p-3 sm:max-w-2xl"
+                className="top-[15vh] translate-y-0 gap-3 rounded-2xl p-3 sm:max-w-3xl"
             >
                 <DialogTitle className="px-2 pt-1.5 text-sm">
                     New session

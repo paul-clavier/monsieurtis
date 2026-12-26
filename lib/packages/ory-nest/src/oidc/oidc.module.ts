@@ -7,24 +7,27 @@ import {
 } from "@monsieurtis/ory";
 
 import { OidcAuthGuard } from "./oidc-auth.guard";
-import { ACCESS_TOKEN_VERIFIER, DEFAULT_CLIENT_IDS } from "./oidc.tokens";
+import { ACCESS_TOKEN_VERIFIER, APP_ID } from "./oidc.tokens";
 
 export interface OidcModuleOptions extends Omit<
     AccessTokenVerifierOptions,
     "clientId"
 > {
-    /** The API's own OAuth client: its tokens are accepted on every route. */
-    clientId: string;
     /**
-     * Other clients, whose tokens are accepted only on the routes that name
-     * them with `@AcceptClients()` (and not on the others).
+     * The API's own OAuth client, or clients: their tokens are accepted on
+     * every route. `@RequireScope()` then tells what each may do.
      */
-    routeClientIds?: readonly string[];
+    clientId: string | readonly string[];
+    /**
+     * The app this API is part of, e.g. `linlin`. A signed-in user without
+     * access to it gets a 403: some clients (the `tis` CLI) cover more apps
+     * than their user has. `@RequireRole()` reads their roles in it.
+     */
+    appId?: string;
 }
 
 /**
- * Makes the API a resource server for its Hydra client, and optionally for
- * other clients on the routes marked `@AcceptClients()`.
+ * Makes the API a resource server for one or more Hydra clients.
  *
  * Registers {@link OidcAuthGuard} globally: every request carrying
  * `Authorization: Bearer <jwt>` gets `request.user` populated, requests
@@ -37,15 +40,9 @@ export class OidcModule {
         const providers: Provider[] = [
             {
                 provide: ACCESS_TOKEN_VERIFIER,
-                useValue: createAccessTokenVerifier({
-                    ...options,
-                    clientId: [
-                        options.clientId,
-                        ...(options.routeClientIds ?? []),
-                    ],
-                }),
+                useValue: createAccessTokenVerifier(options),
             },
-            { provide: DEFAULT_CLIENT_IDS, useValue: [options.clientId] },
+            { provide: APP_ID, useValue: options.appId ?? null },
             { provide: APP_GUARD, useClass: OidcAuthGuard },
         ];
         return {

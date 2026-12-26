@@ -1,0 +1,120 @@
+locals {
+  # The Prometheus that every Grafana Cloud stack comes with, where the uptime
+  # checks write.
+  uptime_datasource_uid = "grafanacloud-prom"
+
+  # What to look at first, each with one number per app.
+  summaries = [
+    { title = "Sign-in: free hours used, last 30 days", unit = "percentunit", type = "gauge", max = 1, red = 0.75, legend = "used", expr = "sum(increase(run_googleapis_com:container_billable_instance_time{${local.run_service}, service_name=\"identity\"}[30d])) / 240000" },
+    { title = "Since the last backup", unit = "s", type = "stat", max = null, red = 93600, legend = "{{job_name}}", expr = "time() - max by (job_name) (max_over_time(timestamp(increase(run_googleapis_com:job_completed_execution_count{result=\"succeeded\", job_name=~\".+-backup\"}[10m]) > 0)[7d:10m]))" },
+  ]
+
+  # In reading order, two per row.
+  panels = [
+    { title = "Calls", unit = "short", legend = "{{service_name}} {{response_code_class}}", expr = "sum by (service_name, response_code_class) (increase(run_googleapis_com:request_count{${local.run_service}}[$__interval]))" },
+    { title = "Answer time (p95, without the start)", unit = "ms", legend = "{{service_name}}", expr = "histogram_quantile(0.95, sum by (service_name, le) (increase(run_googleapis_com:request_latencies_bucket{${local.run_service}}[$__interval])))" },
+    { title = "Time to start (p95), for the first visitor", unit = "ms", legend = "{{service_name}}", expr = "histogram_quantile(0.95, sum by (service_name, le) (increase(run_googleapis_com:container_startup_latencies_bucket{${local.run_service}}[$__interval])))" },
+    { title = "Memory (p99)", unit = "percentunit", legend = "{{service_name}} {{container_name}}", expr = "histogram_quantile(0.99, sum by (service_name, container_name, le) (increase(run_googleapis_com:container_memory_utilizations_bucket{${local.run_service}}[$__interval])))" },
+    { title = "Time up, that counts for the free tier", unit = "s", legend = "{{service_name}}", expr = "sum by (service_name) (increase(run_googleapis_com:container_billable_instance_time{${local.run_service}}[$__interval]))" },
+    { title = "Jobs", unit = "short", legend = "{{job_name}} {{result}}", expr = "sum by (job_name, result) (increase(run_googleapis_com:job_completed_execution_count[$__interval]))" },
+    { title = "Kuma: tasks that wait", unit = "short", legend = "{{queue_id}}", expr = "max by (queue_id) (cloudtasks_googleapis_com:queue_depth)" },
+  ]
+
+  # The menus above the dashboard. They only filter the logs.
+  log_menus = {
+    app   = { label = "Logs of", options = { "All apps" = ".*", "identity" = "identity", "kuma" = "kuma", "linlin" = "linlin" }, default = "All apps" }
+    level = { label = "Level", options = { "Everything" = "DEFAULT", "Warnings and errors" = "WARNING", "Errors" = "ERROR" }, default = "Everything" }
+  }
+}
+
+resource "grafana_dashboard" "overview" {
+  provider = grafana.stack
+  folder   = grafana_folder.monsieurtis.uid
+
+  # No automatic refresh: each one reads from Google's free million.
+  config_json = jsonencode({
+    uid           = "monsieurtis-overview"
+    title         = "MonsieurTis overview"
+    timezone      = "browser"
+    time          = { from = "now-24h", to = "now" }
+    schemaVersion = 39
+    templating = { list = [for name, menu in local.log_menus : {
+      name    = name
+      label   = menu.label
+      type    = "custom"
+      query   = join(",", [for text, value in menu.options : "${text} : ${value}"])
+      options = [for text, value in menu.options : { text = text, value = value, selected = text == menu.default }]
+      current = { text = menu.default, value = menu.options[menu.default] }
+    }] }
+    panels = concat(
+      [{
+        id          = 1
+        type        = "state-timeline"
+        title       = "Sites, opened from outside"
+        datasource  = { type = "prometheus", uid = local.uptime_datasource_uid }
+        gridPos     = { x = 0, y = 0, w = 24, h = 5 }
+        fieldConfig = { defaults = { unit = "bool_on_off", min = 0, max = 1 }, overrides = [] }
+        interval    = "5m"
+        targets     = [{ refId = "A", expr = "max by (job) (probe_success)", legendFormat = "{{job}}" }]
+      }],
+      [for i, p in local.summaries : {
+        id         = i + 2
+        type       = p.type
+        title      = p.title
+        datasource = { type = "stackdriver", uid = grafana_data_source.metrics.uid }
+        gridPos    = { x = i * 12, y = 5, w = 12, h = 6 }
+        fieldConfig = {
+          defaults = {
+            unit       = p.unit, min = 0, max = p.max, decimals = 1
+            thresholds = { mode = "absolute", steps = [{ color = "green", value = null }, { color = "red", value = p.red }] }
+          }
+          overrides = []
+        }
+        options = { reduceOptions = { calcs = ["lastNotNull"] } }
+        # Only the latest number counts, whatever the dashboard's dates.
+        timeFrom = "1h"
+        interval = "10m"
+        targets = [{
+          refId          = "A"
+          queryType      = "promQL"
+          legendFormat   = p.legend
+          timeSeriesList = {}
+          promQLQuery    = { projectName = var.project_id, expr = p.expr, step = "$__interval" }
+        }]
+      }],
+      [for i, p in local.panels : {
+        id          = i + 10
+        type        = "timeseries"
+        title       = p.title
+        datasource  = { type = "stackdriver", uid = grafana_data_source.metrics.uid }
+        gridPos     = { x = i % 2 * 12, y = 11 + floor(i / 2) * 8, w = 12, h = 8 }
+        fieldConfig = { defaults = { unit = p.unit, min = 0, custom = { drawStyle = "bars", fillOpacity = 60 } }, overrides = [] }
+        # Google writes a point a minute: a smaller step would be empty.
+        interval = "10m"
+        targets = [{
+          refId        = "A"
+          queryType    = "promQL"
+          legendFormat = p.legend
+          # Needed: see alerts.tf.
+          timeSeriesList = {}
+          promQLQuery    = { projectName = var.project_id, expr = p.expr, step = "$__interval" }
+        }]
+      }],
+      # Services and jobs, those of new apps too.
+      [{
+        id            = 50
+        type          = "logs"
+        title         = "Logs: $app, the latest 500"
+        datasource    = { type = "googlecloud-logging-datasource", uid = grafana_data_source.logs.uid }
+        gridPos       = { x = 0, y = 11 + ceil(length(local.panels) / 2) * 8, w = 24, h = 16 }
+        maxDataPoints = 500
+        options       = { showTime = true, wrapLogMessage = true, enableLogDetails = true, sortOrder = "Descending" }
+        targets = [{
+          refId     = "A"
+          projectId = var.project_id
+          queryText = "(resource.type=\"cloud_run_revision\" OR resource.type=\"cloud_run_job\") (resource.labels.service_name=~\"^$app\" OR resource.labels.job_name=~\"^$app\") severity>=$level"
+        }]
+      }],
+    )
+  })
+}

@@ -8,20 +8,32 @@ const task = {
     ).toString("base64url"),
     call: { id: "1", body: Buffer.from("{}") },
 };
-const setUp = (answer: number | null) =>
-    new RetryWebhookUseCase({
-        callWebhook: vi.fn().mockResolvedValue(answer),
-        startRoutine: vi.fn(),
-        knowsClock: vi.fn(),
-    });
+const setUp = (answer: number | null, linked = true) => {
+    const callWebhook = vi.fn().mockResolvedValue(answer);
+    const useCase = new RetryWebhookUseCase(
+        { callWebhook, startRoutine: vi.fn(), knowsClock: vi.fn() },
+        {
+            isLinked: vi.fn().mockResolvedValue(linked),
+            link: vi.fn(),
+            unlink: vi.fn(),
+        },
+    );
+    return { callWebhook, useCase };
+};
 
 describe("RetryWebhookUseCase", () => {
     it("asks the queue for another try while the server sleeps", () =>
-        expect(setUp(null).execute(task)).rejects.toThrow(
+        expect(setUp(null).useCase.execute(task)).rejects.toThrow(
             WebhookUnreachableError,
         ));
 
     it.each([202, 404, 413])("stops at the answer %s", (answer) =>
-        expect(setUp(answer).execute(task)).resolves.toBeUndefined(),
+        expect(setUp(answer).useCase.execute(task)).resolves.toBeUndefined(),
     );
+
+    it("forgets the call of someone who signed out", async () => {
+        const { callWebhook, useCase } = setUp(202, false);
+        await useCase.execute(task);
+        expect(callWebhook).not.toHaveBeenCalled();
+    });
 });

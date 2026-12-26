@@ -3,6 +3,7 @@
  * server runs for the sessions in sandboxes.
  */
 import type { ConversationEvent } from "#shared/conversation";
+import { transcriptOf } from "#shared/conversation";
 import type { Provider } from "#shared/models";
 import { FREE_ROUTER, providerOf, PROVIDERS } from "#shared/models";
 import type { Topic } from "#shared/types";
@@ -12,7 +13,10 @@ import { Bridge } from "./bridge";
 import { ChatGptAccount } from "./chatgpt-account";
 import { ClaudeAccount } from "./claude-account";
 import { serveTools } from "./claude-tools";
+import type { Pages } from "./connectors/browser";
 import { ConnectorHub } from "./connectors/hub";
+import { GeminiAccount } from "./gemini-account";
+import { GroqAccount, groqRequest } from "./groq-account";
 import { OpenRouterAccount } from "./openrouter-account";
 import { paths } from "./paths";
 import type { Place } from "./place";
@@ -27,11 +31,17 @@ export interface CoreOptions {
     cipher: Cipher;
     urls: {
         openrouter: string;
+        /** Gemini's API, with its version. */
+        gemini: string;
+        groq: string;
         chatgpt: { auth: string; api: string };
     };
     /** Sessions run in sandboxes of their own, away from Kuma. */
     sandboxes: boolean;
-    mockKeychain: boolean;
+    /** Brings back a conversation that is only online. */
+    fetchSession?: (id: string) => Promise<void>;
+    /** The browser panels of the sessions. */
+    pages: Pages;
     openExternal: (url: string) => Promise<void>;
     changed: (...topics: Topic[]) => void;
     onEvent: (sessionId: string, event: ConversationEvent, seq: number) => void;
@@ -65,8 +75,10 @@ export const createCore = async (options: CoreOptions) => {
         place: () => place,
         keepWarmMs: options.keepWarmMs,
         parkMs: options.parkMs,
+        fetch: options.fetchSession,
         defaultModel: () => defaultModel(),
         onSignedOut: () => void claude.check(),
+        onUsage: () => changed("usage"),
         onEvent: options.onEvent,
         onChange: () => {
             changed("sessions");
@@ -88,6 +100,13 @@ export const createCore = async (options: CoreOptions) => {
             ...options,
             askUser: (question) => sessions.askUser(question),
             readFile: (session, path) => place.readFile(session, path),
+            transcript: async ({ id }) => {
+                await sessions.ready(id);
+                return transcriptOf(sessions.conversation(id), {
+                    max: Infinity,
+                    results: true,
+                });
+            },
         },
     );
 
@@ -104,6 +123,18 @@ export const createCore = async (options: CoreOptions) => {
                     api: "openai-responses",
                     apiKey: "$KUMA_BRIDGE_TOKEN",
                     models: chatgpt.known(),
+                },
+                gemini: {
+                    baseUrl: `${baseUrl}/gemini`,
+                    api: "google-generative-ai",
+                    apiKey: "$KUMA_BRIDGE_TOKEN",
+                    models: gemini.known(),
+                },
+                groq: {
+                    baseUrl: `${baseUrl}/groq`,
+                    api: "openai-completions",
+                    apiKey: "$KUMA_BRIDGE_TOKEN",
+                    models: groq.known(),
                 },
             },
         }),
@@ -139,7 +170,15 @@ export const createCore = async (options: CoreOptions) => {
     const claude: ClaudeAccount = new ClaudeAccount(store, () =>
         changed("state"),
     );
-    const accounts = { openrouter, chatgpt, claude };
+    const gemini: GeminiAccount = new GeminiAccount(
+        options.urls.gemini,
+        accountOptions,
+    );
+    const groq: GroqAccount = new GroqAccount(
+        options.urls.groq,
+        accountOptions,
+    );
+    const accounts = { openrouter, chatgpt, claude, gemini, groq };
     /** The one chosen in Settings, or another that can be used now. */
     const defaultModel = () => {
         const chosen = store.setting("model");
@@ -162,6 +201,12 @@ export const createCore = async (options: CoreOptions) => {
             openrouterRequest: (body) => openrouter.withOthers(body),
             openrouterAnswered: (ok) => openrouter.answered(ok),
             openrouterRefused: () => openrouter.refused(),
+            geminiKey: () => gemini.key(),
+            geminiFailed: (status, body) => gemini.failed(status, body),
+            groqKey: () => groq.key(),
+            groqRequest,
+            groqAnswered: (model, headers) => groq.answered(model, headers),
+            groqFailed: (status, body) => groq.failed(status, body),
             chatgptToken: (refused) => chatgpt.token(refused),
             mcp: async (id, request, response, signal) => {
                 const own = context(id, signal);
@@ -185,6 +230,8 @@ export const createCore = async (options: CoreOptions) => {
         {
             openrouter: `${options.urls.openrouter}/api/v1`,
             chatgpt: options.urls.chatgpt.api,
+            gemini: options.urls.gemini,
+            groq: options.urls.groq,
         },
     );
     bridgeUrl = await bridge.start();
@@ -203,6 +250,8 @@ export const createCore = async (options: CoreOptions) => {
                 triggerId: trigger.id,
             });
             changed("sessions");
+            // Not in `prompt`: it may hold what a webhook was sent.
+            sessions.mention(id, trigger.prompt);
             void sessions.send(id, prompt).catch(() => undefined);
             return id;
         },

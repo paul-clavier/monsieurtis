@@ -4,7 +4,8 @@
     "private": true,
     "type": "module",
     "bin": {
-        "tis": "./bin/tis"
+        "tis": "./bin/tis",
+        "tisctl": "./bin/tisctl"
     },
     "scripts": {
         "typecheck": "tsc --noEmit",

@@ -1,0 +1,18 @@
+# The `tis` CLI: one group of commands per app, `tis linlin setups list`.
+# Made from the specs of the apps, by `bun run generate` (see README.md).
+schemaVersion: sdk-config/v1
+sdkName: Tis
+sdkVersion: 1.0.0
+source:
+    specs:
+        - id: linlin
+          type: openapi
+          path: ./linlin.json
+          namespace: linlin
+targets:
+    - language: cli
+      generation:
+          binaryName: tis
+      output:
+          delivery: files
+          path: ../cli

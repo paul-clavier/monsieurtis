@@ -1,0 +1,138 @@
+name: publish-cli
+
+# Makes the `tis` CLI from the specs of the apps, and releases it on GitHub if it
+# changed. Called by the workflows that deploy, once the app runs.
+#
+# There is one release, `tis-cli`, whose files are replaced: the installer
+# (apps/sunny/public/install.sh) always finds the newest there. "Latest" stays
+# Kuma's.
+on:
+    workflow_call:
+
+concurrency:
+    group: publish-cli
+    cancel-in-progress: false
+
+env:
+    TAG: tis-cli
+
+jobs:
+    # Runs what the generator depends on, so it can't write anything here.
+    generate:
+        runs-on: ubuntu-latest
+        permissions:
+            contents: read
+        outputs:
+            changed: ${{ steps.source.outputs.changed }}
+        steps:
+            - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+              with:
+                  persist-credentials: false
+
+            - uses: ./.github/actions/setup-bun
+
+            - run: bun run --filter tis-cli generate
+
+            # Generating twice gives the same files.
+            - id: source
+              env:
+                  GH_TOKEN: ${{ github.token }}
+              run: |
+                  cd apps/tis/cli/generated/cli
+                  source="$(find . -type f -not -path './target/*' | LC_ALL=C sort | xargs sha256sum | sha256sum | cut -d' ' -f1)"
+                  released="$(gh release download "$TAG" --pattern SOURCE.txt --output - 2>/dev/null || true)"
+                  if [ "$source" = "$released" ]; then
+                    echo "::notice::The CLI hasn't changed"
+                  else
+                    echo "$source" > SOURCE.txt
+                    echo "changed=true" >> "$GITHUB_OUTPUT"
+                  fi
+
+            - if: steps.source.outputs.changed
+              run: tar -czf "$RUNNER_TEMP/source.tar.gz" --exclude=./target -C apps/tis/cli/generated/cli .
+
+            - if: steps.source.outputs.changed
+              uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+              with:
+                  name: tis-source
+                  path: ${{ runner.temp }}/source.tar.gz
+                  if-no-files-found: error
+                  retention-days: 1
+
+    build:
+        needs: [generate]
+        if: needs.generate.outputs.changed
+        strategy:
+            matrix:
+                include:
+                    - target: aarch64-apple-darwin
+                      runner: macos-latest
+                    - target: x86_64-apple-darwin
+                      runner: macos-latest
+                    # Static: one file for every Linux.
+                    - target: aarch64-unknown-linux-musl
+                      runner: ubuntu-24.04-arm
+                    - target: x86_64-unknown-linux-musl
+                      runner: ubuntu-latest
+        runs-on: ${{ matrix.runner }}
+        permissions:
+            contents: read
+        env:
+            TARGET: ${{ matrix.target }}
+        steps:
+            - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4
+              with:
+                  name: tis-source
+
+            - if: runner.os == 'Linux'
+              run: sudo apt-get update -q && sudo apt-get install -qy musl-tools
+
+            - run: |
+                  mkdir source && tar -xzf source.tar.gz -C source && cd source
+                  rustup target add "$TARGET"
+                  cargo build --release --locked --target "$TARGET"
+                  mkdir ../dist
+                  tar -czf "../dist/tis-$TARGET.tar.gz" -C "target/$TARGET/release" tis
+
+            # The runner can start it, except the one for Macs with Intel.
+            - if: matrix.target != 'x86_64-apple-darwin'
+              run: '"./source/target/$TARGET/release/tis" linlin setups list --help'
+
+            - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+              with:
+                  name: tis-${{ matrix.target }}
+                  path: dist/*
+                  if-no-files-found: error
+                  compression-level: 0
+                  retention-days: 1
+
+    # Runs nothing but `gh`.
+    release:
+        needs: [build]
+        runs-on: ubuntu-latest
+        environment: production
+        permissions:
+            contents: write
+        steps:
+            - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4
+              with:
+                  pattern: tis-*
+                  path: release
+                  merge-multiple: true
+
+            - env:
+                  GH_TOKEN: ${{ github.token }}
+                  GH_REPO: ${{ github.repository }}
+              run: |
+                  cd release
+                  tar -xzOf source.tar.gz ./SOURCE.txt > SOURCE.txt
+                  rm source.tar.gz
+                  sha256sum tis-*.tar.gz > SHA256SUMS.txt
+                  if ! gh release view "$TAG" >/dev/null 2>&1; then
+                    gh release create "$TAG" --target "$GITHUB_SHA" --latest=false \
+                        --title "tis, the command line" \
+                        --notes "Always the newest. To install it: https://monsieurtis.com/docs"
+                  fi
+                  # SOURCE.txt last: until it is there, the next run tries again.
+                  gh release upload "$TAG" tis-*.tar.gz SHA256SUMS.txt --clobber
+                  gh release upload "$TAG" SOURCE.txt --clobber

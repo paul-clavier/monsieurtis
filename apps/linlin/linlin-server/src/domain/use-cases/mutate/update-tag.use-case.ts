@@ -21,7 +21,7 @@ export interface UpdateTagPort {
 }
 export type UpdateTagResult = Tag;
 
-/** Tags are a shared vocabulary: any signed-in user can tidy them up. */
+/** Tags are a shared vocabulary: admins tidy them up (see the controller). */
 @Injectable()
 export class UpdateTagUseCase implements UseCase<
     UpdateTagPort,

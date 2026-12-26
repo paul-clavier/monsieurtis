@@ -7,7 +7,6 @@ import type {
     ArtefactContent,
     ArtefactGroup,
     Attachment,
-    CatalogEntry,
     Connector,
     Group,
     KeyName,
@@ -31,6 +30,7 @@ import type {
     Version,
     Workspace,
 } from "./types";
+import type { ProviderUsage, RemoteUsage } from "./usage";
 
 export interface KumaApi {
     getState: () => AppState;
@@ -49,11 +49,24 @@ export interface KumaApi {
     /** A key of the user's own, tried first when its owner can say if it works. */
     saveKey: (name: KeyName, key: KeyPair) => Promise<void>;
     removeKey: (name: KeyName) => void;
+    /** False: it takes the recovery key of the sessions that are online. */
+    turnOnSync: (recoveryKey?: string) => Promise<boolean>;
+    turnOffSync: (deleteCopies: boolean) => Promise<void>;
+    syncNow: () => Promise<void>;
+    /** To the clipboard: the window doesn't get it. */
+    copyRecoveryKey: () => void;
     /** Puts Kuma's server on the user's Modal account, or updates it. */
     deployRemote: () => Promise<void>;
     /** Deletes the server, its sessions and their files. */
     deleteRemote: () => Promise<void>;
+    /** `null`: there is no server. */
+    getRemoteUsage: () => Promise<RemoteUsage | null>;
     listModels: () => Promise<Model[]>;
+    /** With the limits of this model, where each has its own, or of all. */
+    getUsage: (
+        provider: Provider,
+        model: string | null,
+    ) => Promise<ProviderUsage>;
 
     pickFolder: () => Promise<string | null>;
     /** Those too large to be sent come as paths. */
@@ -84,7 +97,7 @@ export interface KumaApi {
     ) => void;
     deleteSession: (id: string) => Promise<void>;
     /** With the number of the last event that is in it. */
-    openSession: (id: string) => Conversation & { seq?: number };
+    openSession: (id: string) => Promise<Conversation & { seq?: number }>;
     sendMessage: (
         id: string,
         text: string,
@@ -139,7 +152,6 @@ export interface KumaApi {
     deleteMemory: (id: string) => void;
 
     listConnectors: () => Promise<Connector[]>;
-    listCatalog: () => CatalogEntry[];
     /** Signs in in the background: the connector's status says how it goes. */
     addMcpConnector: (input: NewMcpConnector) => string;
     hasGoogleClient: () => boolean;
@@ -156,7 +168,11 @@ export interface KumaApi {
     addKubernetesConnector: (input: NewKubernetesConnector) => Promise<string>;
     cancelConnect: (id: string) => void;
     connectConnector: (id: string) => void;
+    renameConnector: (id: string, name: string) => void;
     removeConnector: (id: string) => Promise<void>;
+
+    /** The page of a session's browser panel, by its number in Electron. */
+    attachBrowser: (sessionId: string, page: number) => void;
 
     listLocalTools: () => LocalTool[];
     saveLocalTool: (tool: LocalTool) => void;
@@ -226,6 +242,8 @@ export type PushMessage =
     | { type: "command"; command: Command }
     /** `data` is null once the shell has ended. */
     | { type: "terminal"; sessionId: string; data: string | null }
+    /** An agent needs the page of its session's browser panel, or it is over. */
+    | { type: "browser"; sessionId: string; open: boolean }
     | { type: "open-session"; sessionId: string };
 
 export interface KumaBridge {

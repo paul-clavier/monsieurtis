@@ -44,6 +44,25 @@ is diffed from an empty schema.
 
 `Ctrl+C` stops the client and the compose services (the Postgres volume is kept).
 
+## tisctl
+
+`kubectl`, for what runs at Google (`infra/README.md`). It is on your `PATH` like `tis`,
+and uses the account you are signed in to `gcloud` with (`gcloud auth login`).
+
+| Command                              | With kubectl                         | What it does                                                                           |
+| ------------------------------------ | ------------------------------------ | -------------------------------------------------------------------------------------- |
+| `tisctl get`                         | `kubectl get pods,jobs,cronjobs`     | Every service, job and schedule. One kind: `get services`, `get jobs`, `get cron`.     |
+| `tisctl describe <name>`             | `kubectl describe`                   | One of them: containers, versions, last runs, and its page in Google's console.        |
+| `tisctl logs <name> [-f] [--errors]` | `kubectl logs`                       | Its logs, for the last hour or `--since 6h`. At most `--tail 100` lines to start with. |
+| `tisctl run <job>`                   | `kubectl create job --from=cronjob/` | Runs a job now, a backup for example, and waits for it.                                |
+
+A service can be named by its app: `tisctl logs linlin`. `asleep` is normal: a service nobody
+calls stops, and starts again at the next call. Google counts what is running a few
+minutes late.
+
+It changes nothing that OpenTofu owns: to deploy, scale or go back to an earlier version, merge
+it (`infra/APPS.md`).
+
 ## Adding a command
 
 1. Create `src/commands/<app>/<command>.ts` exporting a `Command`.

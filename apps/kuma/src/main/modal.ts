@@ -1,5 +1,6 @@
 /** Kuma's server on the user's own Modal account, put there with Modal's CLI. */
 import type { KeyPair } from "#shared/types";
+import type { RemoteUsage } from "#shared/usage";
 import { spawn } from "node:child_process";
 import { createHash, randomBytes } from "node:crypto";
 import { rmSync, writeFileSync } from "node:fs";
@@ -10,6 +11,7 @@ import { ensureProgram } from "./programs";
 type ModalToken = KeyPair;
 
 const VERSION = "1.7.1";
+const APP = "kuma";
 const SECRET = "kuma-server";
 const VOLUMES = ["kuma-data", "kuma-work"];
 const BUILD_MS = 15 * 60_000;
@@ -21,6 +23,48 @@ export interface ServerAccess {
     /** Encrypts what the server keeps. */
     dataKey: string;
 }
+
+/** Modal's own words, after those of the program that starts its CLI. */
+const readJson = (output: string): unknown =>
+    JSON.parse(output.slice(Math.max(0, output.search(/^[[{]/m))));
+
+/** What was spent this month. Image builds are apart from Kuma's own share. */
+export const readSpending = (
+    summary: string,
+    report: string | null,
+): RemoteUsage => {
+    const all = readJson(summary) as {
+        metered_cost: string;
+        billed_cost: string;
+    };
+    const apps =
+        report === null
+            ? null
+            : (readJson(report) as { description: string; cost: string }[]);
+    return {
+        account: Number(all.metered_cost),
+        billed: Number(all.billed_cost),
+        kuma:
+            apps
+                ?.filter((app) => app.description === APP)
+                .reduce((sum, { cost }) => sum + Number(cost), 0) ?? null,
+    };
+};
+
+export const modalUsage = async (
+    folder: string,
+    token: ModalToken | null,
+): Promise<RemoteUsage> => {
+    const modal = modalIn(folder, token);
+    const [summary, report] = await Promise.all([
+        modal(["billing", "summary", "--json"]),
+        // Not every plan has it.
+        modal(["billing", "report", "--for", "this month", "--json"]).catch(
+            () => null,
+        ),
+    ]);
+    return readSpending(summary, report);
+};
 
 type Run = (args: string[]) => Promise<string>;
 
@@ -84,14 +128,16 @@ export const modalError = (output: string, hasToken: boolean): string => {
     )
         return output.trim().split("\n").at(-1) || "Modal failed";
     return hasToken
-        ? "Modal refused your token: replace it in Keys"
-        : "Add your Modal token in Keys first";
+        ? "Modal refused your token: replace it in Settings, under Remote"
+        : "Add your Modal token in Settings first, under Remote";
 };
 
 export const deployServer = async (
     folder: string,
     earlier: ServerAccess | null,
     token: ModalToken | null,
+    /** Throws to leave the earlier server as it is. */
+    beforeSwitch: () => Promise<void>,
 ): Promise<ServerAccess> => {
     const modal = modalIn(folder, token);
     const key = earlier?.key ?? randomBytes(32).toString("base64url");
@@ -130,6 +176,7 @@ export const deployServer = async (
         "sandbox.Dockerfile",
         ".",
     ]);
+    await beforeSwitch();
     const output = await modal(["deploy", "server.py"]);
     const url = /https:\/\/[\w.-]+\.modal\.run/.exec(
         output.replace(/\s*\n\s*/g, ""),
@@ -144,7 +191,7 @@ export const deleteServer = async (
     token: ModalToken | null,
 ) => {
     const modal = modalIn(folder, token);
-    await modal(["app", "stop", "kuma", "--yes"]).catch((error: Error) => {
+    await modal(["app", "stop", APP, "--yes"]).catch((error: Error) => {
         if (!/no app|not found|could not find/i.test(error.message))
             throw error;
     });

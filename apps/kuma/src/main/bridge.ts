@@ -14,6 +14,9 @@ import type { ReadableStream } from "node:stream/web";
 import { planRequest } from "./chatgpt-account";
 import type { Verdict } from "./connectors/hub";
 
+/** What Pi asks of Gemini, and nothing else of Google's API. */
+const GEMINI_PATH = /^\/gemini(\/models\/[\w.-]+:streamGenerateContent)$/;
+
 const MAX_BODY = 50 * 1024 * 1024;
 
 export interface BridgeHandlers {
@@ -26,6 +29,14 @@ export interface BridgeHandlers {
     openrouterRefused: () => void;
     /** Another token than the one OpenAI `refused`, if any. */
     chatgptToken: (refused?: string) => Promise<string | null>;
+    geminiKey: () => string | null;
+    /** What Google answered instead of a model: maybe that the key is gone. */
+    geminiFailed: (status: number, body: string) => void;
+    groqKey: () => string | null;
+    groqRequest: (body: Record<string, unknown>) => object;
+    /** Its headers say what is left of the limits. */
+    groqAnswered: (model: string, headers: Headers) => void;
+    groqFailed: (status: number, body: string) => void;
     /** The same tools, for Claude Code: it speaks MCP. */
     mcp: (
         sessionId: string,
@@ -68,7 +79,10 @@ export class Bridge {
 
     constructor(
         private readonly handlers: BridgeHandlers,
-        private readonly urls: Record<"openrouter" | "chatgpt", string>,
+        private readonly urls: Record<
+            "openrouter" | "chatgpt" | "gemini" | "groq",
+            string
+        >,
     ) {}
 
     async start(): Promise<string> {
@@ -97,9 +111,14 @@ export class Bridge {
     }
 
     private async handle(request: IncomingMessage, response: ServerResponse) {
-        const token = /^Bearer (.+)$/.exec(
-            request.headers.authorization ?? "",
-        )?.[1];
+        // Google's library has a header of its own for the key.
+        const googleKey = request.headers["x-goog-api-key"];
+        const token =
+            typeof googleKey === "string"
+                ? googleKey
+                : /^Bearer (.+)$/.exec(
+                      request.headers.authorization ?? "",
+                  )?.[1];
         const sessionId = token ? this.tokens.get(token) : undefined;
         if (!sessionId) return json(response, 401, { error: "Unauthorized" });
 
@@ -114,6 +133,11 @@ export class Bridge {
             return this.openrouter(sessionId, request, response, abort.signal);
         if (path === "/chatgpt/responses" && request.method === "POST")
             return this.chatgpt(request, response, abort.signal);
+        if (path === "/groq/chat/completions" && request.method === "POST")
+            return this.groq(request, response, abort.signal);
+        const gemini = GEMINI_PATH.exec(path)?.[1];
+        if (gemini && request.method === "POST")
+            return this.gemini(gemini, request, response, abort.signal);
         if (path === "/mcp")
             return this.handlers.mcp(
                 sessionId,
@@ -207,12 +231,57 @@ export class Bridge {
         }
         pass(upstream, response);
     }
+
+    private async gemini(
+        path: string,
+        request: IncomingMessage,
+        response: ServerResponse,
+        signal: AbortSignal,
+    ) {
+        const body = (await readBody(request, MAX_BODY)).toString();
+        const key = this.handlers.geminiKey();
+        if (!key) return keyFirst(response, "gemini");
+        const upstream = await post(
+            `${this.urls.gemini}${path}?alt=sse`,
+            { "x-goog-api-key": key },
+            body,
+            signal,
+        );
+        await passOrFail(upstream, response, this.handlers.geminiFailed);
+    }
+
+    private async groq(
+        request: IncomingMessage,
+        response: ServerResponse,
+        signal: AbortSignal,
+    ) {
+        const body = JSON.parse(
+            (await readBody(request, MAX_BODY)).toString(),
+        ) as Record<string, unknown>;
+        const key = this.handlers.groqKey();
+        if (!key) return keyFirst(response, "groq");
+        const upstream = await post(
+            `${this.urls.groq}/chat/completions`,
+            { Authorization: `Bearer ${key}` },
+            JSON.stringify(this.handlers.groqRequest(body)),
+            signal,
+        );
+        this.handlers.groqAnswered(String(body.model), upstream.headers);
+        await passOrFail(upstream, response, this.handlers.groqFailed);
+    }
 }
 
 const signInFirst = (response: ServerResponse, provider: Provider) =>
     json(response, 401, {
         error: {
             message: `Sign in to ${PROVIDER_NAMES[provider]} in Settings.`,
+        },
+    });
+
+const keyFirst = (response: ServerResponse, provider: Provider) =>
+    json(response, 401, {
+        error: {
+            message: `Add your ${PROVIDER_NAMES[provider]} key in Settings.`,
         },
     });
 
@@ -246,6 +315,16 @@ const pass = (upstream: Response, response: ServerResponse) => {
     const stream = Readable.fromWeb(upstream.body as ReadableStream);
     stream.on("error", () => response.destroy());
     stream.pipe(response);
+};
+
+/** The same, and has `failed` read an error first. */
+const passOrFail = async (
+    upstream: Response,
+    response: ServerResponse,
+    failed: (status: number, body: string) => void,
+) => {
+    if (!upstream.ok) failed(upstream.status, await upstream.clone().text());
+    pass(upstream, response);
 };
 
 const json = (response: ServerResponse, status: number, body: unknown) => {

@@ -1,24 +1,13 @@
 import { act, useApi } from "#/api";
-import type { CliPreset } from "#/blocks/access-forms";
-import {
-    CLI_PRESETS,
-    CliForm,
-    GithubForm,
-    KubernetesForm,
-} from "#/blocks/access-forms";
+import { CliForm, GithubForm, KubernetesForm } from "#/blocks/access-forms";
 import type { Deletion } from "#/blocks/confirm-delete";
 import { ConfirmDelete } from "#/blocks/confirm-delete";
-import {
-    AddMcpForm,
-    GoogleClientForm,
-    LocalToolForm,
-    NEW_TOOL,
-} from "#/blocks/connector-forms";
+import { AddMcpForm, ProviderForm, RenameForm } from "#/blocks/connector-forms";
+import { ConnectorMark } from "#/blocks/connector-mark";
+import { KeyRow } from "#/blocks/keys";
+import { AllProviders, ProviderPicker } from "#/blocks/provider-list";
 import {
     AddButton,
-    Catalogue,
-    CatalogueTile,
-    Mark,
     Row,
     RowAction,
     RowDelete,
@@ -27,49 +16,34 @@ import {
     Status,
 } from "#/blocks/rows";
 import { Page } from "#/layouts/page";
-import type { CatalogEntry, Connector, LocalTool } from "#shared/types";
+import { freeName } from "#/utils/connectors";
+import type { ConnectorProvider } from "#shared/connector-providers";
+import { connectorProvider } from "#shared/connector-providers";
+import type { Connector } from "#shared/types";
 import { Button } from "@monsieurtis/ui/components/button";
 import { Dialog, DialogContent } from "@monsieurtis/ui/components/dialog";
-import { Switch } from "@monsieurtis/ui/components/switch";
-import type { LucideIcon } from "lucide-react";
-import {
-    AppWindowIcon,
-    CalendarIcon,
-    FolderIcon,
-    GitBranchIcon,
-    MailIcon,
-    PencilIcon,
-    ShipWheelIcon,
-    SquareTerminalIcon,
-    WrenchIcon,
-} from "lucide-react";
+import { cn } from "@monsieurtis/ui/lib/utils";
+import { PencilIcon } from "lucide-react";
 import { useState } from "react";
 
-/** For names that start with the same letter. */
-const APP_ICONS: Record<string, LucideIcon> = {
-    Gmail: MailIcon,
-    "Google Drive": FolderIcon,
-    "Google Calendar": CalendarIcon,
-};
-
 type Form =
-    | "mcp"
-    | { google: CatalogEntry }
-    | "github"
-    | "kubernetes"
-    | "cli"
-    | { preset: CliPreset }
-    | { tool: LocalTool; isNew: boolean };
+    | { is: "mcp" | "cli" | "all" }
+    | { is: "connect"; provider: ConnectorProvider }
+    | { is: "rename"; connector: Connector };
 
 export const ConnectorsPage = () => {
     const { data: connectors = [] } = useApi("listConnectors");
-    const { data: tools = [] } = useApi("listLocalTools");
-    const { data: catalog = [] } = useApi("listCatalog");
     const { data: hasGoogleClient = false } = useApi("hasGoogleClient");
     const [form, setForm] = useState<Form | null>(null);
     const [deletion, setDeletion] = useState<Deletion | null>(null);
-    const [adding, setAdding] = useState<string | null>(null);
 
+    const connect = (provider: ConnectorProvider) =>
+        setForm({ is: "connect", provider });
+    const picking = {
+        connectors,
+        onPick: connect,
+        onCustom: () => setForm({ is: "mcp" }),
+    };
     const remove = (connector: Connector) =>
         setDeletion({
             title: `Remove ${connector.name}?`,
@@ -77,169 +51,69 @@ export const ConnectorsPage = () => {
             action: "Remove",
             run: () => act("removeConnector", connector.id),
         });
-    const addFromCatalog = async (name: string, url: string) => {
-        setAdding(name);
-        await act("addMcpConnector", {
-            name,
-            config: { transport: "http", url },
-        });
-        setAdding(null);
-    };
-
-    const list = (types: Connector["type"][]) => (
-        <Rows>
-            {connectors
-                .filter((c) => types.includes(c.type))
-                .map((connector) => (
-                    <ConnectorRow
-                        key={connector.id}
-                        connector={connector}
-                        onSignIn={() => setForm("github")}
-                        onRemove={() => remove(connector)}
-                    />
-                ))}
-        </Rows>
-    );
-    const available = catalog.filter(
-        (entry) =>
-            !connectors.some((c) => c.name === entry.name && c.type === "mcp"),
-    );
+    const own = connectors.filter((c) => c.type === "mcp" || c.type === "cli");
 
     return (
         <Page title="Connectors">
-            <Section
-                title="Apps"
-                action={
-                    <AddButton onClick={() => setForm("mcp")}>
-                        Add MCP server
-                    </AddButton>
-                }
-            >
-                {list(["mcp"])}
-                {(["Google", "Workspace", "Coding"] as const).map(
-                    (category) => (
-                        <Catalogue key={category} title={category}>
-                            {available
-                                .filter((e) => e.category === category)
-                                .map((entry) => (
-                                    <CatalogueTile
-                                        key={entry.name}
-                                        name={entry.name}
-                                        description={entry.description}
-                                        icon={APP_ICONS[entry.name]}
-                                        busy={adding === entry.name}
-                                        disabled={adding !== null}
-                                        onConnect={() =>
-                                            entry.needsClient &&
-                                            !hasGoogleClient
-                                                ? setForm({ google: entry })
-                                                : void addFromCatalog(
-                                                      entry.name,
-                                                      entry.url,
-                                                  )
-                                        }
-                                    />
-                                ))}
-                        </Catalogue>
-                    ),
-                )}
-            </Section>
-
-            <Section
-                title="Accounts and CLIs"
-                action={
-                    <AddButton onClick={() => setForm("cli")}>
-                        Add CLI
-                    </AddButton>
-                }
-            >
-                {list(["cli"])}
-                <Catalogue title="Connect">
-                    <CatalogueTile
-                        name="GitHub"
-                        icon={GitBranchIcon}
-                        description="Repositories, with gh and git"
-                        onConnect={() => setForm("github")}
-                    />
-                    <CatalogueTile
-                        name="Kubernetes"
-                        icon={ShipWheelIcon}
-                        description="A cluster, with kubectl"
-                        onConnect={() => setForm("kubernetes")}
-                    />
-                    {CLI_PRESETS.map((preset) => (
-                        <CatalogueTile
-                            key={preset.binary}
-                            name={preset.name}
-                            description={preset.description}
-                            onConnect={() => setForm({ preset })}
+            <Section title="Connected">
+                <Rows empty="Nothing yet. Choose a provider below">
+                    {own.map((connector) => (
+                        <ConnectedRow
+                            key={connector.id}
+                            connector={connector}
+                            onSignIn={() => {
+                                const github = connectorProvider("github");
+                                if (github) connect(github);
+                            }}
+                            onRename={() =>
+                                setForm({ is: "rename", connector })
+                            }
+                            onRemove={() => remove(connector)}
                         />
                     ))}
-                </Catalogue>
+                </Rows>
             </Section>
 
             <Section
-                title="Kuma CLI"
+                title="Providers"
                 action={
-                    <AddButton
-                        onClick={() => setForm({ tool: NEW_TOOL, isNew: true })}
-                    >
-                        New tool
-                    </AddButton>
+                    <div className="flex gap-2">
+                        <AddButton onClick={() => setForm({ is: "cli" })}>
+                            Add CLI
+                        </AddButton>
+                        <AddButton onClick={() => setForm({ is: "mcp" })}>
+                            Add MCP server
+                        </AddButton>
+                    </div>
                 }
             >
-                <Rows empty="No tools yet">
-                    {tools.map((tool) => (
-                        <Row
-                            key={tool.name}
-                            icon={<Mark name={tool.name} icon={WrenchIcon} />}
-                            name={tool.name}
-                            status={
-                                tool.author === "agent" &&
-                                !tool.enabled && (
-                                    <Status tone="attention">To review</Status>
-                                )
-                            }
-                            detail={tool.description}
-                        >
-                            <RowAction
-                                label={`Edit ${tool.name}`}
-                                icon={PencilIcon}
-                                onClick={() => setForm({ tool, isNew: false })}
-                            />
-                            <Switch
-                                className="mx-2"
-                                aria-label={`${tool.name} on`}
-                                checked={tool.enabled}
-                                onCheckedChange={(enabled) =>
-                                    // Turning it on means having read it.
-                                    enabled && tool.author === "agent"
-                                        ? setForm({ tool, isNew: false })
-                                        : void act("saveLocalTool", {
-                                              ...tool,
-                                              enabled,
-                                          })
-                                }
-                            />
-                            <RowDelete
-                                label={`Delete ${tool.name}`}
-                                onClick={() =>
-                                    setDeletion({
-                                        title: `Delete "${tool.name}"?`,
-                                        run: () =>
-                                            act("deleteLocalTool", tool.name),
-                                    })
-                                }
-                            />
-                        </Row>
-                    ))}
-                </Rows>
-                <code className="selectable text-xs text-muted-foreground">
-                    ~/.kuma/bin/kuma run &lt;tool&gt;
-                </code>
+                <ProviderPicker
+                    {...picking}
+                    onBrowse={() => setForm({ is: "all" })}
+                />
             </Section>
 
-            <Section title="Built-in">{list(["builtin"])}</Section>
+            <Section title="Built into Kuma">
+                <Rows>
+                    {connectors
+                        .filter((c) => c.type === "builtin")
+                        .map((connector) => (
+                            <Row
+                                key={connector.id}
+                                icon={<ConnectorMark connector={connector} />}
+                                name={connector.name}
+                                detail={
+                                    connector.detail ?? connector.description
+                                }
+                            />
+                        ))}
+                </Rows>
+                {hasGoogleClient && (
+                    <Rows>
+                        <KeyRow name="google" />
+                    </Rows>
+                )}
+            </Section>
 
             <Dialog
                 open={form !== null}
@@ -247,43 +121,20 @@ export const ConnectorsPage = () => {
             >
                 <DialogContent
                     aria-describedby={undefined}
-                    className="max-h-[90vh] overflow-y-auto sm:max-w-xl"
+                    className={cn(
+                        "max-h-[90vh] overflow-y-auto",
+                        form?.is === "all" ? "sm:max-w-3xl" : "sm:max-w-xl",
+                    )}
                 >
-                    {form === "mcp" && (
-                        <AddMcpForm onDone={() => setForm(null)} />
+                    {form?.is === "all" && <AllProviders {...picking} />}
+                    {form && form.is !== "all" && (
+                        <FormOf
+                            form={form}
+                            connectors={connectors}
+                            hasGoogleClient={hasGoogleClient}
+                            onDone={() => setForm(null)}
+                        />
                     )}
-                    {form === "cli" && <CliForm onDone={() => setForm(null)} />}
-                    {form === "github" && (
-                        <GithubForm onDone={() => setForm(null)} />
-                    )}
-                    {form === "kubernetes" && (
-                        <KubernetesForm onDone={() => setForm(null)} />
-                    )}
-                    {form !== null &&
-                        typeof form === "object" &&
-                        "preset" in form && (
-                            <CliForm
-                                preset={form.preset}
-                                onDone={() => setForm(null)}
-                            />
-                        )}
-                    {form !== null &&
-                        typeof form === "object" &&
-                        "google" in form && (
-                            <GoogleClientForm
-                                entry={form.google}
-                                onDone={() => setForm(null)}
-                            />
-                        )}
-                    {form !== null &&
-                        typeof form === "object" &&
-                        "tool" in form && (
-                            <LocalToolForm
-                                initial={form.tool}
-                                isNew={form.isNew}
-                                onDone={() => setForm(null)}
-                            />
-                        )}
                 </DialogContent>
             </Dialog>
             <ConfirmDelete
@@ -294,91 +145,121 @@ export const ConnectorsPage = () => {
     );
 };
 
+const FormOf = ({
+    form,
+    connectors,
+    hasGoogleClient,
+    onDone,
+}: {
+    form: Form;
+    connectors: Connector[];
+    hasGoogleClient: boolean;
+    onDone: () => void;
+}) => {
+    if (form.is === "rename")
+        return <RenameForm connector={form.connector} onDone={onDone} />;
+    if (form.is === "cli") return <CliForm onDone={onDone} />;
+    if (form.is !== "connect") return <AddMcpForm onDone={onDone} />;
+
+    const { provider } = form;
+    const { setup } = provider;
+    const name = freeName(provider.name, connectors);
+    if (setup.by === "github") return <GithubForm onDone={onDone} />;
+    if (setup.by === "kubernetes") return <KubernetesForm onDone={onDone} />;
+    if (setup.by === "cli")
+        return (
+            <CliForm
+                preset={{ ...setup, provider: provider.name, name }}
+                onDone={onDone}
+            />
+        );
+    return (
+        <ProviderForm
+            provider={provider}
+            suggestedName={name}
+            needsClient={provider.category === "Google" && !hasGoogleClient}
+            onDone={onDone}
+        />
+    );
+};
+
 const STATUS: Record<
     Connector["status"],
-    { tone: "ready" | "busy" | "attention" | "off" | "error"; label: string }
+    { tone: "ready" | "busy" | "attention" | "error"; label: string }
 > = {
     ready: { tone: "ready", label: "Ready" },
     connecting: { tone: "busy", label: "Connecting" },
     waiting: { tone: "attention", label: "Waiting for sign-in" },
     "sign-in": { tone: "attention", label: "Signed out" },
-    missing: { tone: "off", label: "Not installed" },
     error: { tone: "error", label: "Not connected" },
 };
 
-const ICONS: Record<Connector["type"], LucideIcon | undefined> = {
-    mcp: undefined,
-    cli: SquareTerminalIcon,
-    local: WrenchIcon,
-    builtin: AppWindowIcon,
+/** The provider and the account, or why it doesn't work. */
+const about = (connector: Connector): string => {
+    const { name, status, detail, description, account } = connector;
+    if (status === "error" && detail) return detail;
+    const provider = connectorProvider(connector.provider ?? null)?.name;
+    const parts = [
+        ...(provider && provider !== name ? [provider] : []),
+        ...(account ? [account] : []),
+    ];
+    return parts.join(" · ") || description;
 };
 
-const ConnectorRow = ({
+const ConnectedRow = ({
     connector,
     onSignIn,
+    onRename,
     onRemove,
 }: {
     connector: Connector;
     onSignIn: () => void;
+    onRename: () => void;
     onRemove: () => void;
 }) => {
-    const { tone, label } = STATUS[connector.status];
-    const action =
-        connector.status === "missing"
-            ? "Install"
-            : connector.type !== "mcp"
-              ? null
-              : connector.status === "sign-in"
-                ? "Sign in"
-                : connector.status === "error"
-                  ? "Try again"
-                  : null;
+    const { id, name, type, kind, status } = connector;
+    const { tone, label } = STATUS[status];
+    const again =
+        status === "sign-in"
+            ? "Sign in"
+            : status === "error" && type === "mcp"
+              ? "Try again"
+              : null;
     return (
         <Row
-            icon={
-                <Mark
-                    name={connector.name}
-                    icon={APP_ICONS[connector.name] ?? ICONS[connector.type]}
-                />
-            }
-            name={connector.name}
-            status={
-                (connector.type !== "builtin" ||
-                    connector.status !== "ready") && (
-                    <Status tone={tone}>{label}</Status>
-                )
-            }
-            detail={connector.detail ?? connector.description}
+            icon={<ConnectorMark connector={connector} />}
+            name={name}
+            status={<Status tone={tone}>{label}</Status>}
+            detail={about(connector)}
         >
-            {connector.kind === "github" && connector.status === "sign-in" && (
-                <Button size="sm" variant="outline" onClick={onSignIn}>
-                    Sign in
-                </Button>
-            )}
-            {action && (
+            {again && (
                 <Button
                     size="sm"
                     variant="outline"
-                    onClick={() => void act("connectConnector", connector.id)}
+                    onClick={() =>
+                        kind === "github"
+                            ? onSignIn()
+                            : void act("connectConnector", id)
+                    }
                 >
-                    {action}
+                    {again}
                 </Button>
             )}
-            {connector.status === "waiting" && (
+            {status === "waiting" && (
                 <Button
                     size="sm"
                     variant="outline"
-                    onClick={() => void act("cancelConnect", connector.id)}
+                    onClick={() => void act("cancelConnect", id)}
                 >
                     Cancel
                 </Button>
             )}
-            {connector.removable && (
-                <RowDelete
-                    label={`Remove ${connector.name}`}
-                    onClick={onRemove}
-                />
-            )}
+            <RowAction
+                label={`Rename ${name}`}
+                icon={PencilIcon}
+                onClick={onRename}
+            />
+            <RowDelete label={`Remove ${name}`} onClick={onRemove} />
         </Row>
     );
 };

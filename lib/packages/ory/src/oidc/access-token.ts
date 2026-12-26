@@ -30,7 +30,15 @@ export interface AccessTokenPrincipal {
     /** Kratos identity ID (Hydra `subject_identifiers: public`). */
     sub: string;
     clientId: string;
+    /** What the user let the client do. */
     scopes: string[];
+    /**
+     * The apps this token opens, with what the user is in each:
+     * `{ linlin: ["admin"] }`. One client can cover several apps (the `tis`
+     * CLI). Crocus reads it from Keto each time a token is issued, so it is an
+     * hour old at most.
+     */
+    apps: ReadonlyMap<string, readonly string[]>;
 }
 
 export class InvalidAccessTokenError extends Error {
@@ -43,7 +51,24 @@ export class InvalidAccessTokenError extends Error {
 interface HydraAccessTokenClaims extends JWTPayload {
     client_id?: unknown;
     scp?: unknown;
+    /** What Crocus adds to the token: see its `/token-hook`. */
+    ext?: { apps?: unknown };
 }
+
+const strings = (value: unknown): string[] =>
+    Array.isArray(value)
+        ? value.filter((item): item is string => typeof item === "string")
+        : [];
+
+/** A map, so that an app called `constructor` isn't there by accident. */
+export const readApps = (
+    ext: { apps?: unknown } | undefined,
+): Map<string, string[]> =>
+    new Map(
+        Object.entries((ext?.apps ?? {}) as Record<string, unknown>).map(
+            ([app, roles]) => [app, strings(roles)],
+        ),
+    );
 
 export type AccessTokenVerifier = (
     token: string,
@@ -94,9 +119,8 @@ export const createAccessTokenVerifier = (
         return {
             sub: payload.sub,
             clientId: payload.client_id,
-            scopes: Array.isArray(payload.scp)
-                ? payload.scp.filter((s): s is string => typeof s === "string")
-                : [],
+            scopes: strings(payload.scp),
+            apps: readApps(payload.ext),
         };
     };
 };

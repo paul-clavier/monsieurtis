@@ -1,9 +1,31 @@
 /** What a profile lets a session do. Pure: everything here is tested. */
+import { LIGHT_PROFILE, MEMORY } from "#shared/mentions";
 import type { Profile, ToolMode } from "#shared/types";
 import { existsSync, realpathSync } from "node:fs";
 import { basename, dirname, join, relative, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { expandHome } from "./paths";
+
+/** The Light profile, with what the user mentioned in the session. */
+export const withMentions = (profile: Profile, mentions: string[]): Profile => {
+    if (profile.id !== LIGHT_PROFILE || mentions.length === 0) return profile;
+    const connectors = { ...profile.connectors };
+    const skills = { ...profile.skills };
+    for (const mention of mentions)
+        if (mention.startsWith("/")) skills[mention.slice(1)] = true;
+        else if (mention !== MEMORY)
+            connectors[mention] = {
+                tools: {},
+                ...connectors[mention],
+                enabled: true,
+            };
+    return {
+        ...profile,
+        connectors,
+        skills,
+        memory: profile.memory || mentions.includes(MEMORY),
+    };
+};
 
 /** A side chat answers questions: it looks in the folder, and changes nothing. */
 export const sideChatProfile = (profile: Profile): Profile => ({

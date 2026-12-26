@@ -36,6 +36,7 @@ import { cn } from "@monsieurtis/ui/lib/utils";
 import { ChevronRightIcon, PlusIcon } from "lucide-react";
 import type { ReactNode } from "react";
 import { useState } from "react";
+import { ConnectorMark } from "./connector-mark";
 import { RowDelete } from "./rows";
 
 const MODES: [ToolMode, string][] = [
@@ -90,22 +91,28 @@ const Choice = <TValue extends string>({
 export const ConnectorAccess = ({
     connector,
     grant,
+    neverAsks,
     onChange,
 }: {
     connector: Connector;
     grant: ConnectorGrant;
+    /** In Auto, what would be asked is allowed. */
+    neverAsks: boolean;
     onChange: (grant: ConnectorGrant) => void;
 }) => {
+    const modes = neverAsks ? MODES.filter(([m]) => m !== "ask") : MODES;
+    const modeOfTool = (name: string): ToolMode => {
+        const mode = toolMode(grant, connector, name);
+        return neverAsks && mode === "ask" ? "on" : mode;
+    };
     const packages = PACKAGES.map(([access, label]) => {
         const tools = connector.tools.filter((t) => t.access === access);
-        const modes = new Set(
-            tools.map((t) => toolMode(grant, connector, t.name)),
-        );
+        const given = new Set(tools.map((t) => modeOfTool(t.name)));
         return {
             access,
             label,
             tools,
-            mode: modes.size === 1 ? [...modes][0]! : null,
+            mode: given.size === 1 ? [...given][0]! : null,
         };
     }).filter((p) => p.tools.length > 0);
     const modeName = (mode: ToolMode | null) =>
@@ -117,11 +124,12 @@ export const ConnectorAccess = ({
             <div className="flex min-h-12 items-center gap-3 px-4 hover:bg-accent/50">
                 <CollapsibleTrigger className="group flex min-w-0 flex-1 items-center gap-2 self-stretch rounded-sm text-left text-sm outline-none focus-visible:ring-2 focus-visible:ring-ring">
                     <Chevron />
+                    <ConnectorMark connector={connector} />
                     <span className="shrink-0 font-medium">
                         {connector.name}
                     </span>
                     <span className="flex-1 truncate text-xs text-muted-foreground">
-                        {connector.kind ? connector.detail : ""}
+                        {connector.account}
                     </span>
                     {grant.enabled && (
                         <span className="shrink-0 text-xs text-muted-foreground">
@@ -160,7 +168,7 @@ export const ConnectorAccess = ({
                         choice={
                             <Choice
                                 label={`${connector.name}: ${label}`}
-                                options={MODES}
+                                options={modes}
                                 value={mode}
                                 disabled={!grant.enabled}
                                 onChange={(next) =>
@@ -185,12 +193,8 @@ export const ConnectorAccess = ({
                             >
                                 <Choice
                                     label={tool.label}
-                                    options={MODES}
-                                    value={toolMode(
-                                        grant,
-                                        connector,
-                                        tool.name,
-                                    )}
+                                    options={modes}
+                                    value={modeOfTool(tool.name)}
                                     disabled={!grant.enabled}
                                     onChange={(next) =>
                                         onChange({
