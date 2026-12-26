@@ -276,8 +276,8 @@
     "apps/sunny": {
       "name": "sunny",
       "devDependencies": {
-        "@fontsource/abril-fatface": "5.3.1",
-        "@fontsource/rammetto-one": "5.3.1",
+        "@fontsource/almendra-sc": "5.3.1",
+        "@fontsource/im-fell-english": "5.3.1",
         "@monsieurtis/eslint-config": "workspace:*",
         "@monsieurtis/tsconfig": "workspace:*",
         "eslint": "catalog:tooling",
@@ -817,9 +817,9 @@
 
     "@floating-ui/utils": ["@floating-ui/utils@0.2.11", "", {}, "sha512-RiB/yIh78pcIxl6lLMG0CgBXAZ2Y0eVHqMPYugu+9U0AeT6YBeiJpf7lbdJNIugFP5SIjwNRgo4DhR1Qxi26Gg=="],
 
-    "@fontsource/abril-fatface": ["@fontsource/abril-fatface@5.3.1", "", {}, "sha512-YpdrHgEDl2vhUW5hfylpkHvqzAAchMdVEIp8vUm4OGMsSW+CoIM8Mkv9W09O2WkSTPleJ8VxDYlCnjyC6V3Faw=="],
+    "@fontsource/almendra-sc": ["@fontsource/almendra-sc@5.3.1", "", {}, "sha512-yJ5iwP/B4TkGmoh6nnb+I0qqg88Saffjluex+ygI8doDA2bhQwRkAXb2TcWeveAXaFvSb/74tJ4cotX5M/t9lA=="],
 
-    "@fontsource/rammetto-one": ["@fontsource/rammetto-one@5.3.1", "", {}, "sha512-jL4VuB0tkqjoMx2Xif1LvezDBi01aQYBSXJsZeMHSddd/3QlXb/Abwlgm3O+x8XsZzpv+A23OdIrRplgtc5K+w=="],
+    "@fontsource/im-fell-english": ["@fontsource/im-fell-english@5.3.1", "", {}, "sha512-LkvGX4SjHjJlXCxLIybXiU+nAL1fL4WFOSKxJ5OAYQ9AP+QNHYGjSAEXebvCxDf0LXR4+eHtbnWlUqUPKzpFHw=="],
 
     "@google/genai": ["@google/genai@3.6.1", "", { "dependencies": { "google-auth-library": "^10.3.0", "p-retry": "^4.6.2", "protobufjs": "^7.6.5", "ws": "^8.21.0" }, "peerDependencies": { "@modelcontextprotocol/sdk": "^1.25.2" }, "optionalPeers": ["@modelcontextprotocol/sdk"] }, "sha512-DQIkZkl+VoZc+RUSaJ41vRuywjQDpP0t/oUf5/ddQhNW6JsPjVULW2EgHmuJ1mrr6ACtrmUdPlqtNXF1yfKySg=="],
 
