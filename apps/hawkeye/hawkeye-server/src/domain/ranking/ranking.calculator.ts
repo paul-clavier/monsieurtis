@@ -1,10 +1,16 @@
 import { addDays, nextMonday } from "@/utils/date";
-import type { TournamentCategory } from "@monsieurtis/hawkeye-interfaces/domain/tournament.entity";
+import type {
+    Round,
+    Surface,
+    TournamentCategory,
+} from "@monsieurtis/hawkeye-interfaces/domain/tournament.entity";
 
 /** A tournament a player played, or had to play, before a ranking. */
 export interface RankingResult {
     tournamentId: number;
     name: string;
+    label: string | null;
+    surface: Surface | null;
     category: TournamentCategory;
     season: number;
     startsOn: string;
@@ -13,12 +19,15 @@ export interface RankingResult {
     nextStartsOn?: string | null;
     /** False for who lost in qualifying: the event isn't mandatory then. */
     isMainDraw: boolean;
+    reached: Round;
     /** Null: unknown. */
     points: number | null;
 }
 
 export interface CountedResult extends RankingResult {
     isCounted: boolean;
+    /** Its points are then 0 here. */
+    isUnknown: boolean;
 }
 
 export interface ComputedRanking {
@@ -78,6 +87,11 @@ export function masters1000Exemptions({ age, years, matches }: Career): number {
 export const isFrozen = (date: string) =>
     date >= "2020-03-16" && date < "2022-08-15";
 
+/** Days from the start of a tournament to its end, at least. */
+export const EVENT_DAYS = 5;
+/** For the draws of 96 players and more. */
+export const LONG_EVENT_DAYS = 11;
+
 const TUESDAY = 2;
 const THURSDAY = 4;
 
@@ -90,13 +104,18 @@ export function countsFrom(
 ): string {
     const isLong = (result.drawSize ?? 0) >= 96;
     if (["MASTERS_1000", "ATP_500"].includes(result.category)) {
-        const endsOn = addDays(result.startsOn, isLong ? 11 : 6);
+        const endsOn = addDays(
+            result.startsOn,
+            isLong ? LONG_EVENT_DAYS : EVENT_DAYS + 1,
+        );
         const weekday = new Date(endsOn).getUTCDay();
         if (weekday >= TUESDAY && weekday <= THURSDAY) {
             return addDays(endsOn, 1 - weekday);
         }
     }
-    return nextMonday(addDays(result.startsOn, isLong ? 11 : 5));
+    return nextMonday(
+        addDays(result.startsOn, isLong ? LONG_EVENT_DAYS : EVENT_DAYS),
+    );
 }
 /** The Monday it leaves it. */
 export function countsUntil(
@@ -125,6 +144,50 @@ export function isMandatory(
     return result.season < 2009 || result.name !== "Monte Carlo";
 }
 
+/** A mandatory event, and the rank of a player when its entries closed. */
+export type MandatoryEvent = Pick<
+    RankingResult,
+    "tournamentId" | "name" | "category" | "season" | "startsOn" | "drawSize"
+> & { rank: number };
+
+/** About the last rank that gets in without qualifying. */
+function lastDirectEntry(drawSize: number | null): number {
+    if ((drawSize ?? 0) >= 128) return 100;
+    return (drawSize ?? 0) >= 96 ? 75 : 42;
+}
+
+/**
+ * Mandatory events of a ranking that a player could enter, and didn't: each
+ * takes a place, with 0 point.
+ */
+export function countMissed(
+    results: RankingResult[],
+    events: MandatoryEvent[],
+    career: Career,
+    date: string,
+): number {
+    const entered = new Set(
+        results
+            .filter(({ isMainDraw }) => isMainDraw)
+            .map(({ tournamentId }) => tournamentId),
+    );
+    const skipped = events.filter(
+        (event) =>
+            isMandatory({ ...event, isMainDraw: true }) &&
+            !entered.has(event.tournamentId) &&
+            countsFrom(event) <= date &&
+            date < countsUntil(event) &&
+            event.rank <= lastDirectEntry(event.drawSize),
+    );
+    const slams = skipped.filter(
+        ({ category }) => category === "GRAND_SLAM",
+    ).length;
+    return (
+        slams +
+        Math.max(0, skipped.length - slams - masters1000Exemptions(career))
+    );
+}
+
 /** Points doubled in 2009, those of 2008 with them. */
 const convert = (result: RankingResult, date: string) =>
     result.season < 2009 && date >= "2009-01-01"
@@ -133,8 +196,7 @@ const convert = (result: RankingResult, date: string) =>
 
 /**
  * What counts in a player's ranking at a date.
- * @param missed mandatory events the player was ranked high enough to enter,
- * and didn't: each takes a place, with 0 point.
+ * @param missed see `countMissed`.
  */
 export function computeRanking(
     results: RankingResult[],
@@ -146,7 +208,11 @@ export function computeRanking(
             (result) =>
                 countsFrom(result) <= date && date < countsUntil(result),
         )
-        .map((result) => ({ ...result, points: convert(result, date) }))
+        .map((result) => ({
+            ...result,
+            points: convert(result, date),
+            isUnknown: result.points === null,
+        }))
         .sort((a, b) => b.points - a.points);
 
     const always = current.filter(

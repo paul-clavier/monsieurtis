@@ -4,6 +4,7 @@ import {
     PLAYER_REPOSITORY,
     POINT_REPOSITORY,
     RANKING_REPOSITORY,
+    TOURNAMENT_CATALOG_REPOSITORY,
     TOURNAMENT_REPOSITORY,
 } from "@/domain/injection-tokens";
 import { Module } from "@nestjs/common";
@@ -12,6 +13,7 @@ import { PostgresImportRunRepository } from "./repositories/import-run.repositor
 import { PostgresPlayerRepository } from "./repositories/player.repository";
 import { PostgresPointRepository } from "./repositories/point.repository";
 import { PostgresRankingRepository } from "./repositories/ranking.repository";
+import { PostgresTournamentCatalogRepository } from "./repositories/tournament-catalog.repository";
 import { PostgresTournamentRepository } from "./repositories/tournament.repository";
 
 const repositories = [
@@ -19,6 +21,10 @@ const repositories = [
     { provide: PLAYER_REPOSITORY, useClass: PostgresPlayerRepository },
     { provide: POINT_REPOSITORY, useClass: PostgresPointRepository },
     { provide: RANKING_REPOSITORY, useClass: PostgresRankingRepository },
+    {
+        provide: TOURNAMENT_CATALOG_REPOSITORY,
+        useClass: PostgresTournamentCatalogRepository,
+    },
     { provide: TOURNAMENT_REPOSITORY, useClass: PostgresTournamentRepository },
 ];
 

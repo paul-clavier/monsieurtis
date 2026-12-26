@@ -4,7 +4,8 @@
     "private": true,
     "type": "module",
     "exports": {
-        "./domain/*": "./domain/*.ts"
+        "./domain/*": "./domain/*.ts",
+        "./dto/*": "./dto/*.ts"
     },
     "scripts": {
         "typecheck": "tsc --noEmit",
@@ -12,6 +13,9 @@
         "test": "vitest run --passWithNoTests",
         "format": "prettier --write . --ignore-path ../../../.gitignore --ignore-path ../../../.prettierignore && eslint --fix .",
         "check": "prettier --check . --ignore-path ../../../.gitignore --ignore-path ../../../.prettierignore"
+    },
+    "dependencies": {
+        "zod": "catalog:zod"
     },
     "devDependencies": {
         "@monsieurtis/eslint-config": "workspace:*",

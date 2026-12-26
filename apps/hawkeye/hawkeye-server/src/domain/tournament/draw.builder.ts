@@ -12,8 +12,9 @@ import {
     type Round,
     ROUNDS,
     type Surface,
+    type TournamentCategory,
 } from "@monsieurtis/hawkeye-interfaces/domain/tournament.entity";
-import type { TournamentCatalog } from "./tournament-catalog";
+import type { TournamentCatalog, TournamentFacts } from "./tournament-catalog";
 import type { NewMatch, TournamentDraw } from "./tournament.repository";
 
 type Row = Record<string, string>;
@@ -75,6 +76,14 @@ export function buildDraws(
     return { draws, issues };
 }
 
+/** Columns added to the archive's by the adapters of the other sources. */
+const factsOf = (row: Row): TournamentFacts => ({
+    category: (row.category || null) as TournamentCategory | null,
+    pointsClass: row.points_class,
+    sponsorName: row.sponsor_name,
+    city: row.city,
+});
+
 const isItf = (level: string) => /^(S|\d+)$/.test(level);
 
 function buildDraw(
@@ -92,7 +101,7 @@ function buildDraw(
         first.tourney_id!,
         name,
         level,
-        first.category,
+        factsOf(first),
     );
     const startsOn = parseCompactDate(first.tourney_date);
     if (!identity || !startsOn) {
@@ -102,6 +111,10 @@ function buildDraw(
     }
     if (!identity.isNameReviewed && MAIN_TOUR.has(level)) {
         issues.push({ kind: "unreviewed-name", key: sourceId, detail: name });
+    }
+
+    if (identity.category === "CHALLENGER" && !identity.pointsClass) {
+        issues.push({ kind: "unknown-points", key: sourceId, detail: name });
     }
 
     const matches = new Map<string, NewMatch>();

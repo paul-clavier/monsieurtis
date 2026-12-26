@@ -14,10 +14,11 @@ locals {
   # Google's name of a service => ours. The colors stay apart for the color-blind
   # in this order. A new app works without being here, under Google's name.
   services = {
-    "identity"      = { name = "Sign-in", color = "#338ced" }
-    "kuma-gateway"  = { name = "Kuma", color = "#e76624" }
-    "linlin-server" = { name = "Linlin", color = "#00a888" }
-    "tis-gateway"   = { name = "Tis", color = "#d28e05" }
+    "identity"       = { name = "Sign-in", color = "#338ced" }
+    "kuma-gateway"   = { name = "Kuma", color = "#e76624" }
+    "linlin-server"  = { name = "Linlin", color = "#00a888" }
+    "tis-gateway"    = { name = "Tis", color = "#d28e05" }
+    "hawkeye-server" = { name = "Hawkeye", color = "#e24d8b" }
   }
   status = { good = "#0aac23", warning = "#fbb315", bad = "#dc3c3d", none = "#8e8e8e" }
 
