@@ -4,8 +4,9 @@ After [bootstrap](../bootstrap/BOOTSTRAP.md) and the apps.
 
 ### 1. Google's side
 
-`infra/bootstrap` makes the account that Grafana reads with. If it was applied before
-`monitoring.tf` was there, apply it again, from your computer:
+GitHub makes the account that Grafana reads with, but `infra/bootstrap` must first let it. If
+that was applied before its `monitoring.tf` was there, apply it once more, from your computer:
+GitHub can't give itself a right.
 
 ```bash
 eval "$(make tofu-login)" && gcloud auth application-default login

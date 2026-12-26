@@ -6,7 +6,7 @@ What the other roots can't create for themselves, because they need it to run:
 | --------------- | -------------------------------------------------------------------------- |
 | `google.tf`     | The Google Cloud project, its APIs, and the budget that warns by email     |
 | `github.tf`     | How GitHub Actions gets into Google, without a stored key                  |
-| `monitoring.tf` | The account Grafana reads the metrics and logs with                        |
+| `monitoring.tf` | Lets GitHub give Grafana's account the right to read metrics and logs      |
 | `registry.tf`   | Where the images of the apps go                                            |
 | `state.tf`      | The R2 bucket with the state of every root, and the only key that opens it |
 
