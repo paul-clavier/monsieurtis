@@ -8,8 +8,9 @@ export interface RankingSnapshot {
     points: number | null;
 }
 
-/** Points won in one kind of tournament, on one surface. */
+/** Points won in one tournament: over a period, in all its editions. */
 export interface PointsSplit {
+    tournament: string;
     category: TournamentCategory;
     surface: Surface | null;
     points: number;

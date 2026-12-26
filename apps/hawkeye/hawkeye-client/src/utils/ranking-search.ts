@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { SURFACE_IDS, TYPE_IDS } from "./kinds";
+import { SPLITS, SURFACE_IDS, TYPE_IDS } from "./kinds";
 
 /** What the page shows, kept in its address. Nothing: the live ranking. */
 export const RankingSearch = z.object({
@@ -9,7 +9,7 @@ export const RankingSearch = z.object({
     to: z.iso.date().optional().catch(undefined),
     /** Part of a name. */
     player: z.string().optional().catch(undefined),
-    by: z.enum(["type", "surface"]).optional().catch(undefined),
+    by: z.enum(SPLITS).optional().catch(undefined),
     limit: z.number().int().max(500).optional().catch(undefined),
 });
 export type RankingSearch = z.infer<typeof RankingSearch>;

@@ -1,5 +1,14 @@
 /** What stands on the land. Each is drawn from its foot, `size` px wide. */
-import { INK, PAPER, type Pen, type Point, type Random } from "./ink";
+import {
+    INK,
+    PAPER,
+    ribbon,
+    smooth,
+    trace,
+    type Pen,
+    type Point,
+    type Random,
+} from "./ink";
 
 export type Drawing = (pen: Pen, at: Point, size: number, next: Random) => void;
 
@@ -316,26 +325,301 @@ export const cake: Drawing = (pen, [x, y], size) => {
     pen.stroke();
 };
 
-/** The seam of a tennis ball, `size` px wide: two white curves. */
-export const seam: Drawing = (pen, [x, y], size) => {
-    const r = size / 2;
-    pen.save();
-    pen.beginPath();
-    pen.arc(x, y, r, 0, Math.PI * 2);
-    pen.clip();
-    pen.strokeStyle = PAPER;
-    pen.lineWidth = size * 0.055;
-    // Tilted, to leave the light its corner.
-    for (const side of [-1, 1]) {
-        pen.beginPath();
-        pen.arc(
-            x + side * r * 0.98,
-            y - side * r * 0.98,
-            r * 0.92,
-            0,
-            Math.PI * 2,
-        );
-        pen.stroke();
+/** Hawkeye and Ennies are drawn in a square of 1 around their middle. */
+const TURN = 0.62;
+const turned = ([x, y]: Point): Point => [
+    x * Math.cos(TURN) - y * Math.sin(TURN),
+    x * Math.sin(TURN) + y * Math.cos(TURN),
+];
+const scaled = (points: readonly Point[], [x, y]: Point, size: number) =>
+    points.map(([px, py]): Point => [x + px * size, y + py * size]);
+
+/** From the tip of the handle, around the head, back to the throat. */
+const ROLL = 48;
+const HANDLE = 10;
+const roll: Point[] = Array.from({ length: ROLL }, (_, i): Point => {
+    if (i < HANDLE) {
+        const t = i / HANDLE;
+        return turned([0.015 * Math.sin(t * 6), 0.47 - t * 0.31]);
     }
+    const angle =
+        Math.PI * (0.42 - ((i - HANDLE) / (ROLL - HANDLE - 1)) * 1.82);
+    return turned([Math.cos(angle) * 0.2, Math.sin(angle) * 0.255 - 0.15]);
+});
+/** It swells as it rises. */
+const swell = (i: number) =>
+    i < HANDLE
+        ? 0.075
+        : 0.06 + 0.05 * Math.sin(((i - HANDLE) / (ROLL - HANDLE)) * Math.PI);
+
+/** Around the wave and its foam, for the surf. */
+export const RACKET: Point[] = smooth(
+    [
+        ...Array.from({ length: 33 }, (_, i): Point => {
+            const angle = Math.PI * (0.67 + (i / 32) * 1.66);
+            return [Math.cos(angle) * 0.265, Math.sin(angle) * 0.32 - 0.15];
+        }),
+        [0.05, 0.2] as const,
+        [0.045, 0.48] as const,
+        [-0.045, 0.48] as const,
+        [-0.05, 0.2] as const,
+    ].map(turned),
+    2,
+);
+
+/** Hawkeye's racket: a wave that rolls up, with seaweed for strings. */
+export const racket: Drawing = (pen, at, size) => {
+    const line = pen.lineWidth;
+    const place = (points: readonly Point[]) => scaled(points, at, size);
+
+    // The seaweed grows across the calm water in the middle.
+    pen.save();
+    pen.translate(...at);
+    pen.rotate(TURN);
+    pen.scale(size, size);
+    pen.translate(0, -0.15);
+    pen.fillStyle = PAPER;
+    pen.beginPath();
+    pen.ellipse(0, 0, 0.19, 0.245, 0, 0, Math.PI * 2);
+    pen.fill();
+    pen.clip();
+    pen.fillStyle = INK;
+    const strand = (from: number, isAcross: boolean) => {
+        const spot = (t: number): Point => {
+            const sway = from + 0.011 * Math.sin(t * 34 + from * 40);
+            return isAcross ? [t, sway] : [sway, t];
+        };
+        pen.lineWidth = isAcross ? 0.009 : 0.014;
+        pen.beginPath();
+        for (let t = -0.26; t <= 0.26; t += 0.01) pen.lineTo(...spot(t));
+        pen.stroke();
+        if (isAcross) return;
+        // Its leaves, one on each side in turn.
+        for (let n = 0; n < 5; n++) {
+            const [x, y] = spot(-0.17 + n * 0.085);
+            const side = n % 2 ? 1 : -1;
+            pen.beginPath();
+            pen.ellipse(
+                x + side * 0.014,
+                y - 0.01,
+                0.019,
+                0.0075,
+                -side * 0.7,
+                0,
+                Math.PI * 2,
+            );
+            pen.fill();
+        }
+    };
+    for (const x of [-0.11, -0.037, 0.037, 0.11]) strand(x, false);
+    for (const y of [-0.15, -0.075, 0, 0.075, 0.15]) strand(y, true);
     pen.restore();
+
+    // The water, with its currents.
+    pen.fillStyle = INK;
+    pen.strokeStyle = INK;
+    pen.lineWidth = line;
+    const body = trace(place(ribbon(roll, swell)));
+    pen.fill(body);
+    pen.stroke(body);
+    pen.strokeStyle = PAPER;
+    pen.lineWidth = size * 0.009;
+    for (const [side, from, to] of [
+        [-0.23, 1, 40],
+        [0.05, 4, 46],
+        [0.3, 0, 34],
+    ] as const) {
+        const current = roll.map(([x, y], i): Point => {
+            const [ax, ay] = roll[i - 1] ?? [x, y];
+            const [bx, by] = roll[i + 1] ?? [x, y];
+            const long = Math.hypot(bx - ax, by - ay) / (side * swell(i));
+            return [x - (by - ay) / long, y + (bx - ax) / long];
+        });
+        pen.stroke(trace(place(current.slice(from, to)), false));
+    }
+    pen.strokeStyle = INK;
+
+    // It breaks: foam along its back, that ends in a curl over the throat.
+    const foam: [Point, number][] = [];
+    const [mx, my] = turned([0, -0.15]);
+    for (let i = 25; i < ROLL; i++) {
+        const [x, y] = roll[i]!;
+        const far = (i - 25) / (ROLL - 25);
+        const out = (swell(i) * 0.55) / Math.hypot(x - mx, y - my);
+        foam.push([
+            [x + (x - mx) * out, y + (y - my) * out],
+            0.014 + 0.028 * far + (i % 3 ? 0 : 0.01),
+        ]);
+    }
+    const curl = turned([-0.13, 0.08]);
+    foam.push([curl, 0.075]);
+    // The spray.
+    for (const [x, y, r] of [
+        [-0.25, 0.12, 0.014],
+        [-0.21, 0.19, 0.018],
+        [-0.14, 0.22, 0.011],
+    ] as const)
+        foam.push([turned([x, y]), r]);
+    for (const [color, grow] of [
+        [INK, line],
+        [PAPER, 0],
+    ] as const) {
+        pen.fillStyle = color;
+        for (const [[x, y], r] of foam) {
+            pen.beginPath();
+            pen.arc(
+                at[0] + x * size,
+                at[1] + y * size,
+                r * size + grow,
+                0,
+                Math.PI * 2,
+            );
+            pen.fill();
+        }
+    }
+    pen.lineWidth = line;
+    pen.beginPath();
+    for (let a = 0; a < Math.PI * 3.4; a += 0.15)
+        pen.lineTo(
+            at[0] + (curl[0] + Math.cos(a - 1) * a * 0.0052) * size,
+            at[1] + (curl[1] + Math.sin(a - 1) * a * 0.0052) * size,
+        );
+    pen.stroke();
+};
+
+export const ROCK: Point[] = smooth(
+    [
+        [0.185, 0.35],
+        [0.2, 0.25],
+        [0.25, 0.185],
+        [0.33, 0.175],
+        [0.385, 0.23],
+        [0.41, 0.35],
+        [0.35, 0.385],
+        [0.23, 0.38],
+    ],
+    1,
+);
+
+/** Hawkeye's ball: a round rock, whose crack is the seam. */
+export const rock: Drawing = (pen, at, size) => {
+    const stone = trace(scaled(ROCK, at, size));
+    pen.fillStyle = PAPER;
+    pen.fill(stone);
+    pen.save();
+    pen.clip(stone);
+    // Its side in the shade.
+    pen.fillStyle = INK;
+    pen.fill(
+        trace(
+            scaled(
+                [
+                    [0.42, 0.17],
+                    [0.33, 0.17],
+                    [0.355, 0.24],
+                    [0.325, 0.275],
+                    [0.34, 0.325],
+                    [0.29, 0.335],
+                    [0.27, 0.36],
+                    [0.17, 0.36],
+                    [0.17, 0.42],
+                    [0.42, 0.42],
+                ],
+                at,
+                size,
+            ),
+        ),
+    );
+    pen.stroke(
+        trace(
+            scaled(
+                [
+                    [0.262, 0.17],
+                    [0.275, 0.215],
+                    [0.26, 0.25],
+                    [0.232, 0.275],
+                    [0.19, 0.285],
+                ],
+                at,
+                size,
+            ),
+            false,
+        ),
+    );
+    pen.restore();
+    pen.stroke(stone);
+};
+
+const SHEETS = 7;
+/** On the table: a page seen from above, before it is laid down. */
+const laid = ([x, y]: Point, sheet: number): Point => {
+    const turn = -0.36 + [0.1, -0.12, 0.05, 0.16, -0.06, 0.09, 0][sheet]!;
+    const slide = [0.02, -0.025, 0.015, -0.01, 0.025, -0.015, 0][sheet]!;
+    return [
+        x * Math.cos(turn) - y * Math.sin(turn) + slide,
+        (x * Math.sin(turn) + y * Math.cos(turn)) * 0.58 + 0.17 - sheet * 0.058,
+    ];
+};
+const CORNERS: Point[] = [
+    [-0.27, -0.36],
+    [0.27, -0.36],
+    [0.27, 0.36],
+    [-0.27, 0.36],
+];
+/** With points all along the edges: the waves keep away from them. */
+export const PAGES: Point[][] = Array.from({ length: SHEETS }, (_, sheet) =>
+    CORNERS.flatMap(([ax, ay], n) => {
+        const [bx, by] = CORNERS[(n + 1) % CORNERS.length]!;
+        return Array.from({ length: 8 }, (_, i): Point => {
+            const t = i / 8;
+            return laid([ax + (bx - ax) * t, ay + (by - ay) * t], sheet);
+        });
+    }),
+);
+/** Half of a section sign. The other half is the same, upside down. */
+const HOOK: Point[] = [
+    [0.17, -0.27],
+    [0.1, -0.37],
+    [-0.03, -0.39],
+    [-0.15, -0.32],
+    [-0.14, -0.21],
+    [0, -0.13],
+    [0.14, -0.06],
+    [0.18, 0.04],
+    [0.1, 0.13],
+];
+
+/** Ennies' landmark: a pile of pages, a section sign on the last one. */
+export const pages: Drawing = (pen, at, size) => {
+    PAGES.forEach((page, sheet) => {
+        // Its shadow on the one below, then the page.
+        pen.fillStyle = INK;
+        const shadow = trace(scaled(page, [at[0], at[1] + size * 0.022], size));
+        pen.fill(shadow);
+        pen.stroke(shadow);
+        const paper = trace(scaled(page, at, size));
+        pen.fillStyle = PAPER;
+        pen.fill(paper);
+        pen.stroke(paper);
+        if (sheet < SHEETS - 1) return;
+        pen.fillStyle = INK;
+        for (const way of [1, -1])
+            pen.fill(
+                trace(
+                    scaled(
+                        ribbon(
+                            HOOK.map(
+                                ([x, y]): Point => [
+                                    x * way * 0.95,
+                                    y * way * 0.78,
+                                ],
+                            ),
+                            () => 0.078,
+                        ).map((point) => laid(point, sheet)),
+                        at,
+                        size,
+                    ),
+                ),
+            );
+    });
 };

@@ -227,13 +227,13 @@ h1 {
 }
 
 .ennies [data-port] {
-    top: 81%;
-    left: 13%;
+    top: 76%;
+    left: 34%;
 }
 
 .ennies [data-depart] {
-    top: 81%;
-    left: 87%;
+    top: 74%;
+    left: 65%;
 }
 
 .hawkeye .island {
@@ -328,13 +328,13 @@ h1 {
     .place.ennies {
         top: 55%;
         bottom: auto;
-        left: calc(50% - 15 * var(--part));
+        left: calc(50% - 10 * var(--part));
     }
 
     .place.hawkeye {
         right: auto;
-        bottom: 3%;
-        left: calc(50% - 41 * var(--part));
+        bottom: 2.4%;
+        left: calc(50% - 49 * var(--part));
     }
 
     /* It lands on the nearest toe of the paw. */
@@ -344,18 +344,18 @@ h1 {
     }
 
     .kuma [data-depart] {
-        top: 88%;
-        left: 60%;
+        top: 76%;
+        left: 73%;
     }
 
     .ennies [data-port] {
-        top: 28%;
-        left: 77%;
+        top: 37%;
+        left: 80%;
     }
 
     .ennies [data-depart] {
-        top: 80%;
-        left: 16%;
+        top: 76%;
+        left: 34%;
     }
 
     .hawkeye [data-port] {
