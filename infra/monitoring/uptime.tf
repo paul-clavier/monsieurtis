@@ -23,6 +23,7 @@ resource "grafana_synthetic_monitoring_installation" "main" {
   provider              = grafana.cloud
   stack_id              = data.grafana_cloud_stack.main.id
   metrics_publisher_key = grafana_cloud_access_policy_token.synthetics.token
+  stack_sm_api_url      = var.uptime_api_url
 }
 
 data "grafana_synthetic_monitoring_probes" "public" {
