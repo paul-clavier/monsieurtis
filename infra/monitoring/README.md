@@ -1,14 +1,15 @@
 # `infra/monitoring`
 
-Alerts by email, uptime checks and a dashboard, on the free plan of Grafana Cloud. Nothing of
-it runs on our side.
+Alerts by email, uptime checks and two dashboards, on the free plan of Grafana Cloud. Only one
+small job of it runs on our side, for the usage.
 
 | File               | Purpose                                                                |
 | ------------------ | ---------------------------------------------------------------------- |
 | `google.tf`        | Lets Grafana read the metrics and logs of Google Cloud, where they are |
 | `uptime.tf`        | Opens the sites from outside, every 5 minutes                          |
 | `alerts.tf`        | What is worth an email                                                 |
-| `dashboard.tf`     | The "MonsieurTis overview" dashboard                                   |
+| `usage.tf`         | The costs and free plans of Google, Neon and Modal, every 6 hours      |
+| `dashboard.tf`     | Two dashboards: "Uptime and performance", and "Billing"                |
 | `grafana-cloud.tf` | The Grafana Cloud stack, and the credentials this root manages it with |
 
 From scratch: [BOOTSTRAP.md](BOOTSTRAP.md).
@@ -26,12 +27,26 @@ From scratch: [BOOTSTRAP.md](BOOTSTRAP.md).
 ## What it doesn't see
 
 - A service that is broken while nobody uses it: the alert comes with the first visitors.
-- The compute hours of Neon: look at them in its console.
+- Google's costs by service: the budget only gives a total, a few hours late. They are in its
+  console, under Billing.
+- Neon's exact numbers: those it gives on the free plan are approximate.
 - Errors on the pages themselves, and what an app logs without failing.
+
+## Costs and usage
+
+The job `usage` (`usage/collect.py`) asks each provider and sends the numbers to Grafana. One
+that can't be read fails the job, which sends an email.
+
+- **Google**: the total of the month, that its budget publishes (`infra/bootstrap/usage.tf`).
+- **Neon**: compute, traffic and storage of each project, with a key for that project only
+  (made by hand: Neon doesn't let the CI make one). Past the free plan, Neon stops the database.
+- **Modal**: what is used, and what is billed once the credits are taken off.
+
+The free limits are at the top of `collect.py`: change them there with the plans.
 
 ## Read the logs
 
-At the bottom of the dashboard: every service and job, with a menu for the app and one for the
+At the bottom of "Uptime and performance": every service and job, with a menu for the app and one for the
 level. To search, Grafana → Explore → "Google logs", with Google's
 [query language](https://docs.cloud.google.com/logging/docs/view/logging-query-language):
 
@@ -55,5 +70,5 @@ applies it. What is changed in Grafana's own pages is lost at the next one.
 
 - **Uptime checks**: 100,000 a month, and each address takes 9,000.
 - **Reading Google's metrics**: a million series a month. This is why its rules run every 15
-  minutes, and why the dashboard doesn't refresh by itself.
+  minutes, and why the dashboards don't refresh by themselves.
 - **Never move the stack to Grafana's Pro plan**, and give it no card.

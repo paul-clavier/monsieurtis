@@ -25,7 +25,21 @@ cd infra/bootstrap && tofu init && tofu apply
       `stack-plugins:write` and `stack-plugins:delete`. Add a token to it.
 - [ ] 1Password: the token, in `grafana.cloud.GRAFANA_CLOUD_ACCESS_POLICY_TOFU_TOKEN`, then `make sync-secrets`.
 
-### 3. Deploy
+### 3. Neon and Modal
+
+Optional: a provider without a key is left out.
+
+- [ ] Neon, organization → Settings → API keys: one **project-scoped** key per project, named
+      `usage`. An organization key could delete every database.
+- [ ] Modal, [Settings → API tokens](https://modal.com/settings/tokens): a new token.
+- [ ] 1Password, then `make sync-secrets`:
+      `neon.NEON_USAGE_KEY_IDENTITY`, `neon.NEON_USAGE_KEY_KUMA`, `neon.NEON_USAGE_KEY_LINLIN`,
+      `modal.MODAL_USAGE_TOKEN_ID` and `modal.MODAL_USAGE_TOKEN_SECRET`.
+
+A new app with a database also goes in `neon_projects` (`variables.tf`) and in
+`TF_VAR_neon_usage_keys` (`tofu-cd.yml`).
+
+### 4. Deploy
 
 Create the branch from `main`. Later, it only takes pull requests.
 
@@ -33,6 +47,6 @@ Create the branch from `main`. Later, it only takes pull requests.
 git push origin origin/main:refs/heads/infra_monitoring_main
 ```
 
-- [ ] the "MonsieurTis overview" dashboard shows calls. If it is empty, the key doesn't work
+- [ ] the "Uptime and performance" dashboard shows calls. If it is empty, the key doesn't work
 - [ ] the three sites are up, after 10 minutes
 - [ ] Alerting → Contact points → `monsieurtis-email` → Test: the email arrives

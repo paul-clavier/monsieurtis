@@ -33,16 +33,25 @@ variable "routes" {
   description = <<-EOT
     What goes to a service rather than to the site. The first match wins.
 
-    - `origin` The service's address: `module.<service>.url`.
-    - `paths`  Exact (`/api`), or everything under one (`/api/*`).
-    - `hosts`  Only for these hostnames. All of them by default.
+    - `origin`    The service's address: `module.<service>.url`.
+    - `redirect`  Or an address to send the visitor to, without waking a service.
+    - `paths`     Exact (`/api`), or everything under one (`/api/*`).
+    - `hosts`     Only for these hostnames. All of them by default.
+    - `strangers` Only for visits with neither cookies nor a query. No by default.
   EOT
   type = list(object({
-    origin = string
-    paths  = list(string)
-    hosts  = optional(list(string))
+    origin    = optional(string)
+    redirect  = optional(string)
+    paths     = list(string)
+    hosts     = optional(list(string))
+    strangers = optional(bool, false)
   }))
   default = []
+
+  validation {
+    condition     = alltrue([for r in var.routes : (r.origin == null) != (r.redirect == null)])
+    error_message = "A route has either an `origin` or a `redirect`."
+  }
 }
 
 variable "origin_secret" {

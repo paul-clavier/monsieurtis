@@ -4,6 +4,52 @@ variable "project_id" {
   default     = "monsieurtis-498621"
 }
 
+variable "region" {
+  description = "Google Cloud region of the job that reads the providers' usage."
+  type        = string
+  default     = "europe-west1"
+}
+
+variable "image_tag" {
+  description = "Tag of the image to deploy. Set by the workflow."
+  type        = string
+}
+
+variable "neon_projects" {
+  description = "Neon project of each app, from the address of its page in Neon's console."
+  type        = map(string)
+  default = {
+    identity = "autumn-unit-93651688"
+    kuma     = "orange-sunset-85691591"
+    linlin   = "delicate-darkness-91636484"
+  }
+}
+
+variable "neon_usage_keys" {
+  description = "Neon key of each app, limited to its project (see BOOTSTRAP.md). An app without one is left out."
+  type        = map(string)
+  default     = {}
+  sensitive   = true
+  validation {
+    condition     = alltrue([for app in keys(var.neon_usage_keys) : contains(keys(var.neon_projects), app)])
+    error_message = "Each key needs its project in `neon_projects`."
+  }
+}
+
+variable "modal_token_id" {
+  description = "Modal token to read its costs with (see BOOTSTRAP.md). Without it, Modal is left out."
+  type        = string
+  default     = ""
+  sensitive   = true
+}
+
+variable "modal_token_secret" {
+  description = "Secret of `modal_token_id`."
+  type        = string
+  default     = ""
+  sensitive   = true
+}
+
 variable "grafana_cloud_access_policy_token" {
   description = "Grafana Cloud access policy token this root manages the stack with. Scopes in BOOTSTRAP.md."
   type        = string
