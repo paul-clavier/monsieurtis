@@ -11,13 +11,7 @@ import type { AddressInfo } from "node:net";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { expect, it } from "vitest";
-import { isNewer, latestRelease, swapWhenGone, Updates } from "./updates";
-
-interface Answer {
-    status?: number;
-    to?: string;
-    body?: string;
-}
+import { isNewer, latestVersion, swapWhenGone, Updates } from "./updates";
 
 it("compares versions as numbers", () => {
     expect(isNewer("0.10.0", "0.9.9")).toBe(true);
@@ -25,9 +19,17 @@ it("compares versions as numbers", () => {
     expect(isNewer("0.9.9", "1.0.0")).toBe(false);
 });
 
-const serve = async (answer: (url: string, token?: string) => Answer) => {
-    const server = createServer(({ url, headers }, response) => {
-        const { status = 200, to, body } = answer(url!, headers.authorization);
+const serve = async (
+    answers: Record<string, { status?: number; to?: string; body?: string }>,
+) => {
+    const server = createServer((request, response) => {
+        const {
+            status = 200,
+            to,
+            body,
+        } = answers[request.url!] ?? {
+            status: 404,
+        };
         response.writeHead(status, to ? { Location: to } : {}).end(body);
     });
     await new Promise<void>((done) => server.listen(0, "127.0.0.1", done));
@@ -35,75 +37,46 @@ const serve = async (answer: (url: string, token?: string) => Answer) => {
     return { url: `http://127.0.0.1:${port}`, close: () => server.close() };
 };
 
-const latest = (sha256: string, version = "0.3.0") =>
-    JSON.stringify({ version, sha256: { arm64: sha256, x64: sha256 } });
+it("only takes a release of Kuma for one", async () => {
+    const site = await serve({
+        "/a/latest": { status: 302, to: "https://x/releases/tag/kuma-v0.3.0" },
+        "/b/latest": {
+            status: 302,
+            to: "https://x/releases/tag/linlin-v9.0.0",
+        },
+    });
+    expect(await latestVersion(`${site.url}/a`)).toBe("0.3.0");
+    expect(await latestVersion(`${site.url}/b`)).toBeNull();
+    site.close();
+});
 
-const updater = (releases: string, token: string | null) => {
+it("refuses a download that isn't the released file", async () => {
+    const name = `Kuma-${process.arch}.dmg`;
+    const site = await serve({
+        "/latest": { status: 302, to: "/tag/kuma-v0.3.0" },
+        "/download/kuma-v0.3.0/SHA256SUMS.txt": {
+            body: `${"0".repeat(64)}  ${name}\n`,
+        },
+        [`/download/kuma-v0.3.0/${name}`]: { body: "something else" },
+    });
     const folder = mkdtempSync(join(tmpdir(), "kuma-"));
     const app = join(folder, "Kuma.app");
     const updates = new Updates({
         version: "0.2.0",
         app,
         folder: join(folder, "updates"),
-        releases,
-        token: () => Promise.resolve(token),
+        releases: site.url,
         changed: () => undefined,
         quit: () => undefined,
     });
-    return { app, updates };
-};
-
-it("only takes a version for one", async () => {
-    let body = latest("0");
-    let status = 200;
-    const site = await serve(() => ({ status, body }));
-    expect(await latestRelease(site.url)).toMatchObject({ version: "0.3.0" });
-    body = latest("0", "../0.3.0");
-    expect(await latestRelease(site.url)).toBeNull();
-    status = 404;
-    expect(await latestRelease(site.url)).toBeNull();
-    status = 500;
-    await expect(latestRelease(site.url)).rejects.toThrow();
-    site.close();
-});
-
-it("refuses a download that isn't the released file", async () => {
-    const seen: (string | undefined)[] = [];
-    // Another host than the site's, as far as `fetch` is concerned.
-    const files = await serve((_url, token) => {
-        seen.push(token);
-        return { body: "something else" };
-    });
-    const site = await serve((url, token) => {
-        if (url === "/latest") return { body: latest("0".repeat(64)) };
-        seen.push(token);
-        return { status: 302, to: `${files.url}/image` };
-    });
-    const { app, updates } = updater(site.url, "mine");
     await updates.check();
     expect(updates.state()).toMatchObject({
         next: "0.3.0",
         status: "available",
     });
     await expect(updates.download()).rejects.toThrow("isn't the released file");
-    // The files' host never gets the token.
-    expect(seen).toEqual(["Bearer mine", undefined]);
     expect(updates.state().status).toBe("available");
     expect(existsSync(`${app}.new`)).toBe(false);
-    site.close();
-    files.close();
-});
-
-it("downloads for someone who signed in", async () => {
-    const site = await serve((url) =>
-        url === "/latest" ? { body: latest("0") } : { status: 401 },
-    );
-    const nobody = updater(site.url, null).updates;
-    await nobody.check();
-    await expect(nobody.download()).rejects.toThrow("Sign in to MonsieurTis");
-    const refused = updater(site.url, "old").updates;
-    await refused.check();
-    await expect(refused.download()).rejects.toThrow("Sign out of MonsieurTis");
     site.close();
 });
 
