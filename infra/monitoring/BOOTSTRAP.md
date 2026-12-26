@@ -25,7 +25,17 @@ cd infra/bootstrap && tofu init && tofu apply
       `stack-plugins:write` and `stack-plugins:delete`. Add a token to it.
 - [ ] 1Password: the token, in `grafana.cloud.GRAFANA_CLOUD_ACCESS_POLICY_TOFU_TOKEN`, then `make sync-secrets`.
 
-### 3. Deploy
+### 3. Modal
+
+Without it, everything works but Modal's costs.
+
+- [ ] [Settings → API tokens](https://modal.com/settings/tokens): a new token.
+- [ ] 1Password: its id in `modal.MODAL_USAGE_TOKEN_ID`, its secret in
+      `modal.MODAL_USAGE_TOKEN_SECRET`, then `make sync-secrets`.
+
+### 4. Deploy
+
+Neon's keys come from `infra/cloud`: deploy it first.
 
 Create the branch from `main`. Later, it only takes pull requests.
 

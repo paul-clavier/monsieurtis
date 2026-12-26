@@ -4,6 +4,31 @@ variable "project_id" {
   default     = "monsieurtis-498621"
 }
 
+variable "region" {
+  description = "Google Cloud region of the job that reads the providers' usage."
+  type        = string
+  default     = "europe-west1"
+}
+
+variable "image_tag" {
+  description = "Tag of the image to deploy. Set by the workflow."
+  type        = string
+}
+
+variable "modal_token_id" {
+  description = "Modal token to read its costs with (see BOOTSTRAP.md). Without it, Modal is left out."
+  type        = string
+  default     = ""
+  sensitive   = true
+}
+
+variable "modal_token_secret" {
+  description = "Secret of `modal_token_id`."
+  type        = string
+  default     = ""
+  sensitive   = true
+}
+
 variable "grafana_cloud_access_policy_token" {
   description = "Grafana Cloud access policy token this root manages the stack with. Scopes in BOOTSTRAP.md."
   type        = string

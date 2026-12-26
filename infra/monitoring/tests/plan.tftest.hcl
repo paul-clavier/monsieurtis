@@ -27,10 +27,23 @@ mock_provider "grafana" {
 
 variables {
   grafana_cloud_access_policy_token = "token"
+  image_tag                         = "abc"
 }
 
 run "plan" {
   command = plan
+}
+
+run "modal_is_optional" {
+  command = plan
+  variables {
+    modal_token_id     = "ak-1"
+    modal_token_secret = "as-1"
+  }
+  assert {
+    condition     = length(google_secret_manager_secret.usage) == 3
+    error_message = "Modal's token is given to the job when there is one."
+  }
 }
 
 run "refuses_a_check_that_wakes_the_sign_in" {
