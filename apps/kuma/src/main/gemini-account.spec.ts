@@ -1,4 +1,5 @@
-import { providerOf, serverModel } from "#shared/models";
+import type { Provider } from "#shared/models";
+import { providerOf, remoteModel } from "#shared/models";
 import type { Server } from "node:http";
 import { createServer } from "node:http";
 import type { AddressInfo } from "node:net";
@@ -68,7 +69,13 @@ const createAccount = () => {
 it("tells Gemini's models from the others, and keeps them off the server", () => {
     expect(providerOf("gemini-3.8-flash")).toBe("gemini");
     expect(providerOf("google/gemini-3.8-flash")).toBe("openrouter");
-    expect(serverModel("gemini-3.8-flash")).toBe("openrouter/free");
+    const server = (providers: Provider[]) =>
+        remoteModel("gemini-3.8-flash", {
+            providers,
+            model: "openrouter/free",
+        });
+    expect(server(["openrouter"])).toBe("openrouter/free");
+    expect(server(["openrouter", "gemini"])).toBe("gemini-3.8-flash");
 });
 
 it("only offers the models with a free tier", () => {
@@ -111,6 +118,7 @@ it("adds the key to what Pi asks, and drops it once refused", async () => {
     let key: string | null = GOOD;
     const bridge = new Bridge(
         {
+            replay: () => null,
             geminiKey: () => key,
             geminiFailed: (_status: number, body: string) => {
                 if (body === INVALID) key = null;

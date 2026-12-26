@@ -139,15 +139,28 @@ variable "registered_apps" {
       scopes = "openid offline_access profile email linlin:read linlin:write linlin:catalog"
     }
     # The MCP gateway (`https://mcp.monsieurtis.com`), one for all apps, for any
-    # MCP client given this client ID: a claude.ai custom connector, or Claude
-    # Code (`claude mcp add --client-id tis-mcp --callback-port 54217`).
+    # MCP client given this client ID. Each comes back to its own address after
+    # the sign-in; how to set them up is on https://monsieurtis.com/docs#mcp.
     # Without linlin:catalog: a model never changes the tags and ingredients
     # that everyone shares.
     tis-mcp = {
       redirect_uris = [
         "https://claude.ai/api/mcp/auth_callback",
         "https://claude.com/api/mcp/auth_callback",
+        # Kuma (MCP_REDIRECT_URL).
+        "http://localhost:47616/mcp/callback",
+        # Claude Code, with --callback-port 54217.
         "http://localhost:54217/callback",
+        # Codex, on any port. The end is made from the gateway's address:
+        # `codex mcp add` prints it.
+        "http://127.0.0.1/callback/uP7_y3jFypy2",
+        # Gemini CLI, with this redirectUri in its settings.
+        "http://localhost:7777/oauth/callback",
+        # Cursor.
+        "http://localhost:8787/callback",
+        # VS Code.
+        "http://127.0.0.1:33418/",
+        "https://vscode.dev/redirect",
       ]
       scopes = "openid offline_access profile email linlin:read linlin:write"
     }

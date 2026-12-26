@@ -1,0 +1,45 @@
+{
+    "name": "hawkeye-server",
+    "version": "0.0.0",
+    "private": true,
+    "license": "UNLICENSED",
+    "scripts": {
+        "build": "nest build",
+        "prisma:generate": "prisma generate --schema src/infrastructure/prisma/schema.prisma",
+        "prisma:validate": "prisma validate --schema src/infrastructure/prisma/schema.prisma",
+        "prisma:migrate": "bun --env-file=.env --bun run prisma migrate deploy",
+        "pipeline": "bun src/main.ts",
+        "pipeline:prod": "bun dist/main.js",
+        "typecheck": "tsc --noEmit",
+        "lint": "eslint .",
+        "test": "vitest run --passWithNoTests",
+        "format": "prettier --write . --ignore-path ../../../.gitignore --ignore-path ../../../.prettierignore && eslint --fix .",
+        "check": "prettier --check . --ignore-path ../../../.gitignore --ignore-path ../../../.prettierignore"
+    },
+    "dependencies": {
+        "@aws-sdk/client-s3": "catalog:storage",
+        "@monsieurtis/hawkeye-interfaces": "workspace:*",
+        "@nestjs/common": "catalog:nest",
+        "@nestjs/core": "catalog:nest",
+        "@prisma/client": "catalog:prisma",
+        "pg": "catalog:prisma",
+        "reflect-metadata": "catalog:nest",
+        "rxjs": "catalog:nest"
+    },
+    "devDependencies": {
+        "@monsieurtis/eslint-config": "workspace:*",
+        "@monsieurtis/tsconfig": "workspace:*",
+        "@nestjs/cli": "catalog:nest",
+        "@nestjs/schematics": "catalog:nest",
+        "@swc/cli": "catalog:nest",
+        "@swc/core": "catalog:nest",
+        "@types/bun": "catalog:tooling",
+        "@types/node": "catalog:tooling",
+        "@types/pg": "catalog:prisma",
+        "eslint": "catalog:tooling",
+        "prettier": "catalog:tooling",
+        "prisma": "catalog:prisma",
+        "typescript": "catalog:tooling",
+        "vitest": "catalog:build"
+    }
+}

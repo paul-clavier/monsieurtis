@@ -27,6 +27,11 @@ run "plan" {
   }
 
   assert {
+    condition     = alltrue([for c in google_cloud_run_v2_service.identity.template[0].containers : c.resources[0].cpu_idle])
+    error_message = "The sign-in would be paid for 15 minutes after each call, and use up the free hours."
+  }
+
+  assert {
     condition     = length(setsubtract(["/login", "/registration", "/recovery", "/consent", "/denied", "/logout", "/favicon.svg"], local.crocus_paths)) == 0
     error_message = "A page of the sign-in can't be opened from outside."
   }

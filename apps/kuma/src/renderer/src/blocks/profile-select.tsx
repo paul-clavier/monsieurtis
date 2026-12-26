@@ -5,12 +5,8 @@ import {
     isBuiltIn,
     LIGHT_PROFILE,
 } from "#shared/mentions";
-import {
-    PROVIDER_NAMES,
-    providerOf,
-    PROVIDERS,
-    serverModel,
-} from "#shared/models";
+import type { Provider } from "#shared/models";
+import { PROVIDER_NAMES, providerOf, PROVIDERS } from "#shared/models";
 import type { AppState, Profile } from "#shared/types";
 import { Button } from "@monsieurtis/ui/components/button";
 import {
@@ -109,8 +105,34 @@ export const isUsable = (
     remote = false,
 ) =>
     state !== undefined &&
-    state.accounts[remote ? "openrouter" : providerOf(model ?? state.model)]
-        .status === "ready";
+    (remote
+        ? state.remote.providers.includes(
+              providerOf(model ?? state.remote.model),
+          )
+        : state.accounts[providerOf(model ?? state.model)].status === "ready");
+
+/** Why some of the user's models aren't there. */
+const NotRemote = ({ state }: { state: AppState }) => {
+    const missing = PROVIDERS.filter(
+        (provider) =>
+            state.accounts[provider].status === "ready" &&
+            !state.remote.providers.includes(provider),
+    );
+    if (missing.length === 0) return null;
+    const waiting = missing.filter((p) => p !== "claude");
+    return (
+        <p className="border-t px-3 py-2 text-xs text-muted-foreground">
+            {[
+                waiting.length > 0 &&
+                    `${waiting.map((p) => PROVIDER_NAMES[p]).join(" and ")}: ${state.remote.outdated ? "once Remote is updated" : "connect it in Settings, under Remote"}.`,
+                missing.includes("claude") &&
+                    "Claude Code: only on this computer.",
+            ]
+                .filter(Boolean)
+                .join(" ")}
+        </p>
+    );
+};
 
 export const ModelSelect = ({
     value,
@@ -128,8 +150,10 @@ export const ModelSelect = ({
     const { data: state } = useApi("getState");
     const { data: models = [] } = useApi("listModels");
     const [open, setOpen] = useState(false);
-    const chosen = value ?? state?.model ?? null;
-    const current = (remote ? serverModel(chosen) : chosen) ?? "";
+    const current =
+        value ?? (remote ? state?.remote.model : state?.model) ?? "";
+    const offered = (provider: Provider) =>
+        !remote || (state?.remote.providers.includes(provider) ?? false);
     const pick = (model: string) => {
         setOpen(false);
         onChange(model);
@@ -175,9 +199,7 @@ export const ModelSelect = ({
                     {/* All the room there is, less the search field. */}
                     <CommandList className="max-h-[min(40rem,calc(var(--radix-popover-content-available-height,20rem)-4rem))] scroll-pt-9">
                         <CommandEmpty>No results</CommandEmpty>
-                        {PROVIDERS.filter(
-                            (provider) => !remote || provider === "openrouter",
-                        ).map((provider) => {
+                        {PROVIDERS.filter(offered).map((provider) => {
                             const own = models.filter(
                                 (m) => providerOf(m.id) === provider,
                             );
@@ -209,6 +231,7 @@ export const ModelSelect = ({
                             );
                         })}
                     </CommandList>
+                    {remote && state && <NotRemote state={state} />}
                 </Command>
             </PopoverContent>
         </Popover>

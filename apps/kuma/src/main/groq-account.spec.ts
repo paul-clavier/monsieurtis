@@ -1,4 +1,5 @@
-import { providerOf, serverModel } from "#shared/models";
+import type { Provider } from "#shared/models";
+import { providerOf, remoteModel } from "#shared/models";
 import { afterEach, expect, it, vi } from "vitest";
 import type { BridgeHandlers } from "./bridge";
 import { Bridge } from "./bridge";
@@ -11,7 +12,10 @@ afterEach(() => void vi.unstubAllGlobals());
 it("tells Groq's models from OpenRouter's of the same name", () => {
     expect(providerOf(MODEL)).toBe("groq");
     expect(providerOf("openai/gpt-oss-120b")).toBe("openrouter");
-    expect(serverModel(MODEL)).toBe("openrouter/free");
+    const server = (providers: Provider[]) =>
+        remoteModel(MODEL, { providers, model: "openrouter/free" });
+    expect(server(["openrouter"])).toBe("openrouter/free");
+    expect(server(["openrouter", "groq"])).toBe(MODEL);
 });
 
 it("only offers the models that answer", () => {
@@ -42,6 +46,7 @@ it("asks Groq with its own name for the model, and the user's key", async () => 
     const answered = vi.fn();
     const bridge = new Bridge(
         {
+            replay: () => null,
             groqKey: () => "gsk_1",
             groqRequest,
             groqAnswered: answered,

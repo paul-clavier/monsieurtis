@@ -153,6 +153,8 @@ export class ChatGptAccount extends ProviderAccount {
     constructor(
         private readonly urls: { auth: string; api: string },
         options: AccountOptions,
+        /** A client OpenAI issued before, for the same user. */
+        private readonly knownClient: () => string | null = () => null,
     ) {
         super("chatgpt", options);
     }
@@ -178,9 +180,27 @@ export class ChatGptAccount extends ProviderAccount {
     }
 
     override signOut() {
+        void this.endSession();
+    }
+
+    /** Signs out, and returns once OpenAI knows it. */
+    async endSession() {
         const { secret } = this;
         super.signOut();
-        if (secret) void this.discard(secret);
+        if (secret) await this.discard(secret);
+    }
+
+    /** What the user's other sign-ins have in common. `null`: signed out. */
+    clientId(): string | null {
+        return this.tokens()?.clientId ?? null;
+    }
+
+    /**
+     * Hands over a sign-in made for another computer, which renews it from then
+     * on: a refresh token is good for one use, so only one may have it.
+     */
+    handedOver() {
+        this.adopt(null);
     }
 
     /**
@@ -188,7 +208,9 @@ export class ChatGptAccount extends ProviderAccount {
      * Asked again with it, OpenAI's page says why (a plan that isn't eligible,
      * most often), as its own sample does.
      */
-    protected async prepare(client?: string): Promise<SignIn> {
+    protected async prepare(
+        client = this.knownClient() ?? undefined,
+    ): Promise<SignIn> {
         const { store } = this.options;
         const host = store.setting(HOST) ?? `urn:uuid:${randomUUID()}`;
         store.setSetting(HOST, host);

@@ -4,6 +4,7 @@
  * sandboxes it started, webhooks and its clock; anything else gets a 404.
  */
 import type { ApiMethod, PushMessage } from "#shared/api";
+import { providerOf } from "#shared/models";
 import type { RemoteSetup } from "#shared/remote";
 import { BRIDGE_URL, SANDBOX } from "#shared/sandbox-protocol";
 import type { Topic, Workspace } from "#shared/types";
@@ -28,6 +29,8 @@ import { httpMachines } from "./machines";
 import { isSessionFile, Sandboxes } from "./sandboxes";
 
 const CLOCK = "clock";
+/** The hash of the last ChatGPT sign-in the user's app handed over. */
+const TAKEN = "chatgpt-taken";
 /** Files that come with a message, in base64. */
 const MAX_BODY = 40 * 1024 * 1024;
 /** What a window is behind by, before it misses some of a terminal. */
@@ -98,6 +101,7 @@ const main = async () => {
     const accessHash = Buffer.from(need("KUMA_ACCESS_HASH"), "hex");
     const machines = httpMachines(need("KUMA_MACHINES_URL"));
     const openrouter = process.env.KUMA_OPENROUTER_URL;
+    const chatgpt = process.env.KUMA_CHATGPT_URL;
 
     const isUser = (request: IncomingMessage) => {
         const hash = createHash("sha256")
@@ -159,13 +163,14 @@ const main = async () => {
         cipher,
         urls: {
             openrouter: openrouter ?? "https://openrouter.ai",
-            chatgpt: {
-                auth: "https://auth.openai.com",
-                api: "https://api.openai.com/v1",
-            },
-            // Never asked here: the keys stay on the user's computer.
-            gemini: GEMINI_URL,
-            groq: GROQ_URL,
+            chatgpt: chatgpt
+                ? { auth: chatgpt, api: `${chatgpt}/v1` }
+                : {
+                      auth: "https://auth.openai.com",
+                      api: "https://api.openai.com/v1",
+                  },
+            gemini: process.env.KUMA_GEMINI_URL ?? GEMINI_URL,
+            groq: process.env.KUMA_GROQ_URL ?? GROQ_URL,
         },
         sandboxes: true,
         pages: { current: () => undefined, open: notHere },
@@ -291,6 +296,14 @@ const main = async () => {
         changed,
     });
 
+    const listAgain = async (model: string) => {
+        const provider = providerOf(model);
+        if (provider === "claude") return;
+        const account = core.accounts[provider];
+        if (!account.known().some((m) => m.id === model))
+            await account.models();
+    };
+
     const json = (response: ServerResponse, status: number, body: unknown) => {
         response.writeHead(status, { "Content-Type": "application/json" });
         response.end(JSON.stringify(body ?? null));
@@ -325,16 +338,42 @@ const main = async () => {
             const setup = JSON.parse(
                 (await readBody(request, MAX_BODY)).toString(),
             ) as RemoteSetup;
-            if (core.accounts.openrouter.key() !== setup.openrouterKey) {
-                core.accounts.openrouter.adopt(setup.openrouterKey);
-                // A session that starts now needs to know what its model takes.
-                if (setup.openrouterKey)
-                    await core.accounts.openrouter.models();
-            }
+            await Promise.all(
+                (
+                    [
+                        ["openrouter", setup.openrouterKey],
+                        ["gemini", setup.geminiKey],
+                        ["groq", setup.groqKey],
+                    ] as const
+                ).map(async ([provider, key]) => {
+                    const account = core.accounts[provider];
+                    if (account.key() === key) return;
+                    account.adopt(key);
+                    // A session that starts now needs to know what its model takes.
+                    if (key) await account.models();
+                }),
+            );
             core.store.setSetting("model", setup.model);
             core.store.mirror(setup);
             core.skills.mirror(setup.skills);
             changed("profiles", "skills", "groups");
+            return json(response, 200, null);
+        }
+        if (pathname === "/chatgpt") {
+            const { secret: given } = JSON.parse(
+                (await readBody(request, MAX_BODY)).toString(),
+            ) as { secret: string | null };
+            const account = core.accounts.chatgpt;
+            const hash =
+                given && createHash("sha256").update(given).digest("hex");
+            // Sent again, when the first answer was lost: it may have been
+            // renewed since, and the one that was sent is of no more use.
+            if (!hash || core.store.setting(TAKEN) !== hash) {
+                await account.endSession();
+                if (given) account.adopt(given);
+                core.store.setSetting(TAKEN, hash);
+                if (given) await account.models();
+            }
             return json(response, 200, null);
         }
         const method = /^\/api\/(\w+)$/.exec(pathname)?.[1];
@@ -347,6 +386,11 @@ const main = async () => {
             // A folder of the user's computer means nothing here.
             const [input] = args as { folder?: unknown }[];
             if (input) input.folder = null;
+        }
+        if (method === "createSession" || method === "updateSession") {
+            const { model } = (args.at(-1) ?? {}) as { model?: string | null };
+            // The app may know of one that came out since.
+            if (model) await listAgain(model);
         }
         const call = api[method as ApiMethod] as (...a: unknown[]) => unknown;
         json(response, 200, await call(...args));

@@ -1,16 +1,18 @@
 # `infra/monitoring`
 
-Alerts by email, uptime checks and a dashboard, on the free plan of Grafana Cloud. Only one
+Alerts by email, uptime checks and two dashboards, on the free plan of Grafana Cloud. Only one
 small job of it runs on our side, for the usage.
 
-| File               | Purpose                                                                |
-| ------------------ | ---------------------------------------------------------------------- |
-| `google.tf`        | Lets Grafana read the metrics and logs of Google Cloud, where they are |
-| `uptime.tf`        | Opens the sites from outside, every 5 minutes                          |
-| `alerts.tf`        | What is worth an email                                                 |
-| `usage.tf`         | The costs and free plans of Google, Neon and Modal, every 6 hours      |
-| `dashboard.tf`     | The "MonsieurTis overview" dashboard                                   |
-| `grafana-cloud.tf` | The Grafana Cloud stack, and the credentials this root manages it with |
+| File                   | Purpose                                                                |
+| ---------------------- | ---------------------------------------------------------------------- |
+| `google.tf`            | Lets Grafana read the metrics and logs of Google Cloud, where they are |
+| `uptime.tf`            | Opens the sites from outside, every 5 minutes                          |
+| `alerts.tf`            | What is worth an email                                                 |
+| `usage.tf`             | The costs and free plans of Google, Neon and Modal, every 6 hours      |
+| `dashboards.tf`        | What both dashboards share: names, colors, and how a chart draws       |
+| `dashboard-uptime.tf`  | "Uptime and performance"                                               |
+| `dashboard-billing.tf` | "Billing"                                                              |
+| `grafana-cloud.tf`     | The Grafana Cloud stack, and the credentials this root manages it with |
 
 From scratch: [BOOTSTRAP.md](BOOTSTRAP.md).
 
@@ -46,7 +48,7 @@ The free limits are at the top of `collect.py`: change them there with the plans
 
 ## Read the logs
 
-At the bottom of the dashboard: every service and job, with a menu for the app and one for the
+At the bottom of "Uptime and performance": every service and job, with a menu for the app and one for the
 level. To search, Grafana → Explore → "Google logs", with Google's
 [query language](https://docs.cloud.google.com/logging/docs/view/logging-query-language):
 
@@ -63,12 +65,13 @@ Open a pull request to `main`, then one from `main` to `infra_monitoring_main`: 
 applies it. What is changed in Grafana's own pages is lost at the next one.
 
 - **A new app**: its service, jobs, backups and logs are already there. Add its site to
-  `var.uptime_checks` once it is online, and its name to `log_menus` in `dashboard.tf`.
+  `var.uptime_checks` once it is online, and its name to `log_menus` in `dashboard-uptime.tf` and to `services` in
+  `dashboards.tf`.
 - **Change the Google key**: `tofu apply -replace=google_service_account_key.grafana`.
 
 ## Stay on the free plan
 
 - **Uptime checks**: 100,000 a month, and each address takes 9,000.
 - **Reading Google's metrics**: a million series a month. This is why its rules run every 15
-  minutes, and why the dashboard doesn't refresh by itself.
+  minutes, and why the dashboards don't refresh by themselves.
 - **Never move the stack to Grafana's Pro plan**, and give it no card.
