@@ -1,13 +1,9 @@
-@import "@fontsource/rammetto-one/latin-400.css";
-@import "@fontsource/abril-fatface/latin-400.css";
+@import "@fontsource/ranchers/latin-400.css";
+@import "@fontsource/im-fell-english/latin-400-italic.css";
 
 :root {
-    --ink: #2a1708;
-    --straw: #ffd257;
-    --red: #d6281f;
-    --paper: #ecd9ad;
-    /* Where the sea meets the sky, for sea.ts and the ship. */
-    --horizon: 56svh;
+    --ink: #0b0b0b;
+    --paper: #fff;
 }
 
 * {
@@ -15,86 +11,98 @@
 }
 
 html {
-    /* The sea without WebGL. */
-    background: linear-gradient(
-            #1579d3,
-            #8fd6f7 var(--horizon),
-            #0f7fc4 var(--horizon),
-            #06467f
-        )
-        fixed;
+    background: var(--paper);
 }
 
 body {
-    margin: 0;
+    position: relative;
     min-height: 100svh;
+    margin: 0;
     overflow-x: hidden;
     color: var(--ink);
-    font-family: "Abril Fatface", "Times New Roman", serif;
+    font-family: "Ranchers", "Arial Black", sans-serif;
 }
 
-#sea {
-    position: fixed;
+#chart,
+#voyage {
+    position: absolute;
     inset: 0;
     width: 100%;
-    height: 100svh;
+    height: 100%;
 }
 
+#voyage {
+    overflow: visible;
+    fill: none;
+    stroke: var(--ink);
+    stroke-linecap: round;
+    pointer-events: none;
+}
+
+#voyage .dashes {
+    stroke-width: 3.4;
+    stroke-dasharray: 11 9;
+}
+
+/* The sea stays clear along the route. */
+#voyage .clear {
+    stroke: var(--paper);
+    stroke-width: 11;
+}
+
+#marks {
+    stroke-width: 5;
+}
+
+/* Its waterline sits on the route. */
 .ship {
-    position: fixed;
-    top: var(--horizon);
-    right: 7vw;
-    width: clamp(120px, 21vw, 330px);
-    translate: 0 -86%;
-    transform-origin: 50% 90%;
-    animation: sail 6s ease-in-out infinite alternate;
+    position: absolute;
+    top: 0;
+    left: 0;
+    pointer-events: none;
 }
 
 .ship svg {
-    display: block;
-    width: 100%;
-    /* The waterline: the sea covers what is under it. */
-    clip-path: inset(0 0 7% 0);
+    position: absolute;
+    bottom: -0.35rem;
+    left: 0;
+    width: clamp(3.4rem, 5.6vw, 6rem);
+    translate: -50% 0;
+    transform-origin: 50% 90%;
+    animation: sail 5s ease-in-out infinite alternate;
+}
+
+.ship.west g {
+    transform: scaleX(-1);
+}
+
+.ship g {
+    transform-origin: 50% 50%;
 }
 
 @keyframes sail {
     from {
-        transform: rotate(-2.4deg) translateY(1.5%);
+        transform: rotate(-2.2deg);
     }
     to {
-        transform: rotate(2deg) translateY(-1.5%);
+        transform: rotate(2.2deg);
     }
 }
 
 main {
     position: relative;
-    display: flex;
-    min-height: 100svh;
-    flex-direction: column;
-    justify-content: space-between;
-    gap: 2.5rem;
-    padding: clamp(3.5rem, 11svh, 7rem) clamp(1.25rem, 6vw, 6rem)
-        clamp(1.75rem, 5svh, 3.5rem);
+    height: 100svh;
+    min-height: 40rem;
 }
 
 h1 {
+    position: absolute;
+    top: 12%;
+    left: 6.5vw;
     margin: 0;
-    color: #fff;
-    font:
-        400 clamp(2.6rem, 9.2vw, 8.6rem) / 0.98 "Rammetto One",
-        sans-serif;
-    letter-spacing: -0.01em;
-    paint-order: stroke fill;
-    -webkit-text-stroke: 0.13em var(--ink);
-    filter: drop-shadow(0 0.055em 0 var(--ink));
-}
-
-.line {
-    display: block;
-}
-
-.line + .line {
-    color: var(--straw);
+    font-size: min(12.4vw, 20.5svh);
+    font-weight: 400;
+    line-height: 0.8;
 }
 
 .hatted {
@@ -103,154 +111,153 @@ h1 {
 
 .hat {
     position: absolute;
+    bottom: 64%;
     left: 50%;
-    bottom: 68%;
-    width: 1.22em;
-    translate: -52% 0;
-    rotate: -9deg;
+    width: 0.8em;
     overflow: visible;
+    translate: -45% 0;
+    rotate: -8deg;
 }
 
-nav {
+.place {
+    position: absolute;
     display: flex;
-    flex-wrap: wrap;
-    gap: clamp(1rem, 2.4vw, 2rem);
-}
-
-.poster {
-    display: flex;
-    width: clamp(9.4rem, 15vw, 12.5rem);
+    width: min(33vw, 56svh);
     flex-direction: column;
     align-items: center;
-    padding: 0.7rem 0.8rem 0.75rem;
-    background:
-        radial-gradient(circle at 12% 8%, #b98a4a55, transparent 32%),
-        radial-gradient(circle at 92% 96%, #a8753a66, transparent 38%),
-        var(--paper);
-    box-shadow:
-        inset 0 0 1.4rem #a4713866,
-        0 1rem 1.6rem -0.6rem #04203b99;
-    color: #3a2412;
-    line-height: 1;
+    color: inherit;
     text-align: center;
     text-decoration: none;
-    rotate: -2.5deg;
-    transition:
-        rotate 0.25s,
-        translate 0.25s cubic-bezier(0.2, 1.6, 0.4, 1);
 }
 
-.poster + .poster {
-    rotate: 2deg;
+.place.linlin {
+    bottom: 7%;
+    left: 7vw;
 }
 
-.poster:is(:hover, :focus-visible) {
-    rotate: 0deg;
-    translate: 0 -0.6rem;
+.place.kuma {
+    right: 16vw;
+    bottom: 6%;
 }
 
-.poster:focus-visible {
-    outline: 4px solid #fff;
-    outline-offset: 4px;
+.island {
+    position: relative;
+    width: 100%;
+    aspect-ratio: 1;
 }
 
-.wanted {
-    font-size: clamp(1.75rem, 2.9vw, 2.4rem);
-    letter-spacing: 0.02em;
+.linlin .island {
+    margin-block: -9% -8%;
 }
 
-.photo {
+[data-port] {
+    position: absolute;
+}
+
+.linlin [data-port] {
+    top: 75%;
+    left: 82%;
+}
+
+.kuma [data-port] {
+    top: 71%;
+    left: 27%;
+}
+
+.name {
     display: grid;
-    width: 100%;
-    aspect-ratio: 1.42;
-    margin: 0.45rem 0;
-    place-items: center;
-    border: 3px solid #3a2412;
+    padding: 0.2rem 0.8rem 0.4rem;
+    line-height: 1;
 }
 
-.photo svg {
-    width: 100%;
-    height: 100%;
-}
-
-.photo.linlin {
-    background: #7cc7e8;
-}
-
-.photo.kuma {
-    background: #1b1925;
-}
-
-.small {
-    font-size: 0.8rem;
-    letter-spacing: 0.06em;
-    text-transform: uppercase;
-}
-
-.poster strong {
-    margin: 0.2rem 0 0.25rem;
-    font-size: clamp(1.7rem, 2.7vw, 2.25rem);
+.place strong {
+    padding: 0 0.35em 0.08em;
+    font-size: clamp(1.9rem, 3.3vw, 3rem);
     font-weight: 400;
-    text-transform: uppercase;
+    background: linear-gradient(var(--ink), var(--ink)) 0 0 / 0 100% no-repeat;
+    transition:
+        background-size 0.3s cubic-bezier(0.7, 0, 0.2, 1),
+        color 0.3s;
 }
 
-.bounty {
-    font-size: 1.02rem;
+.place:is(:hover, :focus-visible) strong {
+    background-size: 100% 100%;
+    color: var(--paper);
 }
 
-/* The berry sign, which fonts don't have. */
-.bounty::before {
-    content: "฿ ";
-    font-family: "Times New Roman", serif;
-    font-weight: 700;
+.place:focus-visible {
+    outline: 2px solid var(--ink);
+    outline-offset: 0.4rem;
 }
 
 .what {
-    width: 100%;
-    margin-top: 0.55rem;
-    padding-top: 0.5rem;
-    border-top: 2px solid #3a2412;
+    margin-top: 0.3rem;
     font:
-        600 0.82rem / 1.2 ui-sans-serif,
-        system-ui,
-        sans-serif;
+        italic clamp(1.1rem, 1.5vw, 1.35rem) / 1.2 "IM Fell English",
+        serif;
 }
 
-@media (max-width: 640px) {
-    :root {
-        --horizon: 48svh;
+[data-compass] {
+    position: absolute;
+    right: 5vw;
+    bottom: 9%;
+    width: clamp(6rem, 11vw, 10rem);
+    aspect-ratio: 1;
+}
+
+@media (max-aspect-ratio: 1/1) {
+    main {
+        min-height: 42rem;
     }
 
     h1 {
-        font-size: 12.2vw;
+        top: 9.5%;
+        left: 0;
+        width: 100%;
+        font-size: min(18.5vw, 12.5svh);
+        text-align: center;
     }
 
-    .ship {
-        right: 4vw;
-        width: 44vw;
+    .place {
+        width: min(56vw, 34svh);
     }
 
-    nav {
-        justify-content: center;
-        flex-wrap: nowrap;
+    .place.linlin {
+        top: 23.5%;
+        bottom: auto;
+        left: 9vw;
     }
 
-    .poster {
-        width: min(46%, 12rem);
-        padding-inline: 0.6rem;
+    .place.kuma {
+        right: 9vw;
+        bottom: 5%;
     }
 
-    .bounty {
-        font-size: 0.88rem;
+    /* It lands on the nearest toe of the paw. */
+    .kuma [data-port] {
+        top: 12.5%;
+        left: 36%;
+    }
+
+    #marks {
+        stroke-width: 4;
+    }
+
+    [data-compass] {
+        right: auto;
+        bottom: auto;
+        left: 9vw;
+        top: 60%;
+        width: 19vw;
     }
 }
 
 @media (prefers-reduced-motion: reduce) {
-    .ship {
+    .ship svg {
         animation: none;
     }
 
-    .poster {
+    .place strong {
         transition: none;
     }
 }

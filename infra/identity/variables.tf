@@ -145,9 +145,13 @@ variable "registered_apps" {
       ]
     }
     # Kuma, the desktop app: the sign-in runs in the user's browser and comes
-    # back to a port of their computer (RFC 8252).
+    # back to a port of their computer (RFC 8252). The other address is the
+    # download of the app, on its site.
     kuma = {
-      redirect_uris = ["http://localhost:54218/auth/callback"]
+      redirect_uris = [
+        "http://localhost:54218/auth/callback",
+        "https://kuma.monsieurtis.com/download/callback",
+      ]
     }
   }
 }
