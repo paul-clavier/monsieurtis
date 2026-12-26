@@ -13,6 +13,7 @@ export const AccountRow = ({
     account,
     signIn = "Sign in",
     signOut = "Sign out",
+    other,
 }: {
     provider: Provider;
     detail: string;
@@ -20,22 +21,25 @@ export const AccountRow = ({
     /** What the sign-in button says. */
     signIn?: ReactNode;
     signOut?: string;
+    /** Another way in, before the sign-in button. */
+    other?: ReactNode;
 }) => (
     <Row
         name={PROVIDER_NAMES[provider]}
         status={
             account.status === "ready" ? (
-                <Status tone="ready">Signed in</Status>
+                <Status tone="ready">Ready</Status>
             ) : account.status === "waiting" ? (
                 <Status tone="busy">Waiting for sign-in</Status>
             ) : account.error ? (
                 <Status tone="error">{account.error}</Status>
             ) : (
-                <Status tone="off">Not signed in</Status>
+                <Status tone="off">Not set up</Status>
             )
         }
         detail={detail}
     >
+        {account.status === "none" && other}
         {account.status === "none" ? (
             <Button size="sm" onClick={() => void act("signInTo", provider)}>
                 {signIn}

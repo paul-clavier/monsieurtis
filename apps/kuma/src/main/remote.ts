@@ -12,6 +12,7 @@ import type {
     Topic,
     Trigger,
 } from "#shared/types";
+import type { RemoteUsage } from "#shared/usage";
 import { basename } from "node:path";
 import WebSocket from "ws";
 import type { ServerAccess } from "./modal";
@@ -60,6 +61,7 @@ export class Remote {
             push: (message: PushMessage) => void;
             deploy: (earlier: ServerAccess | null) => Promise<ServerAccess>;
             delete: () => Promise<void>;
+            usage: () => Promise<RemoteUsage>;
         },
     ) {}
 
@@ -373,6 +375,8 @@ export class Remote {
             ...api,
             deployRemote: () => this.deploy(),
             deleteRemote: () => this.delete(),
+            getRemoteUsage: async () =>
+                this.access() ? this.options.usage() : null,
 
             listSessions: () => [...api.listSessions(), ...this.sessions],
             createSession: async ({ remote, ...input }) => {

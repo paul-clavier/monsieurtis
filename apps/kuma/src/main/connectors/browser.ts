@@ -1,18 +1,20 @@
-import { execFile } from "node:child_process";
-import { existsSync } from "node:fs";
-import { createRequire } from "node:module";
-import { dirname, join } from "node:path";
-import { promisify } from "node:util";
-import type * as Playwright from "playwright-core";
-import type { BrowserContext, Locator, Page } from "playwright-core";
-import { paths } from "../paths";
+/**
+ * What an agent does in the browser panel of its session: the page the user
+ * sees there, with the sign-ins they have in it.
+ */
+import type { WebContents } from "electron";
 import type { HostedConnector } from "./types";
 import { objectSchema, text } from "./types";
 
-/** Given to Kuma itself when trying things, away from the real keychain. */
-export const MOCK_KEYCHAIN = "use-mock-keychain";
+/** Where the pages are. */
+export interface Pages {
+    current: (sessionId: string) => WebContents | undefined;
+    open: (sessionId: string) => Promise<WebContents>;
+}
+
 const MAX_TEXT = 20_000;
 const ACTION_TIMEOUT_MS = 10_000;
+const NAVIGATION_TIMEOUT_MS = 30_000;
 /** What a page gets to react to a click before it is read. */
 const SETTLE_MS = 1200;
 
@@ -44,86 +46,126 @@ const READ_PAGE = `(() => {
     return { title: document.title, url: location.href, text: document.body ? document.body.innerText : '', controls };
 })()`;
 
-const load = createRequire(import.meta.url);
+/** Brings a control into view, and says where to click it. */
+const PLACE_OF = (selector: string) => `(() => {
+    const e = document.querySelector('${selector}');
+    if (!e) return null;
+    e.scrollIntoView({ block: 'center', inline: 'center', behavior: 'instant' });
+    const r = e.getClientRects()[0] ?? e.getBoundingClientRect();
+    const x = r.left + r.width / 2, y = r.top + r.height / 2;
+    const top = document.elementFromPoint(x, y);
+    // One in a shadow root answers with its host.
+    const free = top && (e.contains(top) || top.contains(e) || e.labels && [...e.labels].some((l) => l.contains(top)));
+    return { x, y, free: Boolean(free) };
+})()`;
 
-/** Playwright drives Chromium. It looks for it where this variable says. */
-let loaded: typeof Playwright | null = null;
-const playwright = () => {
-    if (loaded) return loaded;
-    const before = process.env.PLAYWRIGHT_BROWSERS_PATH;
-    process.env.PLAYWRIGHT_BROWSERS_PATH = paths.browsers;
-    loaded = load("playwright-core") as typeof Playwright;
-    // Read once, when it loads: the user's own tools keep theirs.
-    if (before === undefined) delete process.env.PLAYWRIGHT_BROWSERS_PATH;
-    else process.env.PLAYWRIGHT_BROWSERS_PATH = before;
-    return loaded;
+/** Puts the cursor in a field, with all that is in it selected. */
+const SELECT_ALL = (selector: string) => `(() => {
+    const e = document.querySelector('${selector}');
+    if (!e) return false;
+    e.focus();
+    if (typeof e.select === 'function') e.select();
+    else if (e.isContentEditable) getSelection().selectAllChildren(e);
+    else return false;
+    return true;
+})()`;
+
+const wait = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
+
+/** A page may never answer: one that shows an alert, for instance. */
+const within = async <T>(promise: Promise<T>, ms: number): Promise<T> => {
+    let timer: NodeJS.Timeout | undefined;
+    try {
+        return await Promise.race([
+            promise,
+            new Promise<never>((_resolve, reject) => {
+                timer = setTimeout(
+                    () => reject(new Error("The page doesn't answer")),
+                    ms,
+                );
+            }),
+        ]);
+    } finally {
+        clearTimeout(timer);
+    }
 };
 
-/**
- * A Chromium of Kuma's own: not the user's browser, but a window they see and
- * can take over, to sign in for instance. Each session has a tab in it.
- */
+const evaluate = <T>(page: WebContents, code: string): Promise<T> =>
+    within(
+        page.mainFrame.executeJavaScript(code) as Promise<T>,
+        ACTION_TIMEOUT_MS,
+    );
+
+/** The browser's own input: a page can't tell it from the user's. */
+const input = async (
+    page: WebContents,
+    method: string,
+    params: Record<string, unknown>,
+) => {
+    if (!page.debugger.isAttached()) {
+        page.debugger.attach("1.3");
+        // It answers as if it was in front, whatever the user looks at.
+        await page.debugger.sendCommand("Emulation.setFocusEmulationEnabled", {
+            enabled: true,
+        });
+    }
+    await within(page.debugger.sendCommand(method, params), ACTION_TIMEOUT_MS);
+};
+
+const click = async (page: WebContents, selector: string) => {
+    const place = await evaluate<{
+        x: number;
+        y: number;
+        free: boolean;
+    } | null>(page, PLACE_OF(selector));
+    if (!place) throw new Error("This control is gone. Read the page again.");
+    if (!place.free)
+        throw new Error(
+            "Something covers this control, like a banner to close first.",
+        );
+    const { x, y } = place;
+    const mouse = (type: string, buttons: number) =>
+        input(page, "Input.dispatchMouseEvent", {
+            type,
+            x,
+            y,
+            buttons,
+            button: type === "mouseMoved" ? "none" : "left",
+            clickCount: type === "mouseMoved" ? 0 : 1,
+        });
+    await mouse("mouseMoved", 0);
+    await mouse("mousePressed", 1);
+    await mouse("mouseReleased", 0);
+};
+
+const type = async (
+    page: WebContents,
+    selector: string,
+    value: string,
+    submit: boolean,
+) => {
+    if (!(await evaluate<boolean>(page, SELECT_ALL(selector))))
+        throw new Error("Nothing can be typed in this control");
+    const key = (event: string, name: string, code: number, typed?: string) =>
+        input(page, "Input.dispatchKeyEvent", {
+            type: event,
+            key: name,
+            code: name,
+            windowsVirtualKeyCode: code,
+            ...(typed ? { text: typed } : {}),
+        });
+    if (value) await input(page, "Input.insertText", { text: value });
+    else {
+        await key("rawKeyDown", "Backspace", 8);
+        await key("keyUp", "Backspace", 8);
+    }
+    if (!submit) return;
+    await key("keyDown", "Enter", 13, "\r");
+    await key("keyUp", "Enter", 13);
+};
+
 export class BrowserConnector {
-    private context: Promise<BrowserContext> | null = null;
-    private readonly tabs = new Map<string, Page>();
-    private installing = false;
-    private installError: string | null = null;
-
-    constructor(
-        private readonly changed: () => void,
-        private readonly mockKeychain: boolean,
-    ) {}
-
-    /** Downloads the Chromium that goes with this version of Playwright. */
-    async install(): Promise<void> {
-        if (this.installing) return;
-        this.installing = true;
-        this.installError = null;
-        this.changed();
-        try {
-            await promisify(execFile)(
-                process.execPath,
-                [
-                    join(dirname(load.resolve("playwright-core")), "cli.js"),
-                    "install",
-                    "--no-shell",
-                    "chromium",
-                ],
-                {
-                    env: {
-                        ...process.env,
-                        ELECTRON_RUN_AS_NODE: "1",
-                        PLAYWRIGHT_BROWSERS_PATH: paths.browsers,
-                    },
-                },
-            );
-        } catch {
-            this.installError = "Chromium could not be downloaded";
-        }
-        this.installing = false;
-        this.changed();
-    }
-
-    close(sessionId: string) {
-        void this.tabs
-            .get(sessionId)
-            ?.close()
-            .catch(() => undefined);
-    }
-
-    /** Whether there is a Chromium to close before quitting. */
-    get isOpen(): boolean {
-        return this.context !== null;
-    }
-
-    async closeAll() {
-        const context = await this.context?.catch(() => null);
-        await context?.close().catch(() => undefined);
-    }
-
-    private installed(): boolean {
-        return existsSync(playwright().chromium.executablePath());
-    }
+    constructor(private readonly pages: Pages) {}
 
     build(): HostedConnector {
         const read = { grants: ["read"], grantFor: () => "read" };
@@ -133,15 +175,9 @@ export class BrowserConnector {
                 id: "browser",
                 type: "builtin",
                 name: "Browser",
-                description: "Chromium, with a profile of Kuma's own",
-                status: this.installing
-                    ? "connecting"
-                    : this.installed()
-                      ? "ready"
-                      : "missing",
-                detail: this.installing
-                    ? "Downloading Chromium"
-                    : this.installError,
+                description: "The panel beside the session, signed in as you",
+                status: "ready",
+                detail: null,
                 removable: false,
                 tools: [
                     {
@@ -166,7 +202,7 @@ export class BrowserConnector {
                     name: "browser_open",
                     label: "Open page",
                     description:
-                        "Open a web page and read it: its text, and its numbered links, buttons and fields.",
+                        "Open a web page in the browser panel the user has beside this session, and read it: its text, and its numbered links, buttons and fields.",
                     parameters: objectSchema(
                         { url: text("An http or https address") },
                         ["url"],
@@ -176,10 +212,8 @@ export class BrowserConnector {
                         const url = new URL(String(args.url));
                         if (!/^https?:$/.test(url.protocol))
                             throw new Error("Only web pages can be opened");
-                        const page = await this.tab(session.id);
-                        await page.goto(url.href, {
-                            waitUntil: "domcontentloaded",
-                        });
+                        const page = await this.pages.open(session.id);
+                        await this.go(page, url.href);
                         return this.read(page);
                     },
                 },
@@ -187,7 +221,8 @@ export class BrowserConnector {
                     ...read,
                     name: "browser_read",
                     label: "Read page",
-                    description: "Read the page that is open in the browser.",
+                    description:
+                        "Read the page that is open in the browser panel, by you or by the user.",
                     parameters: objectSchema({}),
                     describe: () => "",
                     run: (_args, { session }) =>
@@ -212,9 +247,7 @@ export class BrowserConnector {
                     describe: (args, { id }) =>
                         `Click: ${String(args.label)}\n${this.address(id)}`,
                     run: (args, { session }) =>
-                        this.act(session.id, args, (control) =>
-                            control.click(),
-                        ),
+                        this.act(session.id, args, click),
                 },
                 {
                     ...act,
@@ -237,119 +270,78 @@ export class BrowserConnector {
                     describe: (args, { id }) =>
                         `Type in ${String(args.label)}: ${String(args.text)}${args.submit ? "\nThen press Enter" : ""}\n${this.address(id)}`,
                     run: (args, { session }) =>
-                        this.act(session.id, args, async (control) => {
-                            await control.fill(String(args.text));
-                            if (args.submit) await control.press("Enter");
-                        }),
+                        this.act(session.id, args, (page, control) =>
+                            type(
+                                page,
+                                control,
+                                String(args.text),
+                                args.submit === true,
+                            ),
+                        ),
                 },
             ],
         };
     }
 
-    /** Started at the first page, and again if the user closed it. */
-    private open(): Promise<BrowserContext> {
-        this.context ??= (async () => {
-            if (!this.installed())
-                throw new Error(
-                    "Chromium isn't installed. The user can install it in Connectors.",
-                );
-            const context = await playwright().chromium.launchPersistentContext(
-                paths.browserProfile,
-                {
-                    headless: false,
-                    chromiumSandbox: true,
-                    viewport: null,
-                    // Playwright's defaults have Chromium keep the sites'
-                    // sign-ins without the keychain.
-                    ignoreDefaultArgs: this.mockKeychain
-                        ? []
-                        : [`--${MOCK_KEYCHAIN}`, "--password-store=basic"],
-                    // Quitting is the app's to handle.
-                    handleSIGINT: false,
-                    handleSIGTERM: false,
-                    handleSIGHUP: false,
-                },
-            );
-            context.setDefaultTimeout(ACTION_TIMEOUT_MS);
-            context.setDefaultNavigationTimeout(30_000);
-            context.on("close", () => {
-                this.context = null;
-                this.tabs.clear();
-            });
-            return context;
-        })().catch((error: Error) => {
-            this.context = null;
-            throw error;
+    private async go(page: WebContents, url: string) {
+        // There is nothing to go back to before the first page.
+        if (page.getURL() === "about:blank")
+            page.once("did-navigate", () => page.navigationHistory.clear());
+        const loaded = page.loadURL(url).catch((error: Error) => {
+            // It went on to another address by itself.
+            if (!error.message.includes("ERR_ABORTED")) throw error;
         });
-        return this.context;
+        // A page can be read long before its last image is there.
+        const shown = new Promise<void>((resolve) =>
+            page.once("dom-ready", () => resolve()),
+        );
+        const failures: Error[] = [];
+        loaded.catch((error: Error) => failures.push(error));
+        await within(Promise.race([loaded, shown]), NAVIGATION_TIMEOUT_MS);
+        await wait(SETTLE_MS);
+        // The page that says so was shown first.
+        if (failures[0]) throw failures[0];
     }
 
-    private async tab(sessionId: string): Promise<Page> {
-        const current = this.tabs.get(sessionId);
-        if (current && !current.isClosed()) return current;
-        const context = await this.open();
-        // Chromium starts with an empty tab: the first session takes it.
-        const used = new Set(this.tabs.values());
-        const page =
-            context
-                .pages()
-                .find((p) => !used.has(p) && p.url() === "about:blank") ??
-            (await context.newPage());
-        this.follow(sessionId, page);
-        return page;
-    }
-
-    /** A link that opens a new tab takes the session with it. */
-    private follow(sessionId: string, page: Page) {
-        this.tabs.set(sessionId, page);
-        page.on("popup", (popup) => this.follow(sessionId, popup));
-        page.on("close", () => {
-            if (this.tabs.get(sessionId) !== page) return;
-            this.tabs.delete(sessionId);
-        });
-    }
-
-    private current(sessionId: string): Page {
-        const page = this.tabs.get(sessionId);
+    private current(sessionId: string): WebContents {
+        const page = this.pages.current(sessionId);
         if (!page) throw new Error("No page is open. Use browser_open first.");
         return page;
     }
 
     private address(sessionId: string): string {
-        return this.tabs.get(sessionId)?.url() ?? "";
+        return this.pages.current(sessionId)?.getURL() ?? "";
     }
 
     private async act(
         sessionId: string,
         args: Record<string, unknown>,
-        run: (control: Locator) => Promise<void>,
+        run: (page: WebContents, selector: string) => Promise<void>,
     ): Promise<string> {
         const page = this.current(sessionId);
         const selector = `[data-kuma="${Math.trunc(Number(args.control))}"]`;
         // The label is what the user approved: it has to be this control's.
-        const label = await page.evaluate<string | null>(
+        const label = await evaluate<string | null>(
+            page,
             `((e) => e && ${LABEL_OF}(e))(document.querySelector('${selector}'))`,
         );
         if (label !== String(args.label))
             throw new Error(
                 "No control has this number and this label. Read the page again.",
             );
-        await run(page.locator(selector));
-        await page.waitForTimeout(SETTLE_MS).catch(() => undefined);
-        // It may have opened another tab, or closed this one.
+        await run(page, selector);
+        await wait(SETTLE_MS);
         return this.read(this.current(sessionId));
     }
 
-    private async read(page: Page): Promise<string> {
-        await page
-            .waitForLoadState("load", { timeout: 5000 })
-            .catch(() => undefined);
+    private async read(page: WebContents): Promise<string> {
+        for (let i = 0; i < 20 && page.isLoading(); i++) await wait(250);
         const {
             title,
             url,
             text: content,
             controls,
-        } = await page.evaluate<PageContent>(READ_PAGE);
+        } = await evaluate<PageContent>(page, READ_PAGE);
         const body =
             content.length > MAX_TEXT
                 ? `${content.slice(0, MAX_TEXT)}\n[page cut]`

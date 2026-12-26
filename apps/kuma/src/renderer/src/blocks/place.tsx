@@ -15,8 +15,10 @@ import {
 import { cn } from "@monsieurtis/ui/lib/utils";
 import { CloudIcon, LaptopIcon } from "lucide-react";
 import { useState } from "react";
+import { KeyRow } from "./keys";
 import { QUIET } from "./profile-select";
 import { Row, Rows, Section, Status } from "./rows";
+import { RemoteSpending } from "./usage";
 
 /** Next to what is on the server. */
 export const RemoteMark = () => (
@@ -92,8 +94,9 @@ export const RemoteSection = () => {
     return (
         <Section title="Remote">
             <Rows>
+                <KeyRow name="modal" />
                 <Row
-                    name="Modal"
+                    name="Server"
                     status={<Status tone={tone}>{error ?? label}</Status>}
                     detail="Sessions that go on without this computer"
                 >
@@ -120,6 +123,7 @@ export const RemoteSection = () => {
                         </Button>
                     )}
                 </Row>
+                {status !== "none" && !busy && <RemoteSpending />}
             </Rows>
             <ConfirmDelete
                 deletion={deletion}

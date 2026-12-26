@@ -110,13 +110,7 @@ export interface Connector {
     description: string;
     tools: ConnectorTool[];
     /** `waiting`: for the user to sign in, in their browser. */
-    status:
-        | "ready"
-        | "connecting"
-        | "waiting"
-        | "sign-in"
-        | "missing"
-        | "error";
+    status: "ready" | "connecting" | "waiting" | "sign-in" | "error";
     /** The account or the cluster, a server's address, or an error. */
     detail: string | null;
     removable: boolean;
@@ -181,7 +175,7 @@ export interface LocalToolParam {
     required: boolean;
 }
 
-/** A tool the user defined, run as `kuma run <name> --param value`. */
+/** A script the user kept, run as `kuma run <name> --param value`. */
 export interface LocalTool {
     name: string;
     description: string;
@@ -190,6 +184,8 @@ export interface LocalTool {
     /** Off until the user reviewed it, when an agent wrote it. */
     enabled: boolean;
     author: "user" | "agent";
+    /** The session it was kept from. */
+    sessionId?: string;
 }
 
 /** What a profile or a skill was, before it was changed. */
@@ -315,14 +311,14 @@ export interface Model {
     name: string;
 }
 
-/** An account that models run on, signed in to in the browser. */
+/** An account that models run on: signed in to in the browser, or a key. */
 export interface Account {
     status: "none" | "waiting" | "ready";
     error: string | null;
 }
 
 /** What a user can enter in Settings. It is kept encrypted, and never read back. */
-export type KeyName = "openrouter" | "modal" | "google";
+export type KeyName = "openrouter" | "gemini" | "groq" | "modal" | "google";
 
 export interface KeyPair {
     /** Empty when there is only a secret. */
@@ -351,6 +347,8 @@ export interface AppState {
     welcomeChatGpt: boolean;
     model: string;
     remote: RemoteState;
+    /** `null`: there is nobody to upload for. */
+    sync?: SyncState | null;
     /** What the app and its server can say to each other. */
     version: number;
     /** On the server: why the clock doesn't know its routines. */
@@ -375,7 +373,16 @@ export type Topic =
     | "artefacts"
     | "triggers"
     | "memories"
-    | "localTools";
+    | "localTools"
+    | "usage";
+
+/** The copies of the sessions online. */
+export interface SyncState {
+    status: "off" | "on" | "busy" | "error";
+    error: string | null;
+    /** The user copied the recovery key. */
+    keyKept: boolean;
+}
 
 /** Kuma's server, for the sessions that go on without this computer. */
 export interface RemoteState {

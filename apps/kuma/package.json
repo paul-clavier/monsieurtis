@@ -32,7 +32,6 @@
         "@modelcontextprotocol/sdk": "catalog:mcp",
         "croner": "catalog:build",
         "node-pty": "1.1.0",
-        "playwright-core": "1.66.1",
         "ws": "^8.21.0",
         "zod": "catalog:zod"
     },

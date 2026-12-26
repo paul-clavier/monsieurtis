@@ -3,6 +3,7 @@ import { ChatGptWelcome } from "#/blocks/chatgpt";
 import { NewSessionDialog } from "#/blocks/new-session-dialog";
 import { SearchDialog } from "#/blocks/search-dialog";
 import { AppSidebar } from "#/blocks/sidebar";
+import { BrowserPagesProvider } from "#/hooks/browser-pages";
 import { useNavigation } from "#/hooks/navigation";
 import { ArtefactsPage } from "#/pages/artefacts-page";
 import { ConnectorsPage } from "#/pages/connectors-page";
@@ -41,7 +42,9 @@ export const App = () => {
                     <ChatGptWelcome />
                     <AppSidebar />
                     <SidebarInset className="min-w-0 overflow-hidden">
-                        <CurrentPage />
+                        <BrowserPagesProvider>
+                            <CurrentPage />
+                        </BrowserPagesProvider>
                     </SidebarInset>
                     <SearchDialog />
                     <NewSessionDialog />
@@ -62,7 +65,7 @@ const CurrentPage = () => {
         case "session":
             return <SessionPage key={view.id} id={view.id} />;
         case "artefacts":
-            return <ArtefactsPage id={view.id} />;
+            return <ArtefactsPage id={view.id} tab={view.tab} />;
         case "triggers":
             return <TriggersPage key={view.id} id={view.id} />;
         case "profiles":

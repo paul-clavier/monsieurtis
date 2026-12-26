@@ -5,10 +5,12 @@ import {
     removeLocalTool,
     writeLocalTool,
 } from "#shared/local-tools";
+import { isBuiltIn } from "#shared/mentions";
 import type { Provider } from "#shared/models";
-import { PROVIDERS } from "#shared/models";
+import { PROVIDER_NAMES, PROVIDERS } from "#shared/models";
 import { REMOTE_VERSION } from "#shared/remote";
 import type { Attachment, RemoteState, Topic } from "#shared/types";
+import { NO_USAGE } from "#shared/usage";
 import { existsSync, readFileSync, writeFileSync } from "node:fs";
 import { readFile, stat } from "node:fs/promises";
 import { homedir } from "node:os";
@@ -19,14 +21,17 @@ import type { Auth } from "./auth";
 import { readDiff, readWorkspace } from "./changes";
 import type { ConnectorHub } from "./connectors/hub";
 import { GOOGLE_CLIENT, MCP_CATALOG } from "./connectors/mcp";
+import type { KeyAccount } from "./key-account";
 import { checkKey, MODAL_TOKEN } from "./keys";
 import type { OpenRouterAccount } from "./openrouter-account";
 import { paths } from "./paths";
 import type { Place } from "./place";
 import type { ModelAccount } from "./provider-account";
+import type { SessionSync } from "./session-sync";
 import type { Sessions } from "./sessions";
 import type { Skills } from "./skills";
 import type { Store } from "./store";
+import { snippetOf } from "./store";
 import type { Triggers } from "./triggers";
 import type { Updates } from "./updates";
 
@@ -57,6 +62,7 @@ export interface Desktop {
     openExternal: (url: string) => Promise<void>;
     /** Asks the user where. */
     save?: (name: string, data: Buffer) => Promise<void>;
+    copy?: (text: string) => void;
     trash: (path: string) => Promise<void>;
     /** Selects a file in its folder. */
     reveal?: (path: string) => void;
@@ -71,6 +77,11 @@ export interface Desktop {
         resize: (id: string, columns: number, rows: number) => void;
         close: (id: string) => void;
     };
+    /** The pages of the browser panel. */
+    browser?: {
+        attach: (id: string, page: number) => void;
+        close: (id: string) => void;
+    };
 }
 
 export const createApi = (app: {
@@ -83,6 +94,8 @@ export const createApi = (app: {
     triggers: Triggers;
     accounts: Record<Provider, ModelAccount> & {
         openrouter: Pick<OpenRouterAccount, "key" | "useKey">;
+        gemini: Pick<KeyAccount, "key" | "useKey">;
+        groq: Pick<KeyAccount, "key" | "useKey">;
     };
     defaultModel: () => string;
     place: Pick<Place, "attachment" | "deliver" | "readFile" | "away">;
@@ -90,6 +103,7 @@ export const createApi = (app: {
     clockError?: () => string | null;
     /** What only an app with a window can do. */
     desktop: Desktop;
+    sync?: SessionSync;
     updates?: Pick<Updates, "state" | "check" | "download" | "restart">;
     changed: (...topics: Topic[]) => void;
 }): KumaApi => {
@@ -123,9 +137,13 @@ export const createApi = (app: {
                 openrouter: accounts.openrouter.state(),
                 chatgpt: accounts.chatgpt.state(),
                 claude: accounts.claude.state(),
+                gemini: accounts.gemini.state(),
+                groq: accounts.groq.state(),
             },
             keys: {
                 openrouter: accounts.openrouter.key() !== null,
+                gemini: accounts.gemini.key() !== null,
+                groq: accounts.groq.key() !== null,
                 modal: store.secret(MODAL_TOKEN) !== null,
                 google: store.secret(GOOGLE_CLIENT) !== null,
             },
@@ -135,6 +153,7 @@ export const createApi = (app: {
                 !store.setting(WELCOMED),
             remote: app.remote?.() ?? { status: "none", error: null },
             release: app.updates?.state() ?? null,
+            sync: app.sync?.state() ?? null,
             home: homedir(),
             version: REMOTE_VERSION,
             clockError: app.clockError?.() ?? null,
@@ -157,27 +176,56 @@ export const createApi = (app: {
         restartToUpdate: () => app.updates?.restart(),
         saveKey: async (name, input) => {
             const key = checkKey(name, input);
-            if (name === "openrouter")
-                await accounts.openrouter.useKey(key.secret);
+            if (name === "openrouter" || name === "gemini" || name === "groq")
+                await accounts[name].useKey(key.secret);
             else
                 store.setSecret(
                     name === "modal" ? MODAL_TOKEN : GOOGLE_CLIENT,
                     JSON.stringify(key),
                 );
-            changed("state", "connectors");
+            changed("state", "connectors", "usage");
         },
         removeKey: (name) => {
-            if (name === "openrouter") accounts.openrouter.signOut();
+            if (name === "openrouter" || name === "gemini" || name === "groq")
+                accounts[name].signOut();
             else
                 store.setSecret(
                     name === "modal" ? MODAL_TOKEN : GOOGLE_CLIENT,
                     null,
                 );
-            changed("state", "connectors");
+            changed("state", "connectors", "usage");
+        },
+        turnOnSync: async (recoveryKey) =>
+            (await app.sync?.turnOn(recoveryKey)) ?? true,
+        turnOffSync: async (deleteCopies) =>
+            app.sync?.turnOff({ deleteCopies }),
+        syncNow: async () => app.sync?.run(),
+        copyRecoveryKey: () => {
+            const key = app.sync?.recoveryKey();
+            if (key) app.desktop.copy?.(key);
         },
         // The app on a computer answers these (`remote.ts`).
         deployRemote: () => Promise.reject(new Error("Not available")),
         deleteRemote: () => Promise.reject(new Error("Not available")),
+        getRemoteUsage: () => Promise.resolve(null),
+        getUsage: async (provider, model) => {
+            const { limits, facts, error } = await accounts[provider]
+                .usage(model)
+                .then(
+                    (usage) => ({ ...usage, error: null }),
+                    () => ({
+                        ...NO_USAGE,
+                        error: `${PROVIDER_NAMES[provider]} didn't give its limits`,
+                    }),
+                );
+            return {
+                limits,
+                facts,
+                error,
+                today: store.tokens(provider, 1),
+                month: store.tokens(provider, 30),
+            };
+        },
         listModels: async () =>
             (
                 await Promise.all(
@@ -223,6 +271,7 @@ export const createApi = (app: {
                 triggerId: null,
             });
             changed("sessions");
+            sessions.mention(id, prompt);
             // A failure shows in the session itself.
             void sessions
                 .send(id, given(id, prompt, files))
@@ -245,36 +294,29 @@ export const createApi = (app: {
             changed("sessions");
         },
         deleteSession: async (id) => {
-            hub.browser.close(id);
+            app.desktop.browser?.close(id);
             app.desktop.terminals?.close(id);
             sessions.remove(id);
             changed("sessions", "artefacts");
         },
-        openSession: (id) => ({
-            ...sessions.conversation(id),
-            seq: sessions.seq,
-        }),
-        sendMessage: async (id, text, files = []) =>
-            sessions.send(id, given(id, text, files)),
+        openSession: async (id) => {
+            await sessions.ready(id);
+            return { ...sessions.conversation(id), seq: sessions.seq };
+        },
+        sendMessage: async (id, text, files = []) => {
+            sessions.mention(id, text);
+            await sessions.send(id, given(id, text, files));
+        },
         stopSession: (id) => sessions.stop(id),
         answerApproval: (id, answer) => sessions.answer(id, answer),
         answerQuestion: (id, text) => sessions.answerQuestion(id, text),
         search: (query) =>
-            store.searchSessions(query).map(({ session, text }) => {
-                const at =
-                    text?.toLowerCase().indexOf(query.toLowerCase()) ?? -1;
-                return {
-                    sessionId: session.id,
-                    title: session.title,
-                    updatedAt: session.updatedAt,
-                    snippet:
-                        text && at >= 0
-                            ? text
-                                  .slice(Math.max(0, at - 40), at + 80)
-                                  .replace(/\s+/g, " ")
-                            : null,
-                };
-            }),
+            store.searchSessions(query).map(({ session, text }) => ({
+                sessionId: session.id,
+                title: session.title,
+                updatedAt: session.updatedAt,
+                snippet: snippetOf(text, query),
+            })),
 
         readWorkspace: async (id) => {
             if (app.place.away) return app.place.away.workspace(sessionOf(id));
@@ -356,6 +398,7 @@ export const createApi = (app: {
             return id;
         },
         deleteProfile: (id) => {
+            if (isBuiltIn(id)) throw new Error("This profile comes with Kuma");
             store.deleteProfile(id);
             store.moveVersions("profile", id, null);
             changed("profiles", "sessions", "triggers");
@@ -395,12 +438,11 @@ export const createApi = (app: {
         },
         listKubeContexts: (kubeconfig) => hub.cli.listContexts(kubeconfig),
         addKubernetesConnector: (input) => hub.cli.addKubernetes(input),
-        connectConnector: (id) => {
-            if (id === "browser") void hub.browser.install();
-            else hub.mcp.reconnect(id);
-        },
+        connectConnector: (id) => hub.mcp.reconnect(id),
         cancelConnect: (id) => hub.mcp.cancelSignIn(id),
         removeConnector: (id) => hub.remove(id),
+
+        attachBrowser: (id, page) => app.desktop.browser?.attach(id, page),
 
         listLocalTools: () => readLocalTools(paths.tools),
         saveLocalTool: (tool) => {

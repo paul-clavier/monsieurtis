@@ -19,6 +19,8 @@ import { attachmentNames, readAttachments } from "../main/attachments";
 import { readBody } from "../main/bridge";
 import { createCipher } from "../main/cipher";
 import { createCore } from "../main/core";
+import { GEMINI_URL } from "../main/gemini-account";
+import { GROQ_URL } from "../main/groq-account";
 import { createFolders, paths } from "../main/paths";
 import type { StoredSession } from "../main/store";
 import { Clock } from "./clock";
@@ -161,9 +163,12 @@ const main = async () => {
                 auth: "https://auth.openai.com",
                 api: "https://api.openai.com/v1",
             },
+            // Never asked here: the keys stay on the user's computer.
+            gemini: GEMINI_URL,
+            groq: GROQ_URL,
         },
         sandboxes: true,
-        mockKeychain: false,
+        pages: { current: () => undefined, open: notHere },
         openExternal: notHere,
         changed,
         onEvent: (sessionId, event, seq) =>

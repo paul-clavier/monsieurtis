@@ -99,8 +99,11 @@ variable "apps" {
       databases = { linlin = "DATABASE_URL" }
       bucket    = true
     }
-    # Not backed up: Kuma's servers send their routines again when they start.
-    kuma = { databases = { kuma = "DATABASE_URL" } }
+    # Its bucket holds the sessions of its users, encrypted by their Kuma.
+    kuma = {
+      databases = { kuma = "DATABASE_URL" }
+      bucket    = true
+    }
   }
   validation {
     condition     = alltrue([for app in keys(var.apps) : can(regex("^[a-z][a-z0-9-]{2,20}$", app))])
