@@ -2,7 +2,15 @@
 
 ATP tennis since 2000: rankings, matches, points and records. Private, and not commercial (see [Sources](#sources)).
 
-For now there is only the data pipeline. The pages come next: Rankings, Explore, Records, Agent.
+| Page                    | What it shows                                                                                                                                                                |
+| ----------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Rankings                | the live ranking, or the points won between two dates; where the points of each player come from, by type of tournament and surface; under a row, the tournaments one by one |
+| Explore, Records, Agent | not built yet                                                                                                                                                                |
+
+- **The site** (`hawkeye-client`) only talks to **the API** (`hawkeye-server`), and the API reads the database in read-only transactions.
+- **Only the owner gets in**: `owner_only` in `infra/identity/variables.tf`. The API checks the token of each call.
+- **The live ranking** is the last official one, plus what was played since, minus what is a year old. It stops at 150 players: the source of the weekly ranking gives no more.
+- **The points of a period** are all those won in it, not only the best results that a ranking counts. Those before 2009 are doubled when the period goes past it, as the ATP did.
 
 ## The data
 
@@ -15,6 +23,8 @@ For now there is only the data pipeline. The pages come next: Rankings, Explore,
 | `match`, `match_stats`       | a match, and the serve statistics of each player                      |
 | `match_set`, `game`, `point` | what a match is made of. Games and points only exist for some matches |
 | `ranking_snapshot`           | a player in the official ranking of a week                            |
+| `tournament_alias`           | the name of an event, from that of a source                           |
+| `tournament_fact`            | the category, city and sponsor of an edition                          |
 | `import_run`, `import_issue` | a step of the pipeline, and what it could not place                   |
 
 - **Unknown is null, never 0.** Points of an entry are null when no table gives them.
@@ -30,6 +40,13 @@ cd apps/hawkeye/hawkeye-server
 cp .env.example .env
 bun run prisma:migrate
 bun run pipeline
+```
+
+Then the API and the site, that signs in against production:
+
+```bash
+PORT=8010 bun run start:dev
+cd ../hawkeye-client && bun run dev # http://localhost:3010
 ```
 
 | Step       | What it does                                                                     |
@@ -50,6 +67,7 @@ The archive stopped there. Other sources go on, and only fill what it lacks:
 | What                                                   | From         |
 | ------------------------------------------------------ | ------------ |
 | Main draws of the ATP Tour and Challengers, with stats | TennisMyLife |
+| Class (50 to 175) and winner of each Challenger        | Wikipedia    |
 | Qualifying of the ATP Tour, scores only                | ESPN         |
 | The first 150 of each weekly ranking                   | ESPN         |
 
@@ -59,23 +77,21 @@ What a step could not place is in `import_issue`. It is never guessed.
 
 ### Online
 
-Three Cloud Run jobs, in [`infra`](infra). A merge into `app_hawkeye_main` deploys them.
+The site, the API and three Cloud Run jobs, in [`infra`](infra). A merge into `app_hawkeye_main` deploys them.
 
-| Job               | When                                             | What it does                                 |
-| ----------------- | ------------------------------------------------ | -------------------------------------------- |
-| `hawkeye-migrate` | each deploy                                      | applies the migrations                       |
-| `hawkeye-refresh` | every day, 05:00 UTC                             | rankings and matches of the last two seasons |
-| `hawkeye-import`  | each deploy, and the 1st of the month, 04:00 UTC | every step, since 2000                       |
+| Job                      | When                                             | What it does                                 |
+| ------------------------ | ------------------------------------------------ | -------------------------------------------- |
+| `hawkeye-server-migrate` | each deploy                                      | applies the migrations                       |
+| `hawkeye-refresh`        | every day, 05:00 UTC                             | rankings and matches of the last two seasons |
+| `hawkeye-import`         | each deploy, and the 1st of the month, 04:00 UTC | every step, since 2000                       |
 
 - **Only what changed is written.** Neon gives 1 GB, and a row written again takes its space twice until a vacuum. `checksum` tells whether a tournament, or the points of a match, are the same as before.
 - **The database is dumped on Mondays**, not every night: Neon stops a project past 5 GB read in a month.
 - To run one now: `gcloud run jobs execute hawkeye-import --region europe-west1 --project monsieurtis-498621 --wait`
 
-### Files to correct by hand
+### Nothing to keep up by hand
 
-- `data/tournament-names.csv`: the name of each event of the main tour. An unknown one is loaded with `is_name_reviewed` at false.
-- `data/tournament-editions.csv`: whether an edition was a 250, a 500 or which Challenger, with its city and sponsor. **Each new Challenger needs its line**: without it, its points are unknown.
-- `src/domain/ranking/points.rules.ts`: the points of each round, by season.
+The sources give the category of a new tournament. `tournament_alias` and `tournament_fact` hold what they don't say about the past, and a migration fills them. An event they don't know keeps the name of its source, with `is_name_reviewed` at false. The points of each round are in `src/domain/ranking/points.rules.ts`: they change when the ATP changes its rules.
 
 ### What is missing
 

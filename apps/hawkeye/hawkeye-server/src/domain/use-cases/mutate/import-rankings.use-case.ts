@@ -6,6 +6,7 @@ import {
     PLAYER_REPOSITORY,
     RANKING_REPOSITORY,
 } from "@/domain/injection-tokens";
+import { newPlayerIssues } from "@/domain/player/player-directory";
 import type { PlayerRepository } from "@/domain/player/player.repository";
 import type { RankingRepository } from "@/domain/ranking/ranking.repository";
 import { RecentSource } from "@/domain/source/recent-source.service";
@@ -100,6 +101,7 @@ export class ImportRankingsUseCase implements UseCase<
         if (!recent) return [];
         // A new one may be ranked before their matches are loaded.
         await this.players.saveMany(recent.directory.newPlayers);
+        issues.push(...newPlayerIssues(recent.directory));
         const names = playerNamesOf(recent.scoreboards);
         const snapshots = new Map<string, RankingSnapshot>();
         for (const file of weeklyRankingFiles(season, today)) {

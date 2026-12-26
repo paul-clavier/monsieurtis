@@ -39,7 +39,8 @@ There is no admin page: change `variables.tf`, and merge.
 
 - **An app** (`registered_apps`): its id, where to come back after signing in, and `gated` if
   not everyone may use it. An app that is removed is deleted from Hydra.
-- **A group** (`user_groups`): its members, by their Kratos id, and its apps (`["*"]` for all).
+- **A group** (`user_groups`): its members, by their Kratos id, and its apps (`["*"]` for all
+  but those that are `owner_only`).
   `admin_of` makes them admins of an app too.
 - **The owner** (`owner_email`) has every right.
 

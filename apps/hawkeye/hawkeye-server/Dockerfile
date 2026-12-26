@@ -16,6 +16,8 @@ FROM deps AS build
 COPY lib/eslint-config lib/eslint-config
 COPY lib/tsconfig lib/tsconfig
 COPY apps/hawkeye/interfaces apps/hawkeye/interfaces
+COPY lib/packages/ory lib/packages/ory
+COPY lib/packages/ory-nest lib/packages/ory-nest
 COPY apps/hawkeye/hawkeye-server apps/hawkeye/hawkeye-server
 # <<< tis repo sync
 RUN cd apps/hawkeye/hawkeye-server && bun run build
@@ -40,7 +42,7 @@ COPY --parents **/package.json ./
 RUN bun install --frozen-lockfile --production --omit=peer --filter hawkeye-server \
     && rm -rf /root/.bun/install/cache
 
-# The pipeline: `docker run <image> --steps fetch,players`.
+# The API. The pipeline is `docker run <image> dist/pipeline.js --steps fetch,players`.
 FROM oven/bun:${BUN_VERSION}-alpine AS prod
 WORKDIR /app
 COPY --from=prod-deps /app/node_modules ./node_modules
@@ -50,12 +52,14 @@ COPY --from=prod-deps /app/apps/hawkeye/hawkeye-server/node_modules ./apps/hawke
 COPY --from=build /app/lib/eslint-config lib/eslint-config
 COPY --from=build /app/lib/tsconfig lib/tsconfig
 COPY --from=build /app/apps/hawkeye/interfaces apps/hawkeye/interfaces
+COPY --from=build /app/lib/packages/ory lib/packages/ory
+COPY --from=build /app/lib/packages/ory-nest lib/packages/ory-nest
 # <<< tis repo sync
 COPY --from=build /app/apps/hawkeye/hawkeye-server/dist ./apps/hawkeye/hawkeye-server/dist
-COPY --from=build /app/apps/hawkeye/hawkeye-server/data ./apps/hawkeye/hawkeye-server/data
 COPY --from=build /app/apps/hawkeye/hawkeye-server/package.json ./apps/hawkeye/hawkeye-server/
 # Bun takes its decorator settings from it.
 COPY --from=build /app/apps/hawkeye/hawkeye-server/tsconfig.json ./apps/hawkeye/hawkeye-server/
 WORKDIR /app/apps/hawkeye/hawkeye-server
 USER bun
-ENTRYPOINT ["bun", "dist/main.js"]
+ENTRYPOINT ["bun"]
+CMD ["dist/main.js"]

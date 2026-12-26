@@ -19,3 +19,8 @@ variable "cloudflare_account_id" {
   description = "Cloudflare account: it is in the address of the bucket."
   type        = string
 }
+
+variable "cloudflare_zone_id" {
+  description = "Cloudflare zone of the domain."
+  type        = string
+}

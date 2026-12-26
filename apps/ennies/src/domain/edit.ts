@@ -1,5 +1,6 @@
 import type { Instruction } from "./instructions.ts";
 import { splitMarker } from "./instructions.ts";
+import { ARTICLE_NUMBER, SUFFIX } from "./references.ts";
 import { tidy } from "./text.ts";
 
 /**
@@ -42,20 +43,28 @@ const ORDINALS: Record<string, number> = {
     première: 0,
     second: 1,
     seconde: 1,
-    deuxième: 1,
-    troisième: 2,
-    quatrième: 3,
-    cinquième: 4,
-    sixième: 5,
-    septième: 6,
-    huitième: 7,
-    neuvième: 8,
-    dixième: 9,
     "avant-dernier": -2,
     "avant-dernière": -2,
+    antépénultième: -3,
     dernier: -1,
     dernière: -1,
 };
+const UNITS =
+    "un deux trois quatr cinqu six sept huit neuv dix onz douz treiz quatorz quinz seiz".split(
+        " ",
+    );
+const ordinal = (n: number): string => {
+    if (n <= 16) return `${UNITS[n - 1]}ième`;
+    if (n < 20) return `dix-${UNITS[n - 11]}ième`;
+    const [tens, unit] = [Math.floor(n / 10), n % 10];
+    const ten = ["", "", "vingt", "trent", "quarant", "cinquant", "soixant"][
+        tens
+    ]!;
+    if (!unit) return `${ten}ième`;
+    const full = tens === 2 ? ten : `${ten}e`;
+    return unit === 1 ? `${full} et unième` : `${full}-${UNITS[unit - 1]}ième`;
+};
+for (let n = 2; n < 70; n++) ORDINALS[ordinal(n)] = n - 1;
 const ORDINAL = Object.keys(ORDINALS)
     .sort((a, b) => b.length - a.length)
     .join("|");
@@ -66,8 +75,8 @@ const COUNTS: Record<string, number> = {
     cinq: 5,
 };
 
-const pick = <T>(items: T[], ordinal: string): T | undefined =>
-    items.at(ORDINALS[ordinal.toLowerCase()]!);
+const pick = <T>(items: T[], name: string): T | undefined =>
+    items.at(ORDINALS[name.toLowerCase()]!);
 
 const pickMany = <T>(items: T[], count: string, last: boolean): T[] => {
     const size = COUNTS[count.toLowerCase()];
@@ -105,22 +114,43 @@ const markerOf = (line: string): { level: number; label: string }[] => {
     }
 };
 
-/** The paragraphs of "II", "2°" or "a", up to the next one of the same rank. */
+/** The paragraphs of "II", "2°", "2" or "a", up to the next one of the same rank. */
 const section = (lines: Line[], label: string): Line[] | null => {
-    const level = markerOf(
-        `${label}${/°/.test(label) ? " " : /^[a-z]/.test(label) ? ") " : ". – "}`,
-    ).at(0)?.level;
-    if (!level) return null;
-    const start = lines.findIndex((line) =>
-        markerOf(line.text).some((m) => m.level === level && m.label === label),
-    );
+    const has = (line: Line) =>
+        markerOf(line.text).find((marker) => marker.label === label);
+    const start = lines.findIndex(has);
     if (start < 0) return null;
+    const { level } = has(lines[start]!)!;
     const end = lines.findIndex(
         (line, i) =>
             i > start && markerOf(line.text).some((m) => m.level <= level),
     );
     return lines.slice(start, end < 0 ? undefined : end);
 };
+
+const NTH = `(?: (?:${SUFFIX}))?(?: [A-Z](?![\\p{L}’]))?`;
+/** From the widest to the narrowest. */
+const LABELS = [
+    `[IVX]+${NTH}`,
+    `[A-HJ-UWYZ]${NTH}`,
+    `\\d+${NTH}`,
+    `\\d+°${NTH}`,
+    `[a-z]{1,2}(?: (?:${SUFFIX}))?`,
+];
+const BEFORE = "(?<![\\p{L}])(?:du|au|le|même|Au|Le|Du|dudit|audit)";
+const AFTER = "(?=[\\s,;:]|$)";
+const IN_SECTION = LABELS.map(
+    (label) => new RegExp(`${BEFORE} (${label})\\)?${AFTER}`, "u"),
+);
+/** "Les 2° et 3°", "les II à IV". */
+const IN_SECTIONS = LABELS.map(
+    (label) =>
+        new RegExp(
+            `(?<![\\p{L}])(?:[Ll]es|[Aa]ux|des) (${label}(?:, ${label})*) (et|à) (${label})${AFTER}`,
+            "u",
+        ),
+);
+const ARTICLE = new RegExp(`articles? ${ARTICLE_NUMBER}`, "iu");
 
 const firstMatch = (texts: string[], pattern: RegExp) => {
     for (const text of texts) {
@@ -136,10 +166,21 @@ const locate = (
     bill: boolean,
 ): Scope | string => {
     let lines = all.filter((line) => line.origin);
-    // "… in its wording resulting from 2° of I" names a place in the bill.
-    const chain = [text, ...parents].map((part) =>
-        part.replace(/dans sa rédaction résultant [^,]*,/, ""),
-    );
+    const chain: string[] = [];
+    for (const part of [text, ...parents]) {
+        // "… in its wording resulting from 2° of I" names a place in the bill.
+        chain.push(
+            part
+                .replace(
+                    /dans (?:sa|leur) rédaction (?:résultant|issue) [^,]*(?:,|$)/g,
+                    "",
+                )
+                // "La loi du 28 décembre 2019": not its part 28.
+                .replace(/(?:du|le) \d+(?:er)? \p{L}{3,9} \d{4}/gu, ""),
+        );
+        // What is above the article is about the bill, or another article.
+        if (!bill && ARTICLE.test(part)) break;
+    }
 
     const numbered = firstMatch(
         chain,
@@ -157,31 +198,68 @@ const locate = (
         );
         if (!lines.length) return `l’alinéa ${from} n’existe pas`;
     } else {
-        for (const pattern of bill
-            ? []
-            : [
-                  /\b(?:du|au|le|même) ([IVX]+(?: (?:bis|ter|quater|[A-Z]))?)(?=[\s,;:]|$)/i,
-                  /\b(?:du|au|le|même) (\d+°(?: (?:bis|ter|quater|[A-Z]))?)(?=[\s,;:]|$)/i,
-                  /\b(?:du|au|le|même) ([a-z])\)?(?=[\s,;:]|$)/i,
-              ]) {
-            const match = firstMatch(chain, pattern);
-            if (!match) continue;
-            const found = section(lines, match[1]!);
-            if (!found) return `le ${match[1]} est introuvable dans l’article`;
-            lines = found;
-        }
+        if (!bill)
+            for (const [i, pattern] of IN_SECTION.entries()) {
+                const several = firstMatch(chain, IN_SECTIONS[i]!);
+                if (several) {
+                    const labels = [...several[1]!.split(", "), several[3]!];
+                    const found = labels.map((label) => section(lines, label));
+                    if (found.some((part) => !part))
+                        return `les ${several[0].replace(/^\S+ /, "")} sont introuvables dans l’article`;
+                    lines =
+                        several[2] === "et"
+                            ? found.flatMap((part) => part!)
+                            : lines.slice(
+                                  lines.indexOf(found[0]![0]!),
+                                  lines.indexOf(found.at(-1)!.at(-1)!) + 1,
+                              );
+                    continue;
+                }
+                const match = firstMatch(chain, pattern);
+                if (!match) continue;
+                const found = section(lines, match[1]!);
+                if (!found)
+                    return `le ${match[1]} est introuvable dans l’article`;
+                lines = found;
+            }
         const group = firstMatch(
             chain,
             /\b(deux|trois|quatre|cinq) (premiers|derniers) alinéas/i,
+        );
+        const list = firstMatch(
+            chain,
+            new RegExp(
+                `(?<![\\p{L}-])((?:${ORDINAL})(?:, (?:${ORDINAL}))*) (et|à) (${ORDINAL}) alinéas`,
+                "iu",
+            ),
         );
         const one = firstMatch(
             chain,
             new RegExp(`(?<![\\p{L}-])(${ORDINAL}) alinéa(?!s)`, "iu"),
         );
+        if (group && lines.length <= COUNTS[group[1]!.toLowerCase()]!)
+            return "il n’y a pas assez d’alinéas";
         if (group)
             lines = pickMany(lines, group[1]!, /derniers/i.test(group[2]!));
-        else if (one) {
-            const line = pick(lines, one[1]!);
+        else if (list) {
+            const places = [...list[1]!.split(", "), list[3]!].map((name) =>
+                pick(lines, name),
+            );
+            if (places.some((place) => !place))
+                return `il n’y a pas assez d’alinéas`;
+            lines =
+                list[2] === "et"
+                    ? places.map((place) => place!)
+                    : lines.slice(
+                          lines.indexOf(places[0]!),
+                          lines.indexOf(places.at(-1)!) + 1,
+                      );
+        } else if (one) {
+            // LEGI can run paragraphs together: the last of one is not the one meant.
+            const line =
+                lines.length === 1 && /dernier/i.test(one[1]!)
+                    ? undefined
+                    : pick(lines, one[1]!);
             if (!line) return `il n’y a pas de ${one[1]} alinéa`;
             lines = [line];
         }
@@ -254,6 +332,10 @@ const splice = (line: Line, start: number, end: number, text: string) => {
         .replace(/’ /g, "’");
 };
 
+/** What comes before the words of a paragraph: its quote, its number. */
+const OPENING =
+    /^(?:«\s*)?(?:Art\. [^–]{1,30}[–-] ?)?(?:(?:[IVX]+|[A-Z]|\d+)(?: (?:bis|ter|[A-Z]))*\.? ?[–-] ?|\d+°(?: bis| ter)? )?/;
+
 /** Finds the one place meant, or says why it can't. */
 const findOne = (
     scope: Scope,
@@ -275,7 +357,7 @@ const findOne = (
             outcome: failed(`« ${words} » est introuvable à l’endroit indiqué`),
         };
     if (
-        /(?:deux|trois|quatre) fois|toutes les occurrences|chaque occurrence/i.test(
+        /(?:deux|trois|quatre|cinq|six) (?:fois|occurrences)|toutes les occurrences|chaque occurrence|à chaque|toutes ses occurrences/i.test(
             text,
         )
     )
@@ -345,13 +427,106 @@ const isQuoted = (scope: Line[], text: string) =>
     !/cet article/i.test(text) &&
     /^«/.test(scope[scope.length - 1]?.text ?? "");
 
+const DOES = /remplac|supprim|insér|ajout|complét|substitu/i;
+
+/**
+ * "The words A are replaced by B, and the words C are removed": two instructions
+ * for the same place. Null if it can't be cut without a doubt.
+ */
+const splitClauses = (instruction: Instruction): Instruction[] | null => {
+    const { text, parents } = instruction;
+    const cuts = [
+        ...text.matchAll(
+            /(?<=⟧[^⟦]*?)(?:,| et|, et| ;)(?= (?:les? |la |l’|après |avant |sont |est |à la fin|au début))/g,
+        ),
+    ].map((cut) => cut.index);
+    const clauses: string[] = [];
+    let start = 0;
+    for (const cut of [...cuts, text.length]) {
+        const clause = text.slice(start, cut);
+        const next = text.slice(cut);
+        // Each side must say what it does, and to which words.
+        const whole = (part: string) => DOES.test(part) && /⟦/.test(part);
+        if (!whole(clause) || (cut < text.length && !whole(next))) continue;
+        clauses.push(clause);
+        start = cut;
+    }
+    if (
+        start < text.length &&
+        start > 0 &&
+        clauses.join("").length < text.length
+    )
+        return null;
+    if (clauses.length < 2) return null;
+    const place = text.slice(0, text.indexOf("⟦"));
+    return clauses.map((clause, i) => {
+        // Each has its own quotes, counted from its first.
+        const quotes: string[] = [];
+        const renumbered = clause.replace(
+            /⟦(\d+)⟧/g,
+            (_, n) => `⟦${quotes.push(instruction.quotes[Number(n)]!) - 1}⟧`,
+        );
+        return {
+            ...instruction,
+            quotes,
+            text: renumbered.replace(/^(?:,| ;)?(?: et)? /, ""),
+            parents: i ? [place, ...parents] : parents,
+        };
+    });
+};
+
+const PLACE = /alinéa|phrase|(?:au|du|aux) (?:[IVX]+|\d+°?|[a-zA-Z])(?: |,|$)/;
+const PART = /(?: du (?:[IVX]+|\d+°?|[A-Za-z])(?: (?:bis|ter|quater))?)+$/;
+
+/** "In the second sentence of the first paragraph and in the last one, the word…" */
+const splitPlaces = (instruction: Instruction): Instruction[] => {
+    const { text } = instruction;
+    const end = text.search(
+        /,? (?:après |avant )?(?:les? |la |l’)?[\p{L}]* ?:? ?⟦/u,
+    );
+    if (end < 0) return [instruction];
+    const head = text.slice(0, end);
+    const places = head.split(
+        /(?:, et|,| et| ainsi qu’)(?= (?:au|aux|à la|à l’) )/,
+    );
+    if (places.length < 2 || !places.every((place) => PLACE.test(place)))
+        return [instruction];
+    // "To the first paragraph and to the last one of II": both are in II.
+    const part =
+        PART.exec(places.at(-1)!.replace(/ de l’article.*$/, ""))?.[0] ?? "";
+    return places.map((place) => ({
+        ...instruction,
+        text: `${place}${PART.test(place) || !part ? "" : part}${text.slice(end)}`,
+    }));
+};
+
 /** Applies one instruction to a text, in place. Leaves it as it is on failure. */
 export const applyInstruction = (
+    all: Line[],
+    instruction: Instruction,
+    options: { bill: boolean },
+): Outcome => {
+    const steps = splitPlaces(instruction).flatMap(
+        (place) => splitClauses(place) ?? place,
+    );
+    const outcomes = steps.map((step) => applyOne(all, step, options));
+    return (
+        outcomes.find((o) => o.status === "failed") ??
+        outcomes.find((o) => o.status === "uncertain") ??
+        applied
+    );
+};
+
+const applyOne = (
     all: Line[],
     instruction: Instruction,
     { bill }: { bill: boolean },
 ): Outcome => {
     const { text, quotes, payload } = instruction;
+    if (/(?<!\p{L})(?:ligne|colonne|tableau)s?(?!\p{L})/iu.test(text))
+        return failed("les tableaux ne sont pas pris en charge");
+    if (/^(?:Le début|La fin) d/.test(text))
+        return failed("la partie à réécrire n’est pas délimitée");
     const scope = locate(all, instruction, bill);
     if (typeof scope === "string") return failed(scope);
     const { lines, span } = scope;
@@ -364,6 +539,15 @@ export const applyInstruction = (
     const live = lines.filter((line) => !line.removed);
     if (!live.length) return failed("le passage visé est déjà supprimé");
     const last = live[live.length - 1];
+    // To remove or rewrite a whole article, the text names it. If not, a part was missed.
+    const vague =
+        !span &&
+        all.filter((line) => line.origin).length > 1 &&
+        lines.length === all.filter((line) => line.origin).length &&
+        !/articles? (?:\S+ ){1,5}(?:est|sont|du|de|d’)|cet article|(?:rédiger|substituer|supprimer)/i.test(
+            text,
+        );
+    const VAGUE = "le passage visé n’est pas reconnu";
 
     const tail =
         /(?:après|Après|à partir|À compter).*?⟦0⟧.*(?:la )?fin (?:de|du|est)/.exec(
@@ -451,9 +635,7 @@ export const applyInstruction = (
             /(?:au|Au) début/.test(text) &&
             !/alinéas? (?:ainsi|suivant)/.test(text)
         ) {
-            const at = span
-                ? start
-                : (/^«\s*/.exec(live[0]!.text)?.[0].length ?? 0);
+            const at = start || OPENING.exec(live[0]!.text)![0].length;
             splice(live[0]!, at, at, `${added[0]} `);
             return applied;
         }
@@ -514,6 +696,7 @@ export const applyInstruction = (
         ) ||
         /remplacée?s? par.*alinéas?.*ainsi/i.test(text);
     if (rewrites && added.length) {
+        if (vague) return failed(VAGUE);
         if (span) {
             splice(last!, span[0], span[1], added.join(" "));
             return applied;
@@ -526,6 +709,7 @@ export const applyInstruction = (
     }
 
     if (/supprim|abrog/i.test(text)) {
+        if (vague) return failed(VAGUE);
         if (span) splice(last!, span[0], span[1], "");
         else for (const line of lines) line.removed = true;
         return applied;

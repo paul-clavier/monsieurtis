@@ -5,6 +5,7 @@ import type {
 import { RANKING_REPOSITORY } from "@/domain/injection-tokens";
 import {
     computeRanking,
+    countMissed,
     countsFrom,
     countsUntil,
     isFrozen,
@@ -57,7 +58,12 @@ export class CheckRankingsUseCase implements UseCase<
                 const { total } = computeRanking(
                     player.results,
                     date,
-                    player.missed,
+                    countMissed(
+                        player.results,
+                        player.mandatoryEvents,
+                        player.career,
+                        date,
+                    ),
                 );
                 const gap = total - player.officialPoints;
                 const hasUnknown = player.results.some(
@@ -75,7 +81,7 @@ export class CheckRankingsUseCase implements UseCase<
                     }
                     issues.push({
                         kind: "ranking-gap",
-                        key: `${date} ${player.playerName}`,
+                        key: `${date} ${player.player.firstName} ${player.player.lastName}`,
                         detail: `${gap > 0 ? "+" : ""}${gap} of ${player.officialPoints}`,
                     });
                 }
