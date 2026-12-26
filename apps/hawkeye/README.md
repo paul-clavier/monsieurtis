@@ -61,11 +61,11 @@ What a step could not place is in `import_issue`. It is never guessed.
 
 Three Cloud Run jobs, in [`infra`](infra). A merge into `app_hawkeye_main` deploys them.
 
-| Job               | When                                | What it does                                 |
-| ----------------- | ----------------------------------- | -------------------------------------------- |
-| `hawkeye-migrate` | each deploy                         | applies the migrations                       |
-| `hawkeye-refresh` | every 6 hours                       | rankings and matches of the last two seasons |
-| `hawkeye-import`  | each deploy, and Mondays, 04:00 UTC | every step, since 2000                       |
+| Job               | When                                             | What it does                                 |
+| ----------------- | ------------------------------------------------ | -------------------------------------------- |
+| `hawkeye-migrate` | each deploy                                      | applies the migrations                       |
+| `hawkeye-refresh` | every day, 05:00 UTC                             | rankings and matches of the last two seasons |
+| `hawkeye-import`  | each deploy, and the 1st of the month, 04:00 UTC | every step, since 2000                       |
 
 - **Only what changed is written.** Neon gives 1 GB, and a row written again takes its space twice until a vacuum. `checksum` tells whether a tournament, or the points of a match, are the same as before.
 - **The database is dumped on Mondays**, not every night: Neon stops a project past 5 GB read in a month.

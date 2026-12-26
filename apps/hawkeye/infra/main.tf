@@ -35,8 +35,7 @@ module "refresh" {
   app  = "hawkeye"
   name = "hawkeye-refresh"
   args = ["--recent", "--steps", "fetch,rankings,matches"]
-  # Each run wakes the database for 5 minutes, and Neon gives 100 hours a month.
-  schedule        = "0 */6 * * *"
+  schedule        = "0 5 * * *"
   timeout_seconds = 900
   image           = local.pipeline.image
   secrets         = local.pipeline.secrets
@@ -55,8 +54,8 @@ module "import" {
 
   app  = "hawkeye"
   name = "hawkeye-import"
-  # On Mondays, after the backup (03:00) and before a refresh.
-  schedule        = "0 4 * * 1"
+  # Each month, after the backup (Mondays, 03:00) and before the refresh.
+  schedule        = "0 4 1 * *"
   on_deploy       = "start"
   timeout_seconds = 3600
   image           = local.pipeline.image

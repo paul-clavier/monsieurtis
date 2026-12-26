@@ -23,7 +23,7 @@ run "plan" {
   }
   # Neon gives 100 hours a month, and stays up 5 minutes after each run.
   assert {
-    condition     = module.refresh.schedule == "0 */6 * * *"
+    condition     = module.refresh.schedule == "0 5 * * *" && module.import.schedule == "0 4 1 * *"
     error_message = "More runs use up the free hours of the database: count them first."
   }
 }
