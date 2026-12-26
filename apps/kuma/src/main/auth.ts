@@ -34,6 +34,7 @@ const claims = (jwt: string): Record<string, unknown> =>
 
 export class Auth {
     error: string | null = null;
+    private checking: Promise<void> | null = null;
     private pending: { cancel: () => void } | null = null;
 
     constructor(
@@ -104,8 +105,22 @@ export class Auth {
         this.changed();
     }
 
+    /** Who calls Kuma's own server. */
+    async account(): Promise<{ user: string; token: string } | null> {
+        await this.check();
+        const token = this.read()?.accessToken;
+        const { sub } = token ? claims(token) : {};
+        return token && typeof sub === "string" ? { user: sub, token } : null;
+    }
+
     /** Ends the session if the SSO revoked it. Being offline doesn't. */
-    async check(): Promise<void> {
+    check(): Promise<void> {
+        // A refresh token works once: two at a time would end the session.
+        this.checking ??= this.renew().finally(() => (this.checking = null));
+        return this.checking;
+    }
+
+    private async renew(): Promise<void> {
         const tokens = this.read();
         if (!tokens || tokens.expiresAt - EXPIRY_MARGIN_MS > Date.now()) return;
         try {

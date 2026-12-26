@@ -243,7 +243,8 @@ const start = async () => {
         // …/Kuma.app/Contents/MacOS/Kuma
         app: app.isPackaged ? resolvePath(process.execPath, "../../..") : null,
         folder: paths.updates,
-        releases: RELEASES,
+        releases: dev.KUMA_RELEASES ?? RELEASES,
+        token: async () => (await auth.account())?.token ?? null,
         changed: () => changed("state"),
         quit: () => app.quit(),
     });
