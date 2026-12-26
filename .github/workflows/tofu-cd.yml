@@ -1,18 +1,22 @@
 name: tofu-cd
 
-# Applies infra/cloud or infra/identity, when `main` is merged into its branch.
+# Applies infra/cloud, infra/identity or infra/monitoring, when `main` is merged
+# into its branch.
 # infra/bootstrap is applied by hand: it is what lets this workflow in.
 on:
     push:
         branches:
             - infra_cloud_main
             - infra_identity_main
+            - infra_monitoring_main
 
 permissions:
     contents: read
 
 jobs:
     images:
+        # Monitoring has none.
+        if: github.ref_name != 'infra_monitoring_main'
         permissions:
             contents: read
             id-token: write
@@ -28,6 +32,8 @@ jobs:
 
     deploy-tofu:
         needs: [images]
+        # After the images, or without them, but never if one failed.
+        if: ${{ !cancelled() && contains(fromJson('["success", "skipped"]'), needs.images.result) }}
         runs-on: ubuntu-latest
         environment: production
         name: deploy-tofu (${{ github.ref_name }})
@@ -54,11 +60,12 @@ jobs:
             TF_VAR_google_oauth_client_id: ${{ github.ref_name == 'infra_identity_main' && secrets.GOOGLE_OAUTH_CLIENT_ID || '' }}
             TF_VAR_google_oauth_client_secret: ${{ github.ref_name == 'infra_identity_main' && secrets.GOOGLE_OAUTH_CLIENT_SECRET || '' }}
             TF_VAR_smtp_connection_uri: ${{ github.ref_name == 'infra_identity_main' && secrets.SMTP_CONNECTION_URI || '' }}
+            TF_VAR_grafana_cloud_access_policy_token: ${{ github.ref_name == 'infra_monitoring_main' && secrets.GRAFANA_CLOUD_ACCESS_POLICY_TOFU_TOKEN || '' }}
         steps:
             - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
 
             - uses: ./.github/actions/tofu-apply
               with:
-                  root: infra/${{ github.ref_name == 'infra_cloud_main' && 'cloud' || 'identity' }}
+                  root: infra/${{ github.ref_name == 'infra_cloud_main' && 'cloud' || github.ref_name == 'infra_monitoring_main' && 'monitoring' || 'identity' }}
                   google-provider: ${{ secrets.GOOGLE_WORKLOAD_IDENTITY_PROVIDER }}
                   google-deployer: ${{ secrets.GOOGLE_DEPLOYER }}

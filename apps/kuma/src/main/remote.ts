@@ -20,6 +20,8 @@ import type { Store } from "./store";
 import { checkName } from "./triggers";
 
 const SECRET = "remote";
+/** What links the server to the account. Kept, to unlink it when it is off. */
+const LINK = "remote:link";
 const RETRY_MS = 5000;
 const MAX_RETRY_MS = 60_000;
 /** The server says something every 20 s. */
@@ -50,6 +52,8 @@ export class Remote {
     private sentSetup = "";
     private setupTimer: NodeJS.Timeout | null = null;
     private lookedAt = 0;
+    /** Who the gateway knows the server of. */
+    private linkedTo: string | null = null;
     private outdated = false;
     private clockError: string | null = null;
 
@@ -62,6 +66,9 @@ export class Remote {
             deploy: (earlier: ServerAccess | null) => Promise<ServerAccess>;
             delete: () => Promise<void>;
             usage: () => Promise<RemoteUsage>;
+            /** The MonsieurTis account, for triggers. */
+            account: () => Promise<{ user: string; token: string } | null>;
+            gateway: string;
         },
     ) {}
 
@@ -100,8 +107,10 @@ export class Remote {
 
     async delete() {
         this.close();
+        await this.unlink().catch(() => undefined);
         await this.options.delete();
         this.options.store.setSecret(SECRET, null);
+        this.options.store.setSecret(LINK, null);
         this.sessions = [];
         this.triggers = [];
         this.artefacts = [];
@@ -116,22 +125,61 @@ export class Remote {
         if (!this.access()) return;
         if (this.current.status !== "ready") this.become("connecting");
         try {
-            const [{ version = 1, clockError = null }] = await Promise.all([
+            const [state] = await Promise.all([
                 this.ask("getState") as Promise<{
                     version?: number;
                     clockError?: string | null;
+                    linkToken?: string | null;
                 }>,
                 this.refresh(["sessions", "triggers", "artefacts"]),
             ]);
+            const { version = 1, clockError = null, linkToken } = state;
+            if (linkToken) this.options.store.setSecret(LINK, linkToken);
             this.lookedAt = Date.now();
             this.outdated = version < REMOTE_VERSION;
             this.clockError = clockError;
             this.become("ready");
             this.watch();
             this.setupChanged();
+            // Triggers say it when this fails, and it is tried again.
+            void this.link().catch(() => undefined);
         } catch (error) {
             this.become("error", (error as Error).message);
         }
+    }
+
+    /**
+     * Webhooks and routines go through MonsieurTis's gateway, which only calls
+     * a server that is linked to an account.
+     */
+    private async link() {
+        const account = await this.options.account();
+        if (!account || this.linkedTo === account.user) return;
+        if (await this.tellGateway("PUT", account.token))
+            this.linkedTo = account.user;
+    }
+
+    private async unlink() {
+        this.linkedTo = null;
+        const account = await this.options.account();
+        if (account) await this.tellGateway("DELETE", account.token);
+    }
+
+    /** `false`: there is no server that it could call. */
+    private async tellGateway(method: "PUT" | "DELETE", token: string) {
+        const link = this.options.store.secret(LINK);
+        if (!link) return false;
+        const response = await fetch(
+            `${this.options.gateway}/servers/${link}`,
+            {
+                method,
+                headers: { Authorization: `Bearer ${token}` },
+                signal: AbortSignal.timeout(CALL_MS),
+            },
+        ).catch(() => null);
+        if (!response?.ok)
+            throw new Error("MonsieurTis can't be reached: try again");
+        return true;
     }
 
     /** Reads again what may have run there while nobody was watching. */
@@ -377,6 +425,18 @@ export class Remote {
             deleteRemote: () => this.delete(),
             getRemoteUsage: async () =>
                 this.access() ? this.options.usage() : null,
+            signOut: async () => {
+                // First: it takes the account to say it.
+                const told = await this.unlink().then(
+                    () => true,
+                    () => false,
+                );
+                await api.signOut();
+                if (!told)
+                    throw new Error(
+                        "You are signed out, but MonsieurTis couldn't be told: remote webhooks and routines may go on",
+                    );
+            },
 
             listSessions: () => [...api.listSessions(), ...this.sessions],
             createSession: async ({ remote, ...input }) => {
@@ -462,6 +522,7 @@ export class Remote {
                 return (async () => {
                     if (this.outdated)
                         throw new Error("Update Remote in Settings first");
+                    await this.link();
                     await this.sendSetup();
                     const { timeZone } =
                         Intl.DateTimeFormat().resolvedOptions();

@@ -535,7 +535,7 @@ export class SessionSync {
 
     private async signedIn(): Promise<Account> {
         const account = await this.options.account();
-        if (!account) throw new Error("Sign in to Kuma again");
+        if (!account) throw new Error("Sign in to MonsieurTis first");
         const setup = this.setup();
         if (setup && setup.user !== account.user)
             throw new Error("Another account uploads this computer's sessions");

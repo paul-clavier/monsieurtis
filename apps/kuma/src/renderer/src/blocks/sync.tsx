@@ -52,6 +52,21 @@ export const SyncSection = () => {
     const [deletion, setDeletion] = useState<Deletion | null>(null);
     const sync = state?.sync;
     if (!sync) return null;
+    if (!state.user)
+        return (
+            <Section title="Sessions">
+                <Rows>
+                    <Row
+                        name="Upload"
+                        detail="Encrypted copies online need a MonsieurTis account"
+                    >
+                        <Button size="sm" onClick={() => void act("signIn")}>
+                            Sign in
+                        </Button>
+                    </Row>
+                </Rows>
+            </Section>
+        );
     const isOn = sync.status !== "off";
     const during = async (work: () => Promise<unknown>) => {
         setWaiting(true);

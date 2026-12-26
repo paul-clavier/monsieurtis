@@ -33,6 +33,7 @@ import {
     ChevronRightIcon,
     CircleUserRoundIcon,
     FileCode2Icon,
+    LogInIcon,
     LogOutIcon,
     PlusIcon,
     SearchIcon,
@@ -191,7 +192,7 @@ export const AppSidebar = () => {
                                         <span>
                                             {state?.user?.name ??
                                                 state?.user?.email ??
-                                                "Account"}
+                                                "Not signed in"}
                                         </span>
                                     </SidebarMenuButton>
                                 </DropdownMenuTrigger>
@@ -204,11 +205,20 @@ export const AppSidebar = () => {
                                         <SettingsIcon /> Settings
                                     </DropdownMenuItem>
                                     <DropdownMenuSeparator />
-                                    <DropdownMenuItem
-                                        onSelect={() => void act("signOut")}
-                                    >
-                                        <LogOutIcon /> Sign out
-                                    </DropdownMenuItem>
+                                    {state?.user ? (
+                                        <DropdownMenuItem
+                                            onSelect={() => void act("signOut")}
+                                        >
+                                            <LogOutIcon /> Sign out
+                                        </DropdownMenuItem>
+                                    ) : (
+                                        <DropdownMenuItem
+                                            onSelect={() => void act("signIn")}
+                                        >
+                                            <LogInIcon /> Sign in with
+                                            MonsieurTis
+                                        </DropdownMenuItem>
+                                    )}
                                 </DropdownMenuContent>
                             </DropdownMenu>
                         </SidebarMenuItem>

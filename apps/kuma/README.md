@@ -7,8 +7,8 @@ the tools you grant them. Electron and React around
 ## Run it
 
 ```bash
-bun run dev:no-auth   # without the MonsieurTis sign-in
-bun run dev           # with it
+bun run dev
+bun run dev:no-auth   # as if signed in to MonsieurTis
 ```
 
 On macOS, both run a copy of Electron named Kuma (`scripts/named-app.ts`), made
@@ -21,7 +21,7 @@ kept in `~/.kuma`; `KUMA_HOME` moves it, to try things apart. Read only when run
 
 | Variable              | For                                |
 | --------------------- | ---------------------------------- |
-| `KUMA_NO_AUTH=1`      | No sign-in                         |
+| `KUMA_NO_AUTH=1`      | As if signed in to MonsieurTis     |
 | `KUMA_HIDDEN=1`       | No window on the screen, for tests |
 | `KUMA_ISSUER_URL`     | Another identity server            |
 | `KUMA_OPENROUTER_URL` | Another server than OpenRouter     |
@@ -29,10 +29,12 @@ kept in `~/.kuma`; `KUMA_HOME` moves it, to try things apart. Read only when run
 | `KUMA_GEMINI_URL`     | Another server than Gemini's       |
 | `KUMA_GROQ_URL`       | Another server than Groq's         |
 | `KUMA_REMOTE`         | A server already running, as JSON  |
-| `KUMA_RELEASES`       | Another place for new versions     |
+| `KUMA_GATEWAY_URL`    | Another gateway than MonsieurTis's |
 
-The sign-in uses the `kuma` client of `infra/identity/variables.tf`. The app is
-gated: a person needs access to it, like Linlin.
+The sign-in uses the `kuma` client of `infra/identity/variables.tf`. Anyone
+can download and use Kuma without it. What goes through MonsieurTis needs an account with
+access to Kuma: today, routines and webhooks (`forUsers` in `index.ts`), and the
+uploads of sessions (`session-sync.ts`).
 
 ## Release it
 
@@ -43,29 +45,14 @@ bun run package arm64 x64   # for both
 
 `scripts/package.ts` puts together what was built and the packages `bun.lock` names,
 and refuses to run when an env file has values: the app comes with no key. To release,
-raise the version in `package.json` and merge `main` into `app_kuma_main`:
-`kuma-release.yml` puts it in Kuma's bucket, under `releases/`, and tags the commit.
-
-Everyone sees kuma.monsieurtis.com, and only people with access to Kuma download from
-it. The gateway checks their MonsieurTis account, then gives a link to the bucket that
-works for five minutes:
-
-| Who                    | Signs in                                | Then asks for                |
-| ---------------------- | --------------------------------------- | ---------------------------- |
-| The page's buttons     | through the gateway, `/download/<arch>` | nothing: the download starts |
-| `install.sh`           | in the browser, back to a local port    | `/releases/<version>/<arch>` |
-| Kuma's "Update" button | already did                             | `/releases/<version>/<arch>` |
-
-`/releases/latest` is open to all: a version number and checksums. Never put the app in
-a GitHub release or a plain workflow artifact, as this repository is public. Its sources
-are too: this keeps the app from being handed out, not from being built.
-
-A version takes 400 MB, and R2 is free up to 10 GB: delete old ones now and then.
+raise the version in `package.json` and push to `app_kuma_main`: `kuma-release.yml`
+makes the GitHub release, which `site/` (kuma.monsieurtis.com) and its `install.sh`
+download from.
 
 The app isn't signed by Apple. Downloaded by a browser, it only opens after "Open
 Anyway" in System Settings; `install.sh` has no such step.
 
-An installed Kuma looks for a new version when it starts and every four hours
+An installed Kuma looks for a new release when it starts and every four hours
 (`updates.ts`). On the user's click it downloads the image, checks it against the
 release's checksums, and takes the old app's place when Kuma restarts.
 
@@ -307,6 +294,9 @@ routines' clock ────────────────┘
 **`services/gateway`** is MonsieurTis's part, for every user of Kuma. It runs no agent: it
 calls the user's server, which only then starts at Modal.
 
+- **Only for a linked server**: the app of someone who signed in links their server to
+  their account (`PUT /servers/<token>`), and signing out unlinks it. For any other server
+  the gateway refuses routines, and answers 404 to webhooks.
 - **Webhooks**: it keeps nothing of them. The token in the address is `<server>.<secret>`
   in base64url, written by `shared/webhook.ts`, and only a Kuma server at Modal is ever
   called.

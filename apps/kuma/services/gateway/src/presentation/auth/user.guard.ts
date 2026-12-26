@@ -12,7 +12,13 @@ import {
 } from "@nestjs/common";
 import type { Request } from "express";
 
-type SignedInRequest = Request & { userId?: string };
+type UserRequest = Request & { userId?: string };
+
+/** Who `UserGuard` let in. */
+export const UserId = createParamDecorator(
+    (_: unknown, context: ExecutionContext) =>
+        context.switchToHttp().getRequest<UserRequest>().userId,
+);
 
 /**
  * Lets in someone signed in to Kuma. Not for the whole gateway: the calls of
@@ -26,7 +32,7 @@ export class UserGuard implements CanActivate {
     });
 
     async canActivate(context: ExecutionContext): Promise<boolean> {
-        const request = context.switchToHttp().getRequest<SignedInRequest>();
+        const request = context.switchToHttp().getRequest<UserRequest>();
         const [scheme, token] = (request.headers.authorization ?? "").split(
             " ",
         );
@@ -44,8 +50,3 @@ export class UserGuard implements CanActivate {
         }
     }
 }
-
-export const UserId = createParamDecorator(
-    (_: unknown, context: ExecutionContext) =>
-        context.switchToHttp().getRequest<SignedInRequest>().userId,
-);

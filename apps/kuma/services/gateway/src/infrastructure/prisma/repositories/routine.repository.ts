@@ -5,15 +5,18 @@ import { Injectable } from "@nestjs/common";
 import type { Routine as RoutineRow } from "../generated/client";
 import { PrismaService } from "../prisma.service";
 
+/** Nothing runs for someone who signed out. */
+const LINKED = { server: { userId: { not: null } } };
+
 const mapToRoutine = (row: RoutineRow): Routine => ({
     id: row.id,
-    server: { name: row.server, secret: row.secret },
+    server: { name: row.serverName, secret: row.secret },
     cron: row.cron,
     timeZone: row.timeZone,
     nextRunAt: row.nextRunAt,
 });
 
-const keyOf = ({ id, server }: Routine) => ({ id, server: server.name });
+const keyOf = ({ id, server }: Routine) => ({ id, serverName: server.name });
 
 @Injectable()
 export class PrismaRoutineRepository implements RoutineRepository {
@@ -21,14 +24,14 @@ export class PrismaRoutineRepository implements RoutineRepository {
 
     async findByServer(name: string): Promise<Routine[]> {
         const rows = await this.prisma.routine.findMany({
-            where: { server: name },
+            where: { serverName: name },
         });
         return rows.map(mapToRoutine);
     }
 
     async findDue(now: Date, limit: number): Promise<Routine[]> {
         const rows = await this.prisma.routine.findMany({
-            where: { nextRunAt: { lte: now } },
+            where: { nextRunAt: { lte: now }, ...LINKED },
             orderBy: { nextRunAt: "asc" },
             take: limit,
         });
@@ -37,6 +40,7 @@ export class PrismaRoutineRepository implements RoutineRepository {
 
     async findNextRunAt(): Promise<Date | null> {
         const { _min } = await this.prisma.routine.aggregate({
+            where: LINKED,
             _min: { nextRunAt: true },
         });
         return _min.nextRunAt;
@@ -44,11 +48,13 @@ export class PrismaRoutineRepository implements RoutineRepository {
 
     async replace(server: KumaServer, routines: Routine[]): Promise<void> {
         await this.prisma.$transaction([
-            this.prisma.routine.deleteMany({ where: { server: server.name } }),
+            this.prisma.routine.deleteMany({
+                where: { serverName: server.name },
+            }),
             this.prisma.routine.createMany({
                 data: routines.map(({ id, cron, timeZone, nextRunAt }) => ({
                     id,
-                    server: server.name,
+                    serverName: server.name,
                     secret: server.secret,
                     cron,
                     timeZone,

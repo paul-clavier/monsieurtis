@@ -288,8 +288,7 @@ const start = async () => {
         // …/Kuma.app/Contents/MacOS/Kuma
         app: app.isPackaged ? resolvePath(process.execPath, "../../..") : null,
         folder: paths.updates,
-        releases: dev.KUMA_RELEASES ?? RELEASES,
-        token: async () => (await auth.account())?.token ?? null,
+        releases: RELEASES,
         changed: () => changed("state"),
         quit: () => app.quit(),
     });
@@ -305,11 +304,8 @@ const start = async () => {
         () => {
             changed("state");
             if (!auth.user()) {
-                // Nothing goes on in the name of someone who left.
+                // The rest of Kuma needs no account.
                 triggers.close();
-                sessions.closeAll();
-                terminals.closeAll();
-                remote.close();
                 sync.close();
                 return;
             }
@@ -341,6 +337,8 @@ const start = async () => {
         store,
         changed,
         push,
+        account: () => auth.account(),
+        gateway: gatewayUrl,
         setup: () => ({
             openrouterKey: accounts.openrouter.key(),
             model: serverModel(store.setting("model")),
@@ -408,16 +406,16 @@ const start = async () => {
         changed,
     });
     const api = remote.join(local);
-    /** All that answers before someone is signed in. */
-    const open = new Set<ApiMethod>(["getState", "signIn", "openExternal"]);
+    /** What needs a MonsieurTis account. */
+    const forUsers = new Set<ApiMethod>(["saveTrigger", "runTrigger"]);
     ipcMain.handle(
         "invoke",
         async (event, method: ApiMethod, args: unknown[]) => {
             if (event.senderFrame !== window?.webContents.mainFrame)
                 throw new Error("Not allowed");
             if (!Object.hasOwn(api, method)) throw new Error("Unknown call");
-            if (!open.has(method) && !noAuth && !auth.user())
-                throw new Error("Sign in first");
+            if (forUsers.has(method) && !noAuth && !auth.user())
+                throw new Error("Sign in to MonsieurTis first");
             return (api[method] as (...a: unknown[]) => unknown)(...args);
         },
     );
@@ -440,12 +438,9 @@ const start = async () => {
     updates.watch();
     void auth.check();
     void accounts.claude.check();
-    // Triggers act for the user: they wait for a sign-in, like the window.
-    if (noAuth || auth.user()) {
-        triggers.watch();
-        if (!noAuth) sync.watch();
-        void remote.connect();
-    }
+    if (noAuth || auth.user()) triggers.watch();
+    if (!noAuth && auth.user()) sync.watch();
+    void remote.connect();
     changed("state");
 
     app.on("before-quit", () => {

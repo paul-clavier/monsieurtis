@@ -1,10 +1,10 @@
 # The part of Kuma that runs here: its gateway (webhooks, the clock of the
-# routines, the downloads of the app, and the encrypted sessions of its users)
-# and its site. The app itself is on its users' computers.
+# routines, and the encrypted sessions of its users) and its site. The app
+# itself is on its users' computers.
 
 locals {
   account  = "kuma-app@${var.project_id}.iam.gserviceaccount.com"
-  requests = ["/webhooks/*", "/routines/*", "/releases/*", "/download/*", "/sessions", "/sessions/*"]
+  requests = ["/webhooks/*", "/routines/*", "/servers/*", "/sessions", "/sessions/*"]
 }
 
 module "gateway" {
@@ -17,7 +17,7 @@ module "gateway" {
   health_path   = "/healthz"
   secrets       = ["DATABASE_URL", "S3_ACCESS_KEY_ID", "S3_SECRET_ACCESS_KEY"]
   env = {
-    PUBLIC_URL          = "https://kuma.monsieurtis.com"
+    # Who may link a server to their account, and upload sessions.
     OIDC_ISSUER_URL     = "https://oauth.monsieurtis.com"
     OIDC_CLIENT_ID      = "kuma"
     S3_ENDPOINT         = "https://${var.cloudflare_account_id}.r2.cloudflarestorage.com"
