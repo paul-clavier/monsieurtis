@@ -3,9 +3,9 @@
 # each container starts with its own command (see ../service.tf):
 #
 #   caddy run --config /config/Caddyfile
-#   kratos serve all --config /config/kratos.yaml --watch-courier
-#   hydra serve all --config /config/hydra.yaml
-#   keto serve all --config /config/keto.yaml
+#   /serve.sh kratos serve all --config /config/kratos.yaml --watch-courier
+#   /serve.sh hydra serve all --config /config/hydra.yaml
+#   /serve.sh keto serve all --config /config/keto.yaml
 #   bun /setup.ts
 #
 # Read the release notes before a new version: setup.ts migrates the databases,
@@ -21,6 +21,6 @@ COPY --from=kratos /usr/bin/kratos /usr/bin/kratos
 COPY --from=hydra /usr/bin/hydra /usr/bin/hydra
 COPY --from=keto /usr/bin/keto /usr/bin/keto
 COPY config /config
-COPY setup.ts /setup.ts
+COPY setup.ts serve.sh /
 USER bun
 CMD ["bun", "/setup.ts"]
