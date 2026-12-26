@@ -16,7 +16,7 @@ locals {
   # shown as it is now, then over time.
   usage = [
     { title = "Costs this month", type = "stat", unit = "short", max = null, red = 1, legend = ["provider", "kind", "currency"], expr = "last_over_time(provider_cost[13h])" },
-    { title = "Free plans: used this month", type = "bargauge", unit = "percentunit", max = 1, red = 0.75, legend = ["provider", "name", "resource"], expr = "sort_desc(last_over_time(provider_free_used[13h]))" },
+    { title = "Free plans: used this month", type = "bargauge", unit = "percentunit", max = 1, red = 0.75, legend = ["provider", "name", "resource"], expr = "last_over_time(provider_free_used[13h])" },
   ]
 
   # In reading order, two per row.
