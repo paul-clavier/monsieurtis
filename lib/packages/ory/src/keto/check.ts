@@ -55,6 +55,29 @@ export const ketoCheck = async (
     throw new Error(`Keto check failed with HTTP ${res.status}`);
 };
 
+/** Roles a user can have in an app, on top of access to it. */
+export const APP_ROLES = ["admin"] as const;
+export type AppRole = (typeof APP_ROLES)[number];
+
+/** The user's roles in an app: `app:<id>#<role>@user:<kratos-id>`. */
+export const getAppRoles = async (
+    client: KetoCheckClient,
+    kratosIdentityId: string,
+    appId: AppId,
+): Promise<AppRole[]> => {
+    const has = await Promise.all(
+        APP_ROLES.map((relation) =>
+            ketoCheck(client, {
+                namespace: "app",
+                object: appId,
+                relation,
+                subject_id: ketoUserSubject(kratosIdentityId),
+            }),
+        ),
+    );
+    return APP_ROLES.filter((_, index) => has[index]);
+};
+
 /**
  * Convenience: does this Kratos identity have access to this app?
  * Wraps `ketoCheck` with the canonical `app:<id>#access@user:<kratos-id>` shape.

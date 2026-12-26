@@ -11,7 +11,8 @@
         "check": "prettier --check . --ignore-path ../../../.gitignore --ignore-path ../../../.prettierignore"
     },
     "exports": {
-        ".": "./src/index.ts"
+        ".": "./src/index.ts",
+        "./oidc-client": "./src/oidc-client.ts"
     },
     "dependencies": {
         "@monsieurtis/ory": "workspace:*"
