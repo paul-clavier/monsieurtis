@@ -1,7 +1,7 @@
 variable "project_id" {
   description = "Google Cloud project. Its id is unique in the world, and can't be changed."
   type        = string
-  default     = "monsieurtis-prod"
+  default     = "monsieurtis-498621"
 }
 
 variable "region" {

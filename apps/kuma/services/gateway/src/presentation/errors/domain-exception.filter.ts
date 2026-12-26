@@ -1,4 +1,9 @@
 import {
+    ReleaseNotFoundError,
+    StorageNotSetUpError as ReleaseStorageNotSetUpError,
+    SignInRefusedError,
+} from "@/domain/release/release.error";
+import {
     InvalidScheduleError,
     ServerNotConfirmedError,
 } from "@/domain/routine/routine.error";
@@ -20,6 +25,7 @@ import type { Response } from "express";
 const statusOf = (error: DomainError): HttpStatus => {
     if (
         error instanceof WebhookNotFoundError ||
+        error instanceof ReleaseNotFoundError ||
         error instanceof SessionCopyNotFoundError
     )
         return HttpStatus.NOT_FOUND;
@@ -32,7 +38,11 @@ const statusOf = (error: DomainError): HttpStatus => {
     if (error instanceof ContentSizeError) return HttpStatus.PAYLOAD_TOO_LARGE;
     if (error instanceof StorageFullError)
         return HttpStatus.INSUFFICIENT_STORAGE;
-    if (error instanceof StorageNotSetUpError)
+    if (error instanceof SignInRefusedError) return HttpStatus.UNAUTHORIZED;
+    if (
+        error instanceof StorageNotSetUpError ||
+        error instanceof ReleaseStorageNotSetUpError
+    )
         return HttpStatus.SERVICE_UNAVAILABLE;
     if (error instanceof ServerNotConfirmedError) return HttpStatus.FORBIDDEN;
     if (error instanceof InvalidScheduleError)

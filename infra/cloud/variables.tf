@@ -4,7 +4,7 @@
 variable "project_id" {
   description = "Google Cloud project, created by infra/bootstrap."
   type        = string
-  default     = "monsieurtis-prod"
+  default     = "monsieurtis-498621"
 }
 
 variable "region" {
@@ -82,7 +82,8 @@ variable "apps" {
     - `databases` Its Postgres databases: name => the environment variable that
                   gets the address.
     - `bucket`    Whether it has an R2 bucket. Its databases are then backed up
-                  there every night, under `dbBackup/`.
+                  there every night, under `dbBackup/`, and kept 7 days.
+                  Required with `databases`: every database has a backup.
     - `credentials_version` Add 1 after its keys were changed.
   EOT
   type = map(object({
@@ -99,7 +100,8 @@ variable "apps" {
       databases = { linlin = "DATABASE_URL" }
       bucket    = true
     }
-    # Its bucket holds the sessions of its users, encrypted by their Kuma.
+    # The bucket is for its backups, the versions of the app (`releases/`) and the
+    # sessions of its users (`users/`), encrypted by their Kuma.
     kuma = {
       databases = { kuma = "DATABASE_URL" }
       bucket    = true
@@ -108,5 +110,9 @@ variable "apps" {
   validation {
     condition     = alltrue([for app in keys(var.apps) : can(regex("^[a-z][a-z0-9-]{2,20}$", app))])
     error_message = "App ids must match ^[a-z][a-z0-9-]{2,20}$: they name accounts and buckets."
+  }
+  validation {
+    condition     = alltrue([for app in values(var.apps) : app.bucket || length(app.databases) == 0])
+    error_message = "An app with databases needs `bucket = true`: its backups go there."
   }
 }

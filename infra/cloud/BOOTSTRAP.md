@@ -20,7 +20,7 @@ After [bootstrap](../bootstrap/BOOTSTRAP.md): its secrets are in 1Password and i
 
     ```bash
     for app in identity linlin kuma; do
-        gcloud run jobs execute $app-backup --region europe-west1 --project monsieurtis-prod --wait
+        gcloud run jobs execute $app-backup --region europe-west1 --project monsieurtis-498621 --wait
     done
     ```
 

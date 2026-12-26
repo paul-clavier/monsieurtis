@@ -103,6 +103,10 @@
             "auth": {
                 "jose": "6.1.0"
             },
+            "storage": {
+                "@aws-sdk/client-s3": "3.1168.0",
+                "@aws-sdk/s3-request-presigner": "3.1168.0"
+            },
             "forms": {
                 "@hookform/resolvers": "5.2.2",
                 "react-hook-form": "7.75.0"

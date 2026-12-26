@@ -14,8 +14,8 @@ put AWS_ACCESS_KEY_ID "$(secret cloudflare.r2.tofu-state.AWS_ACCESS_KEY_ID)"
 put AWS_SECRET_ACCESS_KEY "$(secret cloudflare.r2.tofu-state.AWS_SECRET_ACCESS_KEY)"
 
 # Providers. Google's is your own sign-in: gcloud auth application-default login
-put CLOUDFLARE_API_TOKEN "$(secret cloudflare.CLOUDFLARE_API_TOKEN)"
-put NEON_API_KEY "$(secret neon.NEON_API_KEY)"
+put CLOUDFLARE_API_TOKEN "$(secret cloudflare.CLOUDFLARE_TOFU_TOKEN)"
+put NEON_API_KEY "$(secret neon.NEON_TOFU_API_KEY)"
 
 # Variables. A root ignores those it doesn't declare.
 put TF_VAR_cloudflare_account_id "$account"

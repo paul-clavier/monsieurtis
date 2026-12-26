@@ -41,12 +41,12 @@ jobs:
         env:
             AWS_ACCESS_KEY_ID: ${{ secrets.AWS_ACCESS_KEY_ID }}
             AWS_SECRET_ACCESS_KEY: ${{ secrets.AWS_SECRET_ACCESS_KEY }}
-            CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+            CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_TOFU_TOKEN }}
             TF_VAR_cloudflare_account_id: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
             TF_VAR_cloudflare_zone_id: ${{ secrets.CLOUDFLARE_ZONE_ID }}
             TF_VAR_image_tag: ${{ github.sha }}
             # Each root only gets its own secrets.
-            NEON_API_KEY: ${{ github.ref_name == 'infra_cloud_main' && secrets.NEON_API_KEY || '' }}
+            NEON_API_KEY: ${{ github.ref_name == 'infra_cloud_main' && secrets.NEON_TOFU_API_KEY || '' }}
             TF_VAR_neon_org_id: ${{ github.ref_name == 'infra_cloud_main' && secrets.NEON_ORG_ID || '' }}
             TF_VAR_kratos_cookie_secret: ${{ github.ref_name == 'infra_identity_main' && secrets.KRATOS_COOKIE_SECRET || '' }}
             TF_VAR_kratos_cipher_secret: ${{ github.ref_name == 'infra_identity_main' && secrets.KRATOS_CIPHER_SECRET || '' }}

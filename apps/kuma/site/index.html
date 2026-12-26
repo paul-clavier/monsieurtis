@@ -58,17 +58,19 @@
                 </p>
 
                 <div class="downloads">
-                    <a
-                        class="button"
-                        href="https://github.com/paul-clavier/monsieurtis/releases/latest/download/Kuma-arm64.dmg"
+                    <a class="button" href="/download/arm64"
                         >Download for Mac</a
                     >
-                    <a
-                        class="other"
-                        href="https://github.com/paul-clavier/monsieurtis/releases/latest/download/Kuma-x64.dmg"
-                        >Intel Mac</a
-                    >
+                    <a class="other" href="/download/x64">Intel Mac</a>
                 </div>
+
+                <p class="account">
+                    You sign in with your MonsieurTis account first. It needs
+                    access to Kuma.
+                </p>
+                <p class="failed" id="download-failed" role="alert">
+                    The download didn’t start. Try again.
+                </p>
 
                 <p class="or">Or in the terminal</p>
                 <div class="command">
@@ -102,10 +104,7 @@
                     </div>
                     <div>
                         <dt>Sign in</dt>
-                        <dd>
-                            With your MonsieurTis account, once it has access to
-                            Kuma.
-                        </dd>
+                        <dd>With the same MonsieurTis account.</dd>
                     </div>
                     <div>
                         <dt>Choose a model</dt>

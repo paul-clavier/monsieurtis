@@ -13,10 +13,11 @@ nightly dumps, **in the same Cloudflare account**: before you close an account, 
 
 ## 1. Accounts
 
-Use `tis.monsieurtis@gmail.com` everywhere.
+Google Cloud and Neon belong to `tis.monsieurtis@gmail.com`. Cloudflare is on Paul's personal
+account, with the domain.
 
-- [ ] **Google Cloud**: add a payment method, which creates the billing account. Don't create
-      a project.
+- [ ] **Google Cloud**: add a payment method, which creates the billing account. The project
+      is made by the code.
 - [ ] **Cloudflare**: `monsieurtis.com` is active there. In R2, accept the free plan (it asks
       for a card). In Workers & Pages, open the page once, so that the account gets its
       `workers.dev` name.
@@ -44,10 +45,10 @@ must be unique in the vault.
 
 | Item                                             | Value                                   |
 | ------------------------------------------------ | --------------------------------------- |
-| `cloudflare.CLOUDFLARE_API_TOKEN`                | the token above                         |
+| `cloudflare.CLOUDFLARE_TOFU_TOKEN`               | the token above                         |
 | `cloudflare.CLOUDFLARE_ACCOUNT_ID`               | on the overview of the domain           |
 | `cloudflare.CLOUDFLARE_ZONE_ID`                  | on the same page                        |
-| `neon.NEON_API_KEY`                              | the key of the organization             |
+| `neon.NEON_TOFU_API_KEY`                         | the key of the organization             |
 | `neon.NEON_ORG_ID`                               | in the organization's settings, `org-…` |
 | `google.GOOGLE_BILLING_ACCOUNT`                  | `gcloud billing accounts list`          |
 | `cloudflare.r2.tofu-state.AWS_ACCESS_KEY_ID`     | in the next step                        |
@@ -66,7 +67,7 @@ eval "$(op signin)"
 
 cd infra/bootstrap
 secret() { op read "op://MonsieurTis/$1/password"; }
-export CLOUDFLARE_API_TOKEN=$(secret cloudflare.CLOUDFLARE_API_TOKEN)
+export CLOUDFLARE_API_TOKEN=$(secret cloudflare.CLOUDFLARE_TOFU_TOKEN)
 export TF_VAR_cloudflare_account_id=$(secret cloudflare.CLOUDFLARE_ACCOUNT_ID)
 export TF_VAR_billing_account=$(secret google.GOOGLE_BILLING_ACCOUNT)
 ```
@@ -76,12 +77,13 @@ The bucket of the state isn't there yet, so the state starts on this computer:
 ```bash
 printf 'terraform {\n  backend "local" {}\n}\n' > local_override.tf   # ignored by git
 tofu init
+tofu import google_project.this monsieurtis-498621   # only if the project exists already
 tofu apply
 ```
 
 If Google says that an API is not enabled, wait a minute and apply again. A project id is
-unique in the world: if `monsieurtis-prod` is taken, change it here, in the variables of the
-other roots and in `.github/workflows/publish-image.yml`.
+unique in the world and never given twice: if the project is gone, choose another id here, in
+the variables of the other roots and in `.github/workflows/publish-image.yml`.
 
 Copy the four outputs to the items above (`tofu output -raw <name>`), then move the state
 into the bucket and remove what is left of it here:

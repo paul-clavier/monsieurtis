@@ -24,7 +24,7 @@ on:
                 default: .
 
 env:
-    REGISTRY: europe-west1-docker.pkg.dev/monsieurtis-prod/apps
+    REGISTRY: europe-west1-docker.pkg.dev/monsieurtis-498621/apps
 
 jobs:
     publish:

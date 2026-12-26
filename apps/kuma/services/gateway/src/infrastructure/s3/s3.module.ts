@@ -1,8 +1,11 @@
 import { Module } from "@nestjs/common";
-import { SessionCopyStorageProvider } from "./s3.provider";
+import {
+    ReleaseStorageProvider,
+    SessionCopyStorageProvider,
+} from "./s3.provider";
 
 @Module({
-    providers: [SessionCopyStorageProvider],
-    exports: [SessionCopyStorageProvider],
+    providers: [ReleaseStorageProvider, SessionCopyStorageProvider],
+    exports: [ReleaseStorageProvider, SessionCopyStorageProvider],
 })
 export class S3Module {}

@@ -4,8 +4,8 @@
 #
 # Scans .github/workflows/*.yml for `${{ secrets.NAME }}` references.
 # For each NAME, finds a vault item whose title is exactly NAME or ends
-# in ".NAME" (e.g. "neon.NEON_API_KEY" matches
-# NEON_API_KEY), reads its `password` field, and uploads to the
+# in ".NAME" (e.g. "neon.NEON_TOFU_API_KEY" matches
+# NEON_TOFU_API_KEY), reads its `password` field, and uploads to the
 # environment via `gh secret set --env`.
 #
 # Missing items are logged at the end; the script never aborts on a

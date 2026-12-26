@@ -29,6 +29,7 @@ kept in `~/.kuma`; `KUMA_HOME` moves it, to try things apart. Read only when run
 | `KUMA_GEMINI_URL`     | Another server than Gemini's       |
 | `KUMA_GROQ_URL`       | Another server than Groq's         |
 | `KUMA_REMOTE`         | A server already running, as JSON  |
+| `KUMA_RELEASES`       | Another place for new versions     |
 
 The sign-in uses the `kuma` client of `infra/identity/variables.tf`. The app is
 gated: a person needs access to it, like Linlin.
@@ -42,14 +43,29 @@ bun run package arm64 x64   # for both
 
 `scripts/package.ts` puts together what was built and the packages `bun.lock` names,
 and refuses to run when an env file has values: the app comes with no key. To release,
-raise the version in `package.json` and push to `app_kuma_main`: `kuma-release.yml`
-makes the GitHub release, which `site/` (kuma.monsieurtis.com) and its `install.sh`
-download from.
+raise the version in `package.json` and merge `main` into `app_kuma_main`:
+`kuma-release.yml` puts it in Kuma's bucket, under `releases/`, and tags the commit.
+
+Everyone sees kuma.monsieurtis.com, and only people with access to Kuma download from
+it. The gateway checks their MonsieurTis account, then gives a link to the bucket that
+works for five minutes:
+
+| Who                    | Signs in                                | Then asks for                |
+| ---------------------- | --------------------------------------- | ---------------------------- |
+| The page's buttons     | through the gateway, `/download/<arch>` | nothing: the download starts |
+| `install.sh`           | in the browser, back to a local port    | `/releases/<version>/<arch>` |
+| Kuma's "Update" button | already did                             | `/releases/<version>/<arch>` |
+
+`/releases/latest` is open to all: a version number and checksums. Never put the app in
+a GitHub release or a plain workflow artifact, as this repository is public. Its sources
+are too: this keeps the app from being handed out, not from being built.
+
+A version takes 400 MB, and R2 is free up to 10 GB: delete old ones now and then.
 
 The app isn't signed by Apple. Downloaded by a browser, it only opens after "Open
 Anyway" in System Settings; `install.sh` has no such step.
 
-An installed Kuma looks for a new release when it starts and every four hours
+An installed Kuma looks for a new version when it starts and every four hours
 (`updates.ts`). On the user's click it downloads the image, checks it against the
 release's checksums, and takes the old app's place when Kuma restarts.
 

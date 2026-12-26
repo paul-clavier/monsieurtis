@@ -2,8 +2,8 @@
 mock_provider "google" {
   mock_resource "google_service_account" {
     defaults = {
-      email  = "app@monsieurtis-prod.iam.gserviceaccount.com"
-      member = "serviceAccount:app@monsieurtis-prod.iam.gserviceaccount.com"
+      email  = "app@monsieurtis-498621.iam.gserviceaccount.com"
+      member = "serviceAccount:app@monsieurtis-498621.iam.gserviceaccount.com"
     }
   }
 }
@@ -23,4 +23,12 @@ variables {
 
 run "plan" {
   command = plan
+}
+
+run "refuses_a_database_without_backup" {
+  command = plan
+  variables {
+    apps = { demo = { databases = { demo = "DATABASE_URL" } } }
+  }
+  expect_failures = [var.apps]
 }
