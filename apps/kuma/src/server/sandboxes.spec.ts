@@ -6,7 +6,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { expect, it, vi } from "vitest";
 import type { WebSocket } from "ws";
-import { isSessionFile, Sandboxes } from "./sandboxes";
+import { isOpenPath, isSessionFile, Sandboxes } from "./sandboxes";
 
 class Socket extends EventEmitter {
     OPEN = 1;
@@ -149,4 +149,22 @@ it("ends a terminal that only prints", async () => {
     put.mockRestore();
     clock.mockRestore();
     sandboxes.closeTerminal("one");
+});
+
+it("lets a sandbox ask for answers of models, and nothing else of theirs", () => {
+    for (const path of [
+        "/openrouter/chat/completions",
+        "/groq/chat/completions",
+        "/chatgpt/responses",
+        "/gemini/models/gemini-3.8-flash:streamGenerateContent?alt=sse",
+    ])
+        expect(isOpenPath(path), path).toBe(true);
+    for (const path of [
+        "/gemini/models",
+        "/gemini/../session/call",
+        "/gemini/models/a:streamGenerateContent?alt=sse&key=x",
+        "/groq/models",
+        "/mcp",
+    ])
+        expect(isOpenPath(path), path).toBe(false);
 });

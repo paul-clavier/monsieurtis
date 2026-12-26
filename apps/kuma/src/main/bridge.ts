@@ -13,15 +13,21 @@ import { Readable } from "node:stream";
 import type { ReadableStream } from "node:stream/web";
 import { planRequest } from "./chatgpt-account";
 import type { Verdict } from "./connectors/hub";
+import type { AnswerFormat } from "./parked";
 
 /** What Pi asks of Gemini, and nothing else of Google's API. */
-const GEMINI_PATH = /^\/gemini(\/models\/[\w.-]+:streamGenerateContent)$/;
+export const GEMINI_PATH =
+    /^\/gemini(\/models\/[\w.-]+:streamGenerateContent)$/;
 
 const MAX_BODY = 50 * 1024 * 1024;
 
 export interface BridgeHandlers {
     /** The answer to give instead of asking a model, if there is one. */
-    replay: (sessionId: string, body: Record<string, unknown>) => string | null;
+    replay: (
+        sessionId: string,
+        body: Record<string, unknown>,
+        format: AnswerFormat,
+    ) => string | null;
     openrouterKey: () => string | null;
     openrouterRequest: (body: Record<string, unknown>) => object;
     openrouterAnswered: (ok: boolean) => void;
@@ -132,12 +138,18 @@ export class Bridge {
         )
             return this.openrouter(sessionId, request, response, abort.signal);
         if (path === "/chatgpt/responses" && request.method === "POST")
-            return this.chatgpt(request, response, abort.signal);
+            return this.chatgpt(sessionId, request, response, abort.signal);
         if (path === "/groq/chat/completions" && request.method === "POST")
-            return this.groq(request, response, abort.signal);
+            return this.groq(sessionId, request, response, abort.signal);
         const gemini = GEMINI_PATH.exec(path)?.[1];
         if (gemini && request.method === "POST")
-            return this.gemini(gemini, request, response, abort.signal);
+            return this.gemini(
+                sessionId,
+                gemini,
+                request,
+                response,
+                abort.signal,
+            );
         if (path === "/mcp")
             return this.handlers.mcp(
                 sessionId,
@@ -175,20 +187,36 @@ export class Bridge {
         }
     }
 
+    /** What the session asks its model. `null`: it was given a known answer. */
+    private async asked(
+        sessionId: string,
+        request: IncomingMessage,
+        response: ServerResponse,
+        format: AnswerFormat,
+    ): Promise<Record<string, unknown> | null> {
+        const body = JSON.parse(
+            (await readBody(request, MAX_BODY)).toString(),
+        ) as Record<string, unknown>;
+        const replay = this.handlers.replay(sessionId, body, format);
+        if (replay === null) return body;
+        response.writeHead(200, { "Content-Type": "text/event-stream" });
+        response.end(replay);
+        return null;
+    }
+
     private async openrouter(
         sessionId: string,
         request: IncomingMessage,
         response: ServerResponse,
         signal: AbortSignal,
     ) {
-        const body = JSON.parse(
-            (await readBody(request, MAX_BODY)).toString(),
-        ) as Record<string, unknown>;
-        const replay = this.handlers.replay(sessionId, body);
-        if (replay !== null) {
-            response.writeHead(200, { "Content-Type": "text/event-stream" });
-            return void response.end(replay);
-        }
+        const body = await this.asked(
+            sessionId,
+            request,
+            response,
+            "completions",
+        );
+        if (!body) return;
         const key = this.handlers.openrouterKey();
         if (!key) return signInFirst(response, "openrouter");
         const upstream = await post(
@@ -203,17 +231,19 @@ export class Bridge {
     }
 
     private async chatgpt(
+        sessionId: string,
         request: IncomingMessage,
         response: ServerResponse,
         signal: AbortSignal,
     ) {
-        const body = JSON.stringify(
-            planRequest(
-                JSON.parse(
-                    (await readBody(request, MAX_BODY)).toString(),
-                ) as Record<string, unknown>,
-            ),
+        const asked = await this.asked(
+            sessionId,
+            request,
+            response,
+            "responses",
         );
+        if (!asked) return;
+        const body = JSON.stringify(planRequest(asked));
         const send = (token: string) =>
             post(
                 `${this.urls.chatgpt}/responses`,
@@ -233,31 +263,38 @@ export class Bridge {
     }
 
     private async gemini(
+        sessionId: string,
         path: string,
         request: IncomingMessage,
         response: ServerResponse,
         signal: AbortSignal,
     ) {
-        const body = (await readBody(request, MAX_BODY)).toString();
+        const body = await this.asked(sessionId, request, response, "gemini");
+        if (!body) return;
         const key = this.handlers.geminiKey();
         if (!key) return keyFirst(response, "gemini");
         const upstream = await post(
             `${this.urls.gemini}${path}?alt=sse`,
             { "x-goog-api-key": key },
-            body,
+            JSON.stringify(body),
             signal,
         );
         await passOrFail(upstream, response, this.handlers.geminiFailed);
     }
 
     private async groq(
+        sessionId: string,
         request: IncomingMessage,
         response: ServerResponse,
         signal: AbortSignal,
     ) {
-        const body = JSON.parse(
-            (await readBody(request, MAX_BODY)).toString(),
-        ) as Record<string, unknown>;
+        const body = await this.asked(
+            sessionId,
+            request,
+            response,
+            "completions",
+        );
+        if (!body) return;
         const key = this.handlers.groqKey();
         if (!key) return keyFirst(response, "groq");
         const upstream = await post(
