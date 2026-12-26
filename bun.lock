@@ -276,8 +276,8 @@
     "apps/sunny": {
       "name": "sunny",
       "devDependencies": {
-        "@fontsource/almendra-sc": "5.3.1",
         "@fontsource/im-fell-english": "5.3.1",
+        "@fontsource/ranchers": "5.3.1",
         "@monsieurtis/eslint-config": "workspace:*",
         "@monsieurtis/tsconfig": "workspace:*",
         "eslint": "catalog:tooling",
@@ -817,9 +817,9 @@
 
     "@floating-ui/utils": ["@floating-ui/utils@0.2.11", "", {}, "sha512-RiB/yIh78pcIxl6lLMG0CgBXAZ2Y0eVHqMPYugu+9U0AeT6YBeiJpf7lbdJNIugFP5SIjwNRgo4DhR1Qxi26Gg=="],
 
-    "@fontsource/almendra-sc": ["@fontsource/almendra-sc@5.3.1", "", {}, "sha512-yJ5iwP/B4TkGmoh6nnb+I0qqg88Saffjluex+ygI8doDA2bhQwRkAXb2TcWeveAXaFvSb/74tJ4cotX5M/t9lA=="],
-
     "@fontsource/im-fell-english": ["@fontsource/im-fell-english@5.3.1", "", {}, "sha512-LkvGX4SjHjJlXCxLIybXiU+nAL1fL4WFOSKxJ5OAYQ9AP+QNHYGjSAEXebvCxDf0LXR4+eHtbnWlUqUPKzpFHw=="],
+
+    "@fontsource/ranchers": ["@fontsource/ranchers@5.3.1", "", {}, "sha512-YgjRb8ZUFHmEGhNGOkAC0YklNviDAuMehQkrIcHWE9pvtb0yLZ3r6sUpdie8CMeL7CTy8SApJ1AQh4G8KYR2hw=="],
 
     "@google/genai": ["@google/genai@3.6.1", "", { "dependencies": { "google-auth-library": "^10.3.0", "p-retry": "^4.6.2", "protobufjs": "^7.6.5", "ws": "^8.21.0" }, "peerDependencies": { "@modelcontextprotocol/sdk": "^1.25.2" }, "optionalPeers": ["@modelcontextprotocol/sdk"] }, "sha512-DQIkZkl+VoZc+RUSaJ41vRuywjQDpP0t/oUf5/ddQhNW6JsPjVULW2EgHmuJ1mrr6ACtrmUdPlqtNXF1yfKySg=="],
 

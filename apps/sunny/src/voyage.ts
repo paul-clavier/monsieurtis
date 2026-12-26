@@ -67,15 +67,19 @@ export const startVoyage = (sheet: Element) => {
             "d",
             `M${from.x} ${from.y}C${a.join(" ")} ${b.join(" ")} ${to.x} ${to.y}`,
         );
+        // Each cross has a white one under it, to show on black land.
         marks.replaceChildren(
-            ...[from, to].map(({ x, y }) => {
-                const cross = document.createElementNS(SVG, "path");
-                cross.setAttribute(
-                    "d",
-                    `M${x - 7} ${y - 6}q7 5 14 12M${x + 7} ${y - 7}q-8 6-14 14`,
-                );
-                return cross;
-            }),
+            ...[from, to].flatMap(({ x, y }) =>
+                ["clear", ""].map((name) => {
+                    const cross = document.createElementNS(SVG, "path");
+                    cross.setAttribute("class", name);
+                    cross.setAttribute(
+                        "d",
+                        `M${x - 7} ${y - 6}q7 5 14 12M${x + 7} ${y - 7}q-8 6-14 14`,
+                    );
+                    return cross;
+                }),
+            ),
         );
         place();
     };

@@ -1,12 +1,10 @@
-/** The mapmaker's pen: every stroke wobbles, and always in the same way. */
+/** The tools of an early cartoon: round shapes, one thick line, solid blacks. */
 export type Point = readonly [x: number, y: number];
 export type Random = () => number;
 export type Pen = CanvasRenderingContext2D;
 
-export const INK = "#2b231d";
-export const RED = "#a9301f";
-export const LAND = "#f0e8d3";
-export const SEA = "#cfd8cd";
+export const INK = "#0b0b0b";
+export const PAPER = "#fff";
 
 /** The same seed draws the same map, whatever the size of the window. */
 export const random = (seed: number): Random => {
@@ -19,34 +17,18 @@ export const random = (seed: number): Random => {
     };
 };
 
-export const mix = (a: Point, b: Point, t: number): Point => [
-    a[0] + (b[0] - a[0]) * t,
-    a[1] + (b[1] - a[1]) * t,
-];
-
-/** Breaks a line into a shore: each half of a segment moves off it a little. */
-export const roughen = (
-    points: readonly Point[],
-    amount: number,
-    next: Random,
-    closed = true,
-    finest = 5,
-): Point[] => {
-    const split = (a: Point, b: Point): Point[] => {
-        const [dx, dy] = [b[0] - a[0], b[1] - a[1]];
-        if (Math.hypot(dx, dy) < finest) return [a];
-        const off = (next() - 0.5) * amount;
-        const middle = mix(a, b, 0.4 + next() * 0.2);
-        const moved: Point = [middle[0] - dy * off, middle[1] + dx * off];
-        return [...split(a, moved), ...split(moved, b)];
-    };
-    const ends = closed ? [...points.slice(1), points[0]] : points.slice(1);
-    const line = ends.flatMap((end, i) => {
-        const from = points[i];
-        return from && end ? split(from, end) : [];
-    });
-    const last = points.at(-1);
-    return closed || !last ? line : [...line, last];
+/** Rounds the corners of a closed shape (Chaikin). */
+export const smooth = (points: readonly Point[], times = 3): Point[] => {
+    let shape = [...points];
+    for (let i = 0; i < times; i++)
+        shape = shape.flatMap(([ax, ay], n): Point[] => {
+            const [bx, by] = shape[(n + 1) % shape.length] ?? [ax, ay];
+            return [
+                [ax * 0.75 + bx * 0.25, ay * 0.75 + by * 0.25],
+                [ax * 0.25 + bx * 0.75, ay * 0.25 + by * 0.75],
+            ];
+        });
+    return shape;
 };
 
 export const trace = (points: readonly Point[], closed = true): Path2D => {
@@ -54,27 +36,6 @@ export const trace = (points: readonly Point[], closed = true): Path2D => {
     for (const [x, y] of points) path.lineTo(x, y);
     if (closed) path.closePath();
     return path;
-};
-
-/** A line whose weight changes along the way, as a nib does. */
-export const stroke = (
-    pen: Pen,
-    points: readonly Point[],
-    weight: number,
-    next: Random,
-) => {
-    let pressure = 1;
-    points.forEach((to, i) => {
-        const from = points[i - 1];
-        if (!from) return;
-        pressure += (next() - 0.5) * 0.35;
-        pressure = Math.min(1.45, Math.max(0.6, pressure));
-        pen.lineWidth = weight * pressure;
-        pen.beginPath();
-        pen.moveTo(...from);
-        pen.lineTo(...to);
-        pen.stroke();
-    });
 };
 
 export const inside = ([x, y]: Point, shape: readonly Point[]): boolean => {
@@ -85,4 +46,29 @@ export const inside = ([x, y]: Point, shape: readonly Point[]): boolean => {
             within = !within;
     });
     return within;
+};
+
+/**
+ * Screentone: black dots on a grid turned by 45°, larger where `shade` (0 to
+ * 1) is darker.
+ */
+export const screentone = (
+    pen: Pen,
+    [w, h]: Point,
+    pitch: number,
+    shade: (x: number, y: number) => number,
+) => {
+    const dots = new Path2D();
+    const row = pitch / 2;
+    for (let j = 0; j * row < h; j++)
+        for (let i = 0; i * pitch < w; i++) {
+            const [x, y] = [i * pitch + (j % 2) * row, j * row];
+            // The area of a dot, not its radius, makes the shade.
+            const radius = pitch * Math.sqrt(shade(x, y) / (2 * Math.PI));
+            if (radius < 0.35) continue;
+            dots.moveTo(x + radius, y);
+            dots.arc(x, y, radius, 0, Math.PI * 2);
+        }
+    pen.fillStyle = INK;
+    pen.fill(dots);
 };

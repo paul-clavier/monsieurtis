@@ -1,228 +1,317 @@
 /** What stands on the land. Each is drawn from its foot, `size` px wide. */
-import {
-    INK,
-    LAND,
-    RED,
-    mix,
-    roughen,
-    stroke,
-    trace,
-    type Pen,
-    type Point,
-    type Random,
-} from "./ink";
+import { INK, PAPER, type Pen, type Point, type Random } from "./ink";
 
 export type Drawing = (pen: Pen, at: Point, size: number, next: Random) => void;
 
+/** A round peak with an icing of snow, black on the side of the shade. */
 export const mountain: Drawing = (pen, [x, y], size, next) => {
-    const height = size * (0.72 + next() * 0.3);
-    const peak: Point = [x + (next() - 0.5) * size * 0.14, y - height];
-    const left: Point = [x - size * 0.52, y];
-    const right: Point = [x + size * 0.52, y + size * 0.03];
-    const finest = Math.max(4, size * 0.09);
-    // Slopes sag a little between the peak and the foot.
-    const sag = (foot: Point): Point => {
-        const middle = mix(peak, foot, 0.5);
-        return [middle[0], middle[1] + height * 0.07];
-    };
-    const west = roughen([left, sag(left), peak], 0.2, next, false, finest);
-    const east = roughen([peak, sag(right), right], 0.2, next, false, finest);
-    pen.fillStyle = LAND;
-    pen.fill(trace([...west, ...east]));
-
-    // The ridge comes down from the peak; the east side is in the shade.
-    const foot: Point = [x + size * 0.07, y - height * 0.3];
-    const ridge = roughen([peak, foot], 0.4, next, false, finest);
-    const lines = Math.max(5, Math.round(size / 6));
-    for (let i = 1; i < lines; i++) {
-        const t = i / lines;
-        const from = east[Math.round(t * (east.length - 1))] ?? right;
-        const inward =
-            size * (0.1 + 0.1 * Math.sin(t * Math.PI) + next() * 0.05);
-        stroke(
-            pen,
-            [from, [from[0] - inward, from[1] + inward * 0.75]],
-            size * 0.004 + 0.45,
-            next,
-        );
-    }
-    stroke(pen, ridge, size * 0.006 + 0.5, next);
-    stroke(pen, west, size * 0.008 + 0.6, next);
-    stroke(pen, east, size * 0.013 + 0.8, next);
-};
-
-export const hill: Drawing = (pen, [x, y], size, next) => {
-    const arc = Array.from({ length: 13 }, (_, i): Point => {
-        const turn = Math.PI * (1 - i / 12);
-        return [
-            x + Math.cos(turn) * size * 0.5,
-            y - Math.sin(turn) * size * 0.34,
-        ];
-    });
-    pen.fillStyle = LAND;
-    pen.fill(trace(arc));
-    stroke(pen, arc, 0.9, next);
-    for (let i = 8; i < 12; i++) {
-        const from = arc[i];
-        if (!from) continue;
-        stroke(
-            pen,
-            [from, [from[0] - size * 0.05, from[1] + size * 0.13]],
-            0.6,
-            next,
-        );
-    }
-};
-
-export const tree: Drawing = (pen, [x, y], size, next) => {
-    // A crown of small leafy bumps.
-    const bumps = 7;
-    const crown = Array.from({ length: bumps * 6 + 1 }, (_, i): Point => {
-        const turn = (i / (bumps * 6)) * Math.PI * 2 + Math.PI / 2;
-        const bump = Math.abs(Math.sin((i / 6) * Math.PI));
-        const radius = size * (0.34 + 0.08 * bump);
-        return [
-            x + Math.cos(turn) * radius,
-            y - size * 0.72 + Math.sin(turn) * radius * 1.08,
-        ];
-    });
-    stroke(
-        pen,
-        [
-            [x, y],
-            [x, y - size * 0.4],
-        ],
-        1.2,
-        next,
+    const half = size * 0.5;
+    const height = size * (0.8 + next() * 0.3);
+    const lean = size * (next() - 0.5) * 0.16;
+    const top = y - height;
+    const body = new Path2D();
+    body.moveTo(x - half, y);
+    body.bezierCurveTo(
+        x - half * 0.5,
+        y - height * 0.25,
+        x + lean - half * 0.42,
+        top,
+        x + lean,
+        top,
     );
-    pen.fillStyle = LAND;
-    pen.fill(trace(crown));
-    stroke(pen, crown, 0.8, next);
-    for (let i = 0; i < 3; i++) {
-        const px = x + size * (0.08 + i * 0.09);
-        stroke(
-            pen,
-            [
-                [px, y - size * (0.85 - i * 0.05)],
-                [px - size * 0.04, y - size * (0.42 + i * 0.05)],
-            ],
-            0.6,
-            next,
-        );
+    body.bezierCurveTo(
+        x + lean + half * 0.42,
+        top,
+        x + half * 0.5,
+        y - height * 0.25,
+        x + half,
+        y,
+    );
+    pen.fillStyle = PAPER;
+    pen.fill(body);
+    pen.save();
+    pen.clip(body);
+    pen.fillStyle = INK;
+    pen.beginPath();
+    pen.moveTo(x + lean + half * 0.05, top - 4);
+    pen.bezierCurveTo(
+        x + lean - half * 0.05,
+        y - height * 0.6,
+        x + half * 0.5,
+        y - height * 0.4,
+        x + half * 0.38,
+        y + 4,
+    );
+    pen.lineTo(x + size, y + 4);
+    pen.lineTo(x + size, top - 4);
+    pen.fill();
+    // Snow drips from the peak.
+    const line = y - height * 0.66;
+    const drip = size * 0.13;
+    pen.fillStyle = PAPER;
+    pen.lineWidth = size * 0.018 + 0.8;
+    pen.beginPath();
+    pen.moveTo(x + lean - half, line);
+    for (let i = 0; i < 8; i++) {
+        const from = x + lean - half + i * drip;
+        const low = line + drip * (i % 2 ? 1.5 : 0.8);
+        pen.bezierCurveTo(from, low, from + drip, low, from + drip, line);
     }
+    pen.lineTo(x + size, top - 9);
+    pen.lineTo(x - size, top - 9);
+    pen.closePath();
+    pen.fill();
+    pen.stroke();
+    pen.restore();
+    pen.lineWidth = size * 0.024 + 1;
+    pen.stroke(body);
 };
 
-/** LinLin's landmark: a cake as high as a mountain. */
-export const cake: Drawing = (pen, [x, y], size, next) => {
-    const tier = (foot: number, half: number, height: number) => {
+/** A shiny black puff on a stick. */
+export const tree: Drawing = (pen, [x, y], size, next) => {
+    const r = size * (0.26 + next() * 0.04);
+    const middle = y - size * 0.68;
+    const puff = new Path2D();
+    for (const [dx, dy, scale] of [
+        [0, -0.55, 0.8],
+        [-0.62, 0.2, 0.75],
+        [0.62, 0.2, 0.75],
+        [0, 0.15, 0.9],
+    ] as const) {
+        puff.moveTo(x + dx * r + r * scale, middle + dy * r);
+        puff.arc(x + dx * r, middle + dy * r, r * scale, 0, Math.PI * 2);
+    }
+    pen.lineWidth = size * 0.1;
+    pen.beginPath();
+    pen.moveTo(x, y);
+    pen.quadraticCurveTo(x + size * 0.05, y - size * 0.2, x, middle);
+    pen.stroke();
+    pen.strokeStyle = PAPER;
+    pen.lineWidth = 2.4;
+    pen.stroke(puff);
+    pen.fillStyle = INK;
+    pen.fill(puff);
+    pen.lineWidth = size * 0.055;
+    pen.beginPath();
+    pen.arc(
+        x - r * 0.1,
+        middle - r * 0.35,
+        r * 0.72,
+        Math.PI * 1.05,
+        Math.PI * 1.45,
+    );
+    pen.stroke();
+    pen.strokeStyle = INK;
+};
+
+/** LinLin's landmark: a bouncy cake under glossy black icing. */
+export const cake: Drawing = (pen, [x, y], size) => {
+    const line = size * 0.014 + 1;
+    const shine = (draw: () => void, width: number) => {
+        pen.strokeStyle = PAPER;
+        pen.lineWidth = width;
+        pen.beginPath();
+        draw();
+        pen.stroke();
+        pen.strokeStyle = INK;
+    };
+    const tier = (
+        cx: number,
+        foot: number,
+        half: number,
+        height: number,
+        drips: readonly number[],
+    ) => {
         const flat = half * 0.2;
         const top = foot - height;
-        pen.fillStyle = LAND;
+        // The sides bulge, as if the cake were breathing.
+        const bulge = half * 0.09;
+        const body = new Path2D();
+        body.moveTo(cx - half, top);
+        body.quadraticCurveTo(
+            cx - half - bulge * 2,
+            foot - height * 0.4,
+            cx - half,
+            foot,
+        );
+        body.ellipse(cx, foot, half, flat, 0, Math.PI, 0, true);
+        body.quadraticCurveTo(
+            cx + half + bulge * 2,
+            foot - height * 0.4,
+            cx + half,
+            top,
+        );
+        body.ellipse(cx, top, half, flat, 0, 0, Math.PI, true);
+        pen.fillStyle = PAPER;
+        pen.fill(body);
+        // A layer of cream, and the shade on the east side.
+        pen.save();
+        pen.clip(body);
+        pen.fillStyle = INK;
         pen.beginPath();
-        pen.ellipse(x, foot, half, flat, 0, 0, Math.PI);
-        pen.lineTo(x - half, top);
-        pen.ellipse(x, top, half, flat, 0, Math.PI, Math.PI * 2);
-        pen.lineTo(x + half, foot);
+        pen.moveTo(cx + half * 0.8, top);
+        pen.quadraticCurveTo(
+            cx + half * 0.98,
+            foot - height * 0.3,
+            cx + half * 0.72,
+            foot + flat,
+        );
+        pen.lineTo(cx + half * 1.4, foot + flat);
+        pen.lineTo(cx + half * 1.4, top);
         pen.fill();
-        pen.lineWidth = size * 0.009 + 0.4;
-        pen.stroke();
+        pen.restore();
+        pen.lineWidth = line * 1.25;
+        pen.stroke(body);
 
-        // The shade turns around the east side.
-        const lines = Math.round(half / 2.6);
-        for (let i = 0; i < lines; i++) {
-            const turn = (i / lines) * Math.PI * 0.42;
-            const px = x + Math.cos(turn) * half;
-            const bend = Math.sin(turn) * flat;
-            stroke(
-                pen,
-                [
-                    [px, foot + bend - 1],
-                    [
-                        px,
-                        top +
-                            bend +
-                            height *
-                                (0.92 -
-                                    0.55 * (1 - i / lines) ** 0.6 -
-                                    0.3 +
-                                    next() * 0.14),
-                    ],
-                ],
-                0.65,
-                next,
+        // The icing, one drip after the other around the front.
+        const icing = new Path2D();
+        const count = drips.length;
+        const rim = half * 1.05;
+        const at = (n: number): Point => {
+            const angle = Math.PI * (1 - n / count);
+            return [cx + Math.cos(angle) * rim, top + Math.sin(angle) * flat];
+        };
+        icing.moveTo(...at(0));
+        const glints: [Point, number, number][] = [];
+        drips.forEach((long, i) => {
+            const [a, b] = [at(i), at(i + 1)];
+            const run = height * long;
+            const [ax, bx] = [a[0], b[0]];
+            const low = Math.max(a[1], b[1]) + run;
+            icing.bezierCurveTo(
+                ax,
+                low + run * 0.32,
+                bx,
+                low + run * 0.32,
+                bx,
+                b[1] + run * 0.12,
             );
-        }
-        // Icing runs down from the top.
-        const drops = 9;
-        pen.beginPath();
-        pen.moveTo(x - half, top);
-        for (let i = 0; i < drops; i++) {
-            const [a, b] = [i, i + 1].map((n) => Math.PI * (1 - n / drops)) as [
-                number,
-                number,
-            ];
-            const run = height * (0.26 + next() * 0.34);
-            const [ax, bx] = [x + Math.cos(a) * half, x + Math.cos(b) * half];
-            const [ay, by] = [
-                top + Math.sin(a) * flat,
-                top + Math.sin(b) * flat,
-            ];
-            pen.bezierCurveTo(ax, ay + run * 1.3, bx, by + run * 1.3, bx, by);
-        }
-        pen.ellipse(x, top, half, flat, 0, 0, Math.PI, true);
-        pen.fill();
-        pen.lineWidth = size * 0.006 + 0.4;
-        pen.stroke();
+            glints.push([
+                [ax + (bx - ax) * 0.36, low - run * 0.5],
+                run * 0.42,
+                bx - ax,
+            ]);
+        });
+        icing.lineTo(...at(count));
+        icing.ellipse(cx, top, rim, flat * 1.1, 0, 0, Math.PI, true);
+        pen.fillStyle = INK;
+        pen.fill(icing);
+        pen.lineWidth = line;
+        pen.stroke(icing);
+        for (const [[gx, gy], long, wide] of glints)
+            if (wide > size * 0.035)
+                shine(() => {
+                    pen.moveTo(gx, gy);
+                    pen.lineTo(gx, gy + long);
+                }, line * 0.95);
+        // The light on the top.
+        shine(() => {
+            pen.ellipse(
+                cx,
+                top,
+                rim * 0.84,
+                flat * 0.74,
+                0,
+                Math.PI * 0.62,
+                Math.PI * 1.3,
+            );
+        }, line * 1.1);
         return top;
     };
     const cherry = (cx: number, cy: number, r: number) => {
+        pen.fillStyle = INK;
         pen.beginPath();
         pen.arc(cx, cy, r, 0, Math.PI * 2);
-        pen.fillStyle = RED;
         pen.fill();
-        pen.lineWidth = 0.8;
-        pen.stroke();
+        shine(() => {
+            pen.arc(cx, cy, r + line * 0.5, 0, Math.PI * 2);
+        }, line * 0.8);
+        shine(() => {
+            pen.arc(cx, cy, r * 0.58, Math.PI * 1.05, Math.PI * 1.5);
+        }, r * 0.24);
     };
-    const first = tier(y, size * 0.5, size * 0.24);
-    const second = tier(first, size * 0.35, size * 0.22);
-    for (const side of [-1, 1])
-        cherry(x + side * size * 0.425, first - size * 0.02, size * 0.028);
-    const third = tier(second, size * 0.2, size * 0.19);
-    for (const side of [-1, 1])
-        cherry(x + side * size * 0.275, second - size * 0.02, size * 0.026);
-    pen.lineWidth = 1;
+    /** Balls of cream around the foot of a tier. */
+    const piping = (cx: number, foot: number, half: number, count: number) => {
+        for (let n = 0; n < count; n++) {
+            // From the sides to the front.
+            const i = n % 2 ? count - 1 - (n - 1) / 2 : n / 2;
+            const angle = Math.PI * (1 - (i + 0.5) / count);
+            const r = half * (0.075 + 0.03 * Math.sin(angle));
+            pen.fillStyle = PAPER;
+            pen.lineWidth = line;
+            pen.beginPath();
+            pen.arc(
+                cx + Math.cos(angle) * half * 1.04,
+                foot + Math.sin(angle) * half * 0.2,
+                r,
+                0,
+                Math.PI * 2,
+            );
+            pen.fill();
+            pen.stroke();
+        }
+    };
+
+    const [a, b, c] = [size * 0.46, size * 0.31, size * 0.18];
+    const first = tier(
+        x,
+        y,
+        a,
+        size * 0.25,
+        [0.3, 0.5, 0.34, 0.62, 0.4, 0.55, 0.32, 0.5, 0.3],
+    );
+    piping(x, y, a, 15);
+    const second = tier(
+        x - size * 0.012,
+        first,
+        b,
+        size * 0.21,
+        [0.3, 0.56, 0.36, 0.6, 0.34, 0.52, 0.3],
+    );
+    piping(x - size * 0.012, first, b, 11);
+    const third = tier(
+        x + size * 0.008,
+        second,
+        c,
+        size * 0.17,
+        [0.32, 0.6, 0.4, 0.58, 0.32],
+    );
+    piping(x + size * 0.008, second, c, 9);
+
+    // A curl of cream, and the cherry.
+    const cx = x + size * 0.008;
+    pen.fillStyle = PAPER;
+    pen.lineWidth = line;
+    for (const [half, lift] of [
+        [0.095, 0.0],
+        [0.066, 0.042],
+    ] as const) {
+        pen.beginPath();
+        pen.ellipse(
+            cx,
+            third - size * lift,
+            size * half,
+            size * 0.034,
+            0,
+            0,
+            Math.PI * 2,
+        );
+        pen.fill();
+        pen.stroke();
+    }
+    const r = size * 0.052;
+    const cy = third - size * 0.108;
+    cherry(cx, cy, r);
+    pen.lineWidth = line * 1.1;
     pen.beginPath();
-    pen.moveTo(x, third - size * 0.05);
-    pen.quadraticCurveTo(
-        x + size * 0.01,
-        third - size * 0.14,
-        x + size * 0.07,
-        third - size * 0.17,
+    pen.moveTo(cx, cy - r * 0.8);
+    pen.bezierCurveTo(
+        cx,
+        cy - r * 2.4,
+        cx + r,
+        cy - r * 3,
+        cx + r * 2,
+        cy - r * 2.7,
     );
     pen.stroke();
-    cherry(x, third - size * 0.045, size * 0.048);
-};
-
-/** A house with a pitched roof; a few make a village. */
-export const house: Drawing = (pen, [x, y], size, next) => {
-    const [w, h] = [size * 0.42, size * 0.36];
-    const wall: Point[] = [
-        [x - w, y],
-        [x - w, y - h],
-        [x + w, y - h],
-        [x + w, y],
-        [x - w, y],
-    ];
-    const roof: Point[] = [
-        [x - w * 1.2, y - h],
-        [x - w * 0.6, y - h * 2.1],
-        [x + w * 0.6, y - h * 2.1],
-        [x + w * 1.2, y - h],
-        [x - w * 1.2, y - h],
-    ];
-    pen.fillStyle = LAND;
-    pen.fill(trace(wall));
-    stroke(pen, wall, 0.8, next);
-    pen.fillStyle = INK;
-    pen.fill(trace(roof));
 };

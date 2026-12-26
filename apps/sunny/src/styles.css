@@ -1,11 +1,9 @@
-@import "@fontsource/almendra-sc/latin-400.css";
+@import "@fontsource/ranchers/latin-400.css";
 @import "@fontsource/im-fell-english/latin-400-italic.css";
 
 :root {
-    --ink: #2b231d;
-    --red: #a9301f;
-    --land: #f0e8d3;
-    --sea: #cfd8cd;
+    --ink: #0b0b0b;
+    --paper: #fff;
 }
 
 * {
@@ -13,7 +11,7 @@
 }
 
 html {
-    background: var(--sea);
+    background: var(--paper);
 }
 
 body {
@@ -22,7 +20,7 @@ body {
     margin: 0;
     overflow-x: hidden;
     color: var(--ink);
-    font-family: "Almendra SC", "Times New Roman", serif;
+    font-family: "Ranchers", "Arial Black", sans-serif;
 }
 
 #chart,
@@ -36,27 +34,24 @@ body {
 #voyage {
     overflow: visible;
     fill: none;
-    stroke: var(--red);
+    stroke: var(--ink);
     stroke-linecap: round;
     pointer-events: none;
 }
 
-#route {
-    stroke-width: 2;
-    stroke-dasharray: 9 8;
+#voyage .dashes {
+    stroke-width: 3.4;
+    stroke-dasharray: 11 9;
+}
+
+/* The sea stays clear along the route. */
+#voyage .clear {
+    stroke: var(--paper);
+    stroke-width: 11;
 }
 
 #marks {
-    stroke-width: 3.2;
-}
-
-#voyage text {
-    fill: var(--red);
-    stroke: none;
-    font:
-        italic 1.2rem "IM Fell English",
-        serif;
-    letter-spacing: 0.08em;
+    stroke-width: 5;
 }
 
 /* Its waterline sits on the route. */
@@ -102,10 +97,10 @@ main {
 
 h1 {
     position: absolute;
-    top: 13%;
+    top: 12%;
     left: 6.5vw;
     margin: 0;
-    font-size: min(11vw, 21svh);
+    font-size: min(12.4vw, 20.5svh);
     font-weight: 400;
     line-height: 0.8;
 }
@@ -116,7 +111,7 @@ h1 {
 
 .hat {
     position: absolute;
-    bottom: 60%;
+    bottom: 64%;
     left: 50%;
     width: 0.8em;
     overflow: visible;
@@ -160,13 +155,13 @@ h1 {
 }
 
 .linlin [data-port] {
-    top: 71%;
-    left: 74%;
+    top: 75%;
+    left: 82%;
 }
 
 .kuma [data-port] {
-    top: 64%;
-    left: 28%;
+    top: 71%;
+    left: 27%;
 }
 
 .name {
@@ -176,22 +171,22 @@ h1 {
 }
 
 .place strong {
+    padding: 0 0.35em 0.08em;
     font-size: clamp(1.9rem, 3.3vw, 3rem);
     font-weight: 400;
-    background: linear-gradient(var(--red), var(--red)) 50% 96% / 0 2px
-        no-repeat;
+    background: linear-gradient(var(--ink), var(--ink)) 0 0 / 0 100% no-repeat;
     transition:
-        background-size 0.35s,
-        color 0.35s;
+        background-size 0.3s cubic-bezier(0.7, 0, 0.2, 1),
+        color 0.3s;
 }
 
 .place:is(:hover, :focus-visible) strong {
-    background-size: 100% 2px;
-    color: var(--red);
+    background-size: 100% 100%;
+    color: var(--paper);
 }
 
 .place:focus-visible {
-    outline: 2px solid var(--red);
+    outline: 2px solid var(--ink);
     outline-offset: 0.4rem;
 }
 
@@ -216,10 +211,10 @@ h1 {
     }
 
     h1 {
-        top: 11%;
+        top: 9.5%;
         left: 0;
         width: 100%;
-        font-size: 15.4vw;
+        font-size: min(18.5vw, 12.5svh);
         text-align: center;
     }
 
@@ -228,7 +223,7 @@ h1 {
     }
 
     .place.linlin {
-        top: 21%;
+        top: 23.5%;
         bottom: auto;
         left: 9vw;
     }
@@ -245,11 +240,7 @@ h1 {
     }
 
     #marks {
-        stroke-width: 2.4;
-    }
-
-    #voyage text {
-        display: none;
+        stroke-width: 4;
     }
 
     [data-compass] {

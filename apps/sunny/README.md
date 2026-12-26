@@ -1,7 +1,7 @@
 # Sunny
 
-The landing page of [monsieurtis.com](https://monsieurtis.com): a sea chart in ink, a straw
-hat, and an island for each app. Named after the Thousand Sunny, which sails between them.
+The landing page of [monsieurtis.com](https://monsieurtis.com): a sea chart inked like
+an early cartoon, a straw hat, and an island for each app. Named after the Thousand Sunny, which sails between them.
 
 - `index.html` is the page: the title, the links, and the boxes where the islands go.
 - `src/chart.ts` draws the chart around them (canvas, redrawn on resize): the sea, the
