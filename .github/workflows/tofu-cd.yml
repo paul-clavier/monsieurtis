@@ -59,9 +59,9 @@ jobs:
             TF_VAR_grafana_cloud_access_policy_token: ${{ github.ref_name == 'infra_monitoring_main' && secrets.GRAFANA_CLOUD_ACCESS_POLICY_TOFU_TOKEN || '' }}
             TF_VAR_neon_usage_keys: >-
                 ${{ github.ref_name == 'infra_monitoring_main' && format('{{"identity":"{0}","kuma":"{1}","linlin":"{2}"}}',
-                secrets.NEON_USAGE_KEY_IDENTITY, secrets.NEON_USAGE_KEY_KUMA, secrets.NEON_USAGE_KEY_LINLIN) || '{}' }}
-            TF_VAR_modal_token_id: ${{ github.ref_name == 'infra_monitoring_main' && secrets.MODAL_USAGE_TOKEN_ID || '' }}
-            TF_VAR_modal_token_secret: ${{ github.ref_name == 'infra_monitoring_main' && secrets.MODAL_USAGE_TOKEN_SECRET || '' }}
+                secrets.NEON_IDENTITY_TELEMETRY, secrets.NEON_KUMA_TELEMETRY_KEY, secrets.NEON_LINLIN_TELEMETRY) || '{}' }}
+            TF_VAR_modal_token_id: ${{ github.ref_name == 'infra_monitoring_main' && secrets.MODAL_TELEMETRY_KEY || '' }}
+            TF_VAR_modal_token_secret: ${{ github.ref_name == 'infra_monitoring_main' && secrets.MODAL_TELEMETRY_SECRET || '' }}
         steps:
             - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
 
