@@ -1,5 +1,5 @@
 /**
- * The user's own tools, on disk: `~/.kuma/tools/<name>/tool.json` and the
+ * The user's scripts, on disk: `~/.kuma/tools/<name>/tool.json` and the
  * script `run` beside it. Shared by the app and the `kuma` CLI.
  */
 import {
@@ -29,6 +29,7 @@ export const readLocalTool = (root: string, name: string): LocalTool | null => {
             params: manifest.params,
             enabled: manifest.enabled,
             author: manifest.author,
+            ...(manifest.sessionId ? { sessionId: manifest.sessionId } : {}),
             script: readFileSync(join(folder, "run"), "utf8"),
         };
     } catch {

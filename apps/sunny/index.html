@@ -3,274 +3,159 @@
     <head>
         <meta charset="UTF-8" />
         <meta name="viewport" content="width=device-width, initial-scale=1" />
-        <meta name="theme-color" content="#1c8fe0" />
+        <meta name="theme-color" content="#ffffff" />
         <meta
             name="description"
-            content="The apps of Monsieur Tis: LinLin and Kuma."
+            content="The apps of Monsieurtis: LinLin and Kuma."
         />
         <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
-        <title>Monsieur Tis</title>
+        <title>Monsieurtis</title>
         <link rel="stylesheet" href="/src/styles.css" />
     </head>
     <body>
-        <canvas id="sea" aria-hidden="true"></canvas>
+        <canvas id="chart" aria-hidden="true"></canvas>
 
-        <!-- The ship sails on the horizon that sea.ts draws. -->
+        <main>
+            <nav class="tabs" aria-label="Pages">
+                <a href="/" aria-current="page">Apps</a>
+                <a href="/docs">Docs</a>
+            </nav>
+
+            <h1 aria-label="Monsieurtis" data-lettering>
+                <span aria-hidden="true"
+                    >M<span class="hatted"
+                        >o<svg class="hat" viewBox="0 0 240 124">
+                            <g
+                                stroke="#0b0b0b"
+                                stroke-linejoin="round"
+                                stroke-linecap="round"
+                                fill="#fff"
+                                stroke-width="7"
+                            >
+                                <path
+                                    d="M5 86C16 64 62 58 120 58s104 6 115 28c6 14-52 30-115 30S-1 100 5 86Z"
+                                    stroke="#fff"
+                                    stroke-width="19"
+                                />
+                                <path
+                                    d="M58 76C54 36 78 9 120 9s66 27 62 67Z"
+                                    stroke="#fff"
+                                    stroke-width="19"
+                                />
+                                <path
+                                    d="M5 86C16 64 62 58 120 58s104 6 115 28c6 14-52 30-115 30S-1 100 5 86Z"
+                                />
+                                <path
+                                    d="M58 76C54 36 78 9 120 9s66 27 62 67c-22 14-102 14-124 0Z"
+                                />
+                                <path
+                                    d="M57 72c0-8 0-15 2-22 28 13 94 13 122 0 2 7 2 14 1 22-24 18-101 18-125 0Z"
+                                    fill="#0b0b0b"
+                                />
+                                <path
+                                    d="M70 64c8 4 17 6 27 7"
+                                    stroke="#fff"
+                                    stroke-width="5"
+                                />
+                                <path
+                                    d="M82 36c5-8 12-13 21-15M146 26c5 3 9 7 12 12M24 90c8 5 18 8 30 10M216 90c-6 4-14 7-22 9M96 104c8 1 16 1 24 1"
+                                    fill="none"
+                                    stroke-width="4"
+                                />
+                            </g></svg></span
+                    >nsieurtis</span
+                >
+            </h1>
+
+            <!-- The islands are drawn by src/chart.ts, where these boxes are. -->
+            <nav aria-label="Apps">
+                <a class="place linlin" href="https://linlin.monsieurtis.com">
+                    <span class="island" data-island="linlin"
+                        ><i data-port></i
+                    ></span>
+                    <span class="name" data-lettering>
+                        <strong>LinLin</strong>
+                        <span class="what">The recipe book</span>
+                    </span>
+                </a>
+                <a class="place kuma" href="https://kuma.monsieurtis.com">
+                    <span class="island" data-island="kuma"
+                        ><i data-port></i
+                    ></span>
+                    <span class="name" data-lettering>
+                        <strong>Kuma</strong>
+                        <span class="what">Agents for your Mac</span>
+                    </span>
+                </a>
+            </nav>
+            <div data-compass></div>
+        </main>
+
+        <svg id="voyage" aria-hidden="true">
+            <defs><path id="route" /></defs>
+            <use class="clear" href="#route" />
+            <use class="dashes" href="#route" />
+            <g id="marks"></g>
+        </svg>
+
+        <!-- The Thousand Sunny. -->
         <div class="ship" aria-hidden="true">
-            <svg viewBox="-16 0 336 330">
+            <svg viewBox="0 0 150 140">
                 <g
-                    stroke="#2a1708"
-                    stroke-width="4"
+                    stroke="#0b0b0b"
                     stroke-linejoin="round"
                     stroke-linecap="round"
+                    fill="#fff"
+                    stroke-width="4"
                 >
-                    <path d="M150 26V250M232 74V244" stroke-width="11" />
                     <path
-                        d="M150 26V250M232 74V244"
-                        stroke="#b9743a"
+                        d="M10 86c18 10 40 13 64 13s44-4 62-16c2 26-14 46-40 48-14 1-32 1-46-1C24 127 8 110 10 86Z"
+                        stroke="#fff"
+                        stroke-width="13"
+                    />
+                    <path
+                        d="M50 94V34M92 94V14M128 88l16-14"
                         stroke-width="5"
                     />
-                    <!-- flag -->
                     <path
-                        class="flag"
-                        d="M150 8c14-8 24 6 40-2v24c-16 8-26-6-40 2Z"
-                        fill="#17120e"
-                    />
-                    <!-- aft sail, striped -->
-                    <path
-                        d="M202 92h62c8 34 8 66 0 98h-62c10-32 10-64 0-98Z"
-                        fill="#fff8e6"
-                    />
-                    <path
-                        d="M217 92h14c9 34 9 66 0 98h-14c10-32 10-64 0-98ZM246 92h11c9 34 9 66 0 98h-11c10-32 10-64 0-98Z"
-                        fill="#e2483a"
-                        stroke="none"
-                    />
-                    <path d="M196 92h74M196 190h74" stroke-width="8" />
-                    <!-- main sail -->
-                    <path
-                        d="M84 58h130c-16 48-16 98 0 146H84c-20-48-20-98 0-146Z"
-                        fill="#fff8e6"
-                    />
-                    <path d="M76 58h146M76 204h146" stroke-width="9" />
-                    <!-- the hat's jolly roger -->
-                    <g transform="translate(140 136)">
-                        <path d="M-42 34 42-26M42 34-42-26" stroke-width="13" />
-                        <path
-                            d="M-42 34 42-26M42 34-42-26"
-                            stroke="#fff"
-                            stroke-width="6"
-                        />
-                        <path
-                            d="M-27 2c0-26 54-26 54 0 0 13-7 19-12 21v12h-30V23c-5-2-12-8-12-21Z"
-                            fill="#fff"
-                        />
-                        <ellipse
-                            cx="-11"
-                            cy="9"
-                            rx="6.500"
-                            ry="8"
-                            fill="#17120e"
-                        />
-                        <ellipse
-                            cx="11"
-                            cy="9"
-                            rx="6.500"
-                            ry="8"
-                            fill="#17120e"
-                        />
-                        <path d="M-14 27h28" />
-                        <ellipse cy="-9" rx="40" ry="9" fill="#ffd257" />
-                        <path
-                            d="M-23-10c0-32 46-32 46 0-8 5-38 5-46 0Z"
-                            fill="#ffd257"
-                        />
-                        <path
-                            d="M-23-10c0-5 0-6 1-9 9 5 35 5 44 0 1 3 1 4 1 9-8 5-38 5-46 0Z"
-                            fill="#d6281f"
-                        />
-                    </g>
-                    <!-- hull -->
-                    <path
-                        d="M44 226c50 16 172 16 236-14l18 4c-4 52-30 86-66 98H112c-38-12-62-44-68-88Z"
-                        fill="#e8a33d"
-                    />
-                    <path
-                        d="M50 252c60 18 178 16 242-8M60 274c56 14 162 13 220-6"
-                        fill="none"
+                        d="M92 8c-8-7-14 3-24-3 3 6 3 10 0 16 10 5 16-4 24 0Z"
+                        fill="#0b0b0b"
                         stroke-width="3"
                     />
                     <path
-                        d="M76 292c50 10 134 10 184-4-8 12-18 21-28 26H112c-14-5-26-12-36-22Z"
-                        fill="#c23a2c"
+                        d="M66 24c18 5 34 5 50 0 14 20 14 38 2 56-18-7-36-7-54 0 10-18 11-37 2-56Z"
                     />
-                    <path d="M246 214v-26h50l-6 30" fill="#fff8e6" />
-                    <path d="M240 188h62" stroke-width="8" />
-                    <circle cx="150" cy="262" r="9" fill="#5b3414" />
-                    <circle cx="188" cy="261" r="9" fill="#5b3414" />
-                    <circle cx="226" cy="256" r="9" fill="#5b3414" />
-                    <!-- the lion that looks like a sunflower -->
-                    <g transform="translate(44 212)">
-                        <path
-                            d="M0-40c8 0 9 10 15 12s14-3 19 3-1 13 1 19 11 8 11 15-9 9-11 15 4 14-1 19-13 0-19 2S7 57 0 57s-9-10-15-12-14 3-19-3 1-13-1-19-11-8-11-15 9-9 11-15-4-14 1-19 13 0 19-2 8-12 15-12Z"
-                            transform="translate(0 -8)"
-                            fill="#ffb21f"
-                        />
-                        <circle r="25" fill="#ffdf6b" />
-                        <circle
-                            cx="-9"
-                            cy="-5"
-                            r="3.500"
-                            fill="#2a1708"
-                            stroke="none"
-                        />
-                        <circle
-                            cx="9"
-                            cy="-5"
-                            r="3.500"
-                            fill="#2a1708"
-                            stroke="none"
-                        />
-                        <path d="M-11 7c5 8 17 8 22 0" fill="none" />
+                    <path
+                        d="M103 27c5 0 9-1 13-3 14 20 14 38 2 56-4-2-8-3-12-4 9-17 8-33-3-49Z"
+                        fill="#0b0b0b"
+                        stroke-width="2"
+                    />
+                    <path
+                        d="M30 42c12 4 22 4 32 0 8 14 8 26 1 38-12-5-24-5-35 0 6-12 7-25 2-38Z"
+                    />
+                    <path
+                        d="M75 57c-1-1-1-2 0-3 3-1 5-2 7-2 0-13 17-13 17 0 3 0 5 1 7 2 1 1 1 2 0 3-8 5-23 5-31 0Z"
+                        fill="#0b0b0b"
+                        stroke-width="1"
+                    />
+                    <path
+                        d="M10 86c18 10 40 13 64 13s44-4 62-16c2 26-14 46-40 48-14 1-32 1-46-1C24 127 8 110 10 86Z"
+                        fill="#0b0b0b"
+                    />
+                    <path
+                        d="M19 100c17 7 35 9 55 9s37-3 53-11"
+                        fill="none"
+                        stroke="#fff"
+                        stroke-width="3.500"
+                    />
+                    <g fill="#fff" stroke="none">
+                        <circle cx="48" cy="118" r="4" />
+                        <circle cx="70" cy="120" r="4" />
+                        <circle cx="92" cy="118" r="4" />
                     </g>
                 </g>
             </svg>
         </div>
-
-        <main>
-            <h1 aria-label="Monsieur Tis">
-                <span aria-hidden="true" class="line"
-                    >M<span class="hatted"
-                        >O<svg class="hat" viewBox="0 0 220 130">
-                            <g
-                                stroke="#2a1708"
-                                stroke-width="6"
-                                stroke-linejoin="round"
-                                stroke-linecap="round"
-                            >
-                                <path
-                                    d="M8 88c4-18 46-28 102-28s98 10 102 28c3 17-42 36-102 36S5 105 8 88Z"
-                                    fill="#f2b632"
-                                />
-                                <path
-                                    d="M46 84C44 38 68 8 110 8s66 30 64 76c-20 15-108 15-128 0Z"
-                                    fill="#ffd257"
-                                />
-                                <path
-                                    d="M46 84c0-10 0-18 2-26 26 14 98 14 124 0 2 8 2 16 2 26-20 15-108 15-128 0Z"
-                                    fill="#d6281f"
-                                />
-                                <g fill="none" stroke-width="3" opacity=".55">
-                                    <path
-                                        d="M22 92c10 12 44 20 74 21M198 92c-8 11-34 18-60 20M34 80l-14 8M186 80l14 8M64 104l-8 9M156 104l8 9M110 108v12"
-                                    />
-                                    <path
-                                        d="M62 46c22 9 74 9 96 0M74 28c18 6 54 6 72 0M92 12c-6 12-9 26-9 40M128 12c6 12 9 26 9 40"
-                                    />
-                                </g>
-                            </g></svg></span
-                    >NSIEUR</span
-                >
-                <span aria-hidden="true" class="line">TIS</span>
-            </h1>
-
-            <nav aria-label="Apps">
-                <a class="poster" href="https://linlin.monsieurtis.com">
-                    <span class="wanted" aria-hidden="true">WANTED</span>
-                    <span class="photo linlin" aria-hidden="true">
-                        <svg viewBox="0 0 200 140">
-                            <g
-                                stroke="#2a1708"
-                                stroke-width="4"
-                                stroke-linejoin="round"
-                                stroke-linecap="round"
-                            >
-                                <ellipse
-                                    cx="100"
-                                    cy="124"
-                                    rx="86"
-                                    ry="11"
-                                    fill="#fff8e6"
-                                />
-                                <path
-                                    d="M34 82h132v38c-20 9-112 9-132 0Z"
-                                    fill="#f7a8bd"
-                                />
-                                <path
-                                    d="M34 82c0-10 132-10 132 0 0 8-6 14-11 14s-8-7-13-7-8 14-14 14-8-13-14-13-8 9-14 9-8-10-14-10-8 13-14 13-8-12-14-12-7 7-12 7-12-6-12-15Z"
-                                    fill="#fffaf0"
-                                />
-                                <path
-                                    d="M60 44h80v34c-14 6-66 6-80 0Z"
-                                    fill="#ffd257"
-                                />
-                                <path
-                                    d="M60 44c0-8 80-8 80 0 0 7-4 11-8 11s-6-5-11-5-6 10-11 10-6-9-11-9-6 7-11 7-6-9-11-9-5 6-9 6-8-4-8-11Z"
-                                    fill="#fffaf0"
-                                />
-                                <circle
-                                    cx="100"
-                                    cy="27"
-                                    r="12"
-                                    fill="#d6281f"
-                                />
-                                <path d="M101 16c2-7 8-11 15-11" fill="none" />
-                                <circle cx="70" cy="36" r="6" fill="#d6281f" />
-                                <circle cx="130" cy="36" r="6" fill="#d6281f" />
-                            </g>
-                        </svg>
-                    </span>
-                    <span class="small" aria-hidden="true">Dead or alive</span>
-                    <strong>LinLin</strong>
-                    <span class="bounty" aria-hidden="true"
-                        >4,388,000,000-</span
-                    >
-                    <span class="what">The recipe book</span>
-                </a>
-                <a class="poster" href="https://kuma.monsieurtis.com">
-                    <span class="wanted" aria-hidden="true">WANTED</span>
-                    <span class="photo kuma" aria-hidden="true">
-                        <svg viewBox="-10 -4 52 40" fill="#ddd0ea">
-                            <path
-                                d="M15.600 12.200c3.900 0 6.700 2.900 6.900 7 .2 4.900-2.300 10.300-6.800 10.300S8.700 24.300 8.800 19.400c.1-4.200 2.900-7.200 6.800-7.200Z"
-                            />
-                            <ellipse
-                                cx="4.600"
-                                cy="14.600"
-                                rx="2.800"
-                                ry="3.400"
-                                transform="rotate(-28 4.600 14.600)"
-                            />
-                            <ellipse
-                                cx="10.700"
-                                cy="6.300"
-                                rx="2.900"
-                                ry="3.600"
-                                transform="rotate(-20 10.700 6.300)"
-                            />
-                            <ellipse
-                                cx="20.400"
-                                cy="6.200"
-                                rx="2.900"
-                                ry="3.600"
-                                transform="rotate(16 20.400 6.200)"
-                            />
-                            <ellipse
-                                cx="27.300"
-                                cy="14"
-                                rx="2.800"
-                                ry="3.400"
-                                transform="rotate(24 27.300 14)"
-                            />
-                        </svg>
-                    </span>
-                    <span class="small" aria-hidden="true">Dead or alive</span>
-                    <strong>Kuma</strong>
-                    <span class="bounty" aria-hidden="true">296,000,000-</span>
-                    <span class="what">Agents for your Mac</span>
-                </a>
-            </nav>
-        </main>
-        <script type="module" src="/src/sea.ts"></script>
+        <script type="module" src="/src/main.ts"></script>
     </body>
 </html>

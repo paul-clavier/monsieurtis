@@ -90,22 +90,28 @@ const Choice = <TValue extends string>({
 export const ConnectorAccess = ({
     connector,
     grant,
+    neverAsks,
     onChange,
 }: {
     connector: Connector;
     grant: ConnectorGrant;
+    /** In Auto, what would be asked is allowed. */
+    neverAsks: boolean;
     onChange: (grant: ConnectorGrant) => void;
 }) => {
+    const modes = neverAsks ? MODES.filter(([m]) => m !== "ask") : MODES;
+    const modeOfTool = (name: string): ToolMode => {
+        const mode = toolMode(grant, connector, name);
+        return neverAsks && mode === "ask" ? "on" : mode;
+    };
     const packages = PACKAGES.map(([access, label]) => {
         const tools = connector.tools.filter((t) => t.access === access);
-        const modes = new Set(
-            tools.map((t) => toolMode(grant, connector, t.name)),
-        );
+        const given = new Set(tools.map((t) => modeOfTool(t.name)));
         return {
             access,
             label,
             tools,
-            mode: modes.size === 1 ? [...modes][0]! : null,
+            mode: given.size === 1 ? [...given][0]! : null,
         };
     }).filter((p) => p.tools.length > 0);
     const modeName = (mode: ToolMode | null) =>
@@ -160,7 +166,7 @@ export const ConnectorAccess = ({
                         choice={
                             <Choice
                                 label={`${connector.name}: ${label}`}
-                                options={MODES}
+                                options={modes}
                                 value={mode}
                                 disabled={!grant.enabled}
                                 onChange={(next) =>
@@ -185,12 +191,8 @@ export const ConnectorAccess = ({
                             >
                                 <Choice
                                     label={tool.label}
-                                    options={MODES}
-                                    value={toolMode(
-                                        grant,
-                                        connector,
-                                        tool.name,
-                                    )}
+                                    options={modes}
+                                    value={modeOfTool(tool.name)}
                                     disabled={!grant.enabled}
                                     onChange={(next) =>
                                         onChange({

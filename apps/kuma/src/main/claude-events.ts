@@ -21,12 +21,21 @@ const parse = (json: string): Json => {
     }
 };
 
+interface MessageUsage {
+    input: number;
+    output: number;
+    cacheRead: number;
+    cacheWrite: number;
+}
+
 export class ClaudeEvents {
     /** The message being written, as Pi has them. */
     private blocks: Json[] | null = null;
     private readonly inputs = new Map<number, string>();
     private readonly after: ConversationEvent[] = [];
     private model = "";
+    /** Of the message being written, as Pi counts them. */
+    private usage: MessageUsage | null = null;
     /** Its error was shown already. */
     private failed = false;
     private aborted = false;
@@ -100,7 +109,9 @@ export class ClaudeEvents {
             (part: Json | undefined) =>
                 part && !(part.type === "thinking" && !part.thinking),
         );
+        const { usage } = this;
         this.blocks = null;
+        this.usage = null;
         this.inputs.clear();
         this.emit({
             type: "message_end",
@@ -116,6 +127,7 @@ export class ClaudeEvents {
                       : content.some((part) => part.type === "toolCall")
                         ? "toolUse"
                         : "stop",
+                ...(usage ? { usage } : {}),
                 ...(error ? { errorMessage: error } : {}),
             },
         });
@@ -142,6 +154,13 @@ export class ClaudeEvents {
             this.blocks = [];
             this.inputs.clear();
             this.model = String(event.message.model);
+            const { usage } = event.message as { usage?: Json };
+            this.usage = {
+                input: usage?.input_tokens ?? 0,
+                output: usage?.output_tokens ?? 0,
+                cacheRead: usage?.cache_read_input_tokens ?? 0,
+                cacheWrite: usage?.cache_creation_input_tokens ?? 0,
+            };
             this.emit({
                 type: "message_start",
                 message: { role: "assistant" },
@@ -217,6 +236,11 @@ export class ClaudeEvents {
                     contentIndex,
                     toolCall: block,
                 });
+                return;
+            case "message_delta":
+                // The count so far, not what is added.
+                if (this.usage && event.usage?.output_tokens)
+                    this.usage.output = event.usage.output_tokens;
                 return;
             case "message_stop":
                 this.end(null);

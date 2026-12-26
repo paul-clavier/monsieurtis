@@ -20,6 +20,7 @@ import { ExternalLinkIcon, PlusIcon, XIcon } from "lucide-react";
 import type { ReactNode } from "react";
 import { useState } from "react";
 import { toast } from "sonner";
+import { KeyGuide } from "./key-guide";
 
 export const Form = ({
     title,
@@ -198,6 +199,7 @@ export const GoogleClientForm = ({
             >
                 <ExternalLinkIcon /> Create a client at Google
             </Button>
+            <KeyGuide name="google" />
             <TextField
                 label="Client ID"
                 placeholder="….apps.googleusercontent.com"
@@ -314,7 +316,7 @@ export const AddMcpForm = ({ onDone }: { onDone: () => void }) => {
     );
 };
 
-export const NEW_TOOL: LocalTool = {
+export const NEW_SCRIPT: LocalTool = {
     name: "",
     description: "",
     params: [],
@@ -323,7 +325,7 @@ export const NEW_TOOL: LocalTool = {
     author: "user",
 };
 
-export const LocalToolForm = ({
+export const ScriptForm = ({
     initial,
     isNew,
     onDone,
@@ -338,7 +340,7 @@ export const LocalToolForm = ({
     const toReview = !isNew && !initial.enabled;
     return (
         <Form
-            title={isNew ? "New tool" : initial.name}
+            title={isNew ? "New script" : initial.name}
             action={toReview ? "Save and turn on" : "Save"}
             ready={tool.name !== "" && tool.description.trim() !== ""}
             onSave={() =>

@@ -1,3 +1,4 @@
+import { useCanEditCatalog } from "@/api/auth";
 import { tagUsageQueryOptions } from "@/api/setups";
 import { TagDialog } from "@/blocks/components/tag-dialog";
 import { useDeleteTag, useUpdateTagGroup } from "@/hooks/use-catalog-mutations";
@@ -57,7 +58,8 @@ interface TreeActions {
     tree: Tree;
     /** Depth of the top of what is shown: depths are relative to it. */
     baseDepth: number;
-    edit: (tag: TagWithUsage) => void;
+    /** Not there for who can't edit tags. */
+    edit: ((tag: TagWithUsage) => void) | undefined;
     addChild: (parentName: string) => void;
     focus: (name: string) => void;
 }
@@ -92,6 +94,7 @@ const Counts = ({ tag }: { tag: TagWithUsage }) => {
 
 const GroupHeading = ({ group }: { group: TagGroup }) => {
     const { t } = useI18n();
+    const canEdit = useCanEditCatalog();
     const update = useUpdateTagGroup();
     const [editing, setEditing] = useState(false);
     const [name, setName] = useState(group.name);
@@ -157,26 +160,28 @@ const GroupHeading = ({ group }: { group: TagGroup }) => {
     return (
         <h3 className="tag-tree-group">
             {group.name}
-            <button
-                type="button"
-                className="tag-tree-icon"
-                onClick={() => {
-                    setName(group.name);
-                    setError(null);
-                    setEditing(true);
-                }}
-                aria-label={t.tagsPage.renameGroup(group.name)}
-                title={t.tagsPage.renameGroup(group.name)}
-            >
-                <PencilIcon />
-            </button>
+            {canEdit && (
+                <button
+                    type="button"
+                    className="tag-tree-icon"
+                    onClick={() => {
+                        setName(group.name);
+                        setError(null);
+                        setEditing(true);
+                    }}
+                    aria-label={t.tagsPage.renameGroup(group.name)}
+                    title={t.tagsPage.renameGroup(group.name)}
+                >
+                    <PencilIcon />
+                </button>
+            )}
         </h3>
     );
 };
 
 /** Leaves as chips on one line, parents as rows below. */
 const Section = ({ nodes }: { nodes: Node[] }) => {
-    const { edit } = useTreeActions();
+    const { edit, focus } = useTreeActions();
     const leaves = nodes.filter((node) => !hasChildren(node));
     const parents = nodes.filter(hasChildren);
     return (
@@ -188,7 +193,9 @@ const Section = ({ nodes }: { nodes: Node[] }) => {
                             <button
                                 type="button"
                                 className="tag-chip"
-                                onClick={() => edit(tag)}
+                                onClick={() =>
+                                    edit ? edit(tag) : focus(tag.name)
+                                }
                                 title={`${tag.setupCount} · ${tag.ingredientCount}`}
                             >
                                 {tag.name}
@@ -289,15 +296,17 @@ const ParentRow = ({ node }: { node: Node }) => {
                     >
                         <PlusIcon />
                     </button>
-                    <button
-                        type="button"
-                        className="tag-tree-icon"
-                        onClick={() => edit(tag)}
-                        aria-label={t.tagsPage.edit(tag.name)}
-                        title={t.tagsPage.edit(tag.name)}
-                    >
-                        <PencilIcon />
-                    </button>
+                    {edit && (
+                        <button
+                            type="button"
+                            className="tag-tree-icon"
+                            onClick={() => edit(tag)}
+                            aria-label={t.tagsPage.edit(tag.name)}
+                            title={t.tagsPage.edit(tag.name)}
+                        >
+                            <PencilIcon />
+                        </button>
+                    )}
                 </span>
             </div>
             {open && (
@@ -311,7 +320,7 @@ const ParentRow = ({ node }: { node: Node }) => {
 
 const SearchResults = ({ tags }: { tags: TagWithUsage[] }) => {
     const { t } = useI18n();
-    const { tree, edit } = useTreeActions();
+    const { tree, edit, focus } = useTreeActions();
     if (tags.length === 0) {
         return <p className="eyebrow text-center">{t.tagsPage.empty}</p>;
     }
@@ -325,7 +334,7 @@ const SearchResults = ({ tags }: { tags: TagWithUsage[] }) => {
                         <button
                             type="button"
                             className="tag-tree-result"
-                            onClick={() => edit(tag)}
+                            onClick={() => (edit ? edit(tag) : focus(tag.name))}
                         >
                             {ancestors && (
                                 <span className="text-muted-foreground">
@@ -356,6 +365,7 @@ export const TagsPage = () => {
     const { t } = useI18n();
     const { data } = useSuspenseQuery(tagUsageQueryOptions());
     const tree = useTagTree(data);
+    const canEdit = useCanEditCatalog();
     const remove = useDeleteTag();
     const [query, setQuery] = useState("");
     const [focused, setFocused] = useState<string | null>(null);
@@ -378,7 +388,7 @@ export const TagsPage = () => {
     const actions: TreeActions = {
         tree,
         baseDepth: 0,
-        edit: (tag) => setDialog({ mode: "edit", tag }),
+        edit: canEdit ? (tag) => setDialog({ mode: "edit", tag }) : undefined,
         addChild: (parentName) => setDialog({ mode: "create", parentName }),
         focus: (name) => {
             setFocused(name);

@@ -19,7 +19,7 @@ export interface UpdateTagGroupPort {
 }
 export type UpdateTagGroupResult = TagGroup;
 
-/** Renames or reorders a group. Any signed-in user can, like tags. */
+/** Renames or reorders a group. For admins, like tags. */
 @Injectable()
 export class UpdateTagGroupUseCase implements UseCase<
     UpdateTagGroupPort,

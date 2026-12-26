@@ -3,10 +3,13 @@ import type { Deletion } from "#/blocks/confirm-delete";
 import { ConfirmDelete } from "#/blocks/confirm-delete";
 import { ConnectorAccess } from "#/blocks/connector-access";
 import { History } from "#/blocks/history";
+import { profileIcon } from "#/blocks/profile-select";
 import { Mark, Row, RowAction, RowDelete, Rows, Section } from "#/blocks/rows";
 import { useNavigation } from "#/hooks/navigation";
 import { Page } from "#/layouts/page";
+import { AUTO_PROFILE, isBuiltIn, LIGHT_PROFILE } from "#shared/mentions";
 import type { Profile, ProfileInput } from "#shared/types";
+import { Badge } from "@monsieurtis/ui/components/badge";
 import { Button } from "@monsieurtis/ui/components/button";
 import {
     Field,
@@ -27,6 +30,12 @@ const NEW: ProfileInput = {
     connectors: {},
     skills: {},
 };
+
+const LIGHT_DETAIL = "Loads tools and skills only when you mention them";
+const AUTO_DETAIL = "Never asks for your permission";
+
+const detailOf = (id: string) =>
+    ({ [LIGHT_PROFILE]: LIGHT_DETAIL, [AUTO_PROFILE]: AUTO_DETAIL })[id];
 
 export const ProfilesPage = ({ id }: { id?: string }) => {
     const { go } = useNavigation();
@@ -58,16 +67,27 @@ export const ProfilesPage = ({ id }: { id?: string }) => {
                 {profiles.map((profile) => (
                     <Row
                         key={profile.id}
-                        icon={<Mark name={profile.name} />}
+                        icon={
+                            <Mark
+                                name={profile.name}
+                                icon={profileIcon(profile.id)}
+                            />
+                        }
                         name={profile.name}
                         status={
-                            profile.memory && (
-                                <span className="flex items-center gap-1 text-xs font-normal text-muted-foreground">
-                                    <BrainIcon className="size-3.5" /> Memory
-                                </span>
-                            )
+                            <>
+                                {isBuiltIn(profile.id) && (
+                                    <Badge variant="secondary">Built-in</Badge>
+                                )}
+                                {profile.memory && (
+                                    <span className="flex items-center gap-1 text-xs font-normal text-muted-foreground">
+                                        <BrainIcon className="size-3.5" />{" "}
+                                        Memory
+                                    </span>
+                                )}
+                            </>
                         }
-                        detail={profile.prompt}
+                        detail={profile.prompt || detailOf(profile.id)}
                         onOpen={() => setEditing(profile)}
                     >
                         <RowAction
@@ -75,7 +95,7 @@ export const ProfilesPage = ({ id }: { id?: string }) => {
                             icon={PencilIcon}
                             onClick={() => setEditing(profile)}
                         />
-                        {profile.isDefault ? (
+                        {isBuiltIn(profile.id) ? (
                             // Keeps the pencils in line.
                             <span className="size-8" />
                         ) : (
@@ -156,6 +176,20 @@ const ProfileForm = ({
                 </>
             }
         >
+            {profile.id === LIGHT_PROFILE && (
+                <p className="text-sm text-muted-foreground">
+                    {LIGHT_DETAIL}. Write @files or /skill-name in a message: it
+                    stays for that session. What you turn on here is always
+                    loaded.
+                </p>
+            )}
+            {profile.id === AUTO_PROFILE && (
+                <p className="text-sm text-muted-foreground">
+                    {AUTO_DETAIL}: commands, files outside the folder, clicks
+                    and scripts all run at once. Turn off here what it must not
+                    use.
+                </p>
+            )}
             <FieldGroup>
                 <Field>
                     <FieldLabel htmlFor="profile-name">Name</FieldLabel>
@@ -197,6 +231,7 @@ const ProfileForm = ({
                         <ConnectorAccess
                             key={connector.id}
                             connector={connector}
+                            neverAsks={profile.id === AUTO_PROFILE}
                             grant={
                                 profile.connectors[connector.id] ?? {
                                     enabled: profile.includeAll,

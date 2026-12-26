@@ -13,6 +13,14 @@ const CLOSED: Panels = {
 };
 const key = (id: string) => `panels:${id}`;
 
+/** For a session that may not be on the screen: it is open when it is. */
+export const keepPanelOpen = (id: string, name: PanelName) => {
+    const kept = JSON.parse(
+        localStorage.getItem(key(id)) ?? "{}",
+    ) as Partial<Panels>;
+    localStorage.setItem(key(id), JSON.stringify({ ...kept, [name]: true }));
+};
+
 /** Which panels are open next to a session: kept for each one. */
 export const usePanels = (id: string, remote: boolean) => {
     const [panels, setPanels] = useState<Panels>(() => ({
@@ -46,8 +54,15 @@ export const usePanels = (id: string, remote: boolean) => {
         () =>
             window.kuma.onPush((message) => {
                 if (message.type === "command") onCommand(message.command);
+                // An agent opened a page.
+                if (
+                    message.type === "browser" &&
+                    message.open &&
+                    message.sessionId === id
+                )
+                    setPanels((now) => ({ ...now, browser: true }));
             }),
-        [],
+        [id],
     );
     return { panels: shown, toggle };
 };

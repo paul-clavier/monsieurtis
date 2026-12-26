@@ -7,8 +7,8 @@ the tools you grant them. Electron and React around
 ## Run it
 
 ```bash
-bun run dev:no-auth   # without the MonsieurTis sign-in
-bun run dev           # with it
+bun run dev
+bun run dev:no-auth   # as if signed in to MonsieurTis
 ```
 
 On macOS, both run a copy of Electron named Kuma (`scripts/named-app.ts`), made
@@ -19,16 +19,22 @@ Then sign in to OpenRouter in Settings, or to ChatGPT, or use the Claude Code
 installed on this computer. Everything is
 kept in `~/.kuma`; `KUMA_HOME` moves it, to try things apart. Read only when running from the sources:
 
-| Variable              | For                               |
-| --------------------- | --------------------------------- |
-| `KUMA_NO_AUTH=1`      | No sign-in                        |
-| `KUMA_ISSUER_URL`     | Another identity server           |
-| `KUMA_OPENROUTER_URL` | Another server than OpenRouter    |
-| `KUMA_CHATGPT_URL`    | Another server than OpenAI's      |
-| `KUMA_REMOTE`         | A server already running, as JSON |
+| Variable              | For                                |
+| --------------------- | ---------------------------------- |
+| `KUMA_NO_AUTH=1`      | As if signed in to MonsieurTis     |
+| `KUMA_HIDDEN=1`       | No window on the screen, for tests |
+| `KUMA_ISSUER_URL`     | Another identity server            |
+| `KUMA_OPENROUTER_URL` | Another server than OpenRouter     |
+| `KUMA_CHATGPT_URL`    | Another server than OpenAI's       |
+| `KUMA_GEMINI_URL`     | Another server than Gemini's       |
+| `KUMA_GROQ_URL`       | Another server than Groq's         |
+| `KUMA_REMOTE`         | A server already running, as JSON  |
+| `KUMA_GATEWAY_URL`    | Another gateway than MonsieurTis's |
 
-The sign-in uses the `kuma` client of `infra/identity/variables.tf`. The app is
-gated: a person needs access to it, like Linlin.
+The sign-in uses the `kuma` client of `infra/identity/variables.tf`. Anyone
+can download and use Kuma without it. What goes through MonsieurTis needs an account with
+access to Kuma: today, routines and webhooks (`forUsers` in `index.ts`), and the
+uploads of sessions (`session-sync.ts`).
 
 ## Release it
 
@@ -68,8 +74,8 @@ window (React) ──ipc── main process ──stdio── pi --mode rpc   (o
   refused, from the session's profile (`grants.ts`).
 - **`src/cli`** is `~/.kuma/bin/kuma`, for the user's own tools.
 
-The agent's browser is Playwright's build of Chromium (Chrome for Testing), installed
-from Connectors. Its profile is in `~/.kuma`, apart from the user's browser.
+An agent browses in the browser panel of its session (`connectors/browser.ts`), on the
+page the user sees there. Nothing opens outside of Kuma.
 
 What to keep true when changing it:
 
@@ -83,10 +89,18 @@ What to keep true when changing it:
   variable**: any program of the user, an agent's command too, can read the environment
   another was started with. Pi gets its pass by a pipe (`place.ts`). What is left: the
   keys the user gives a custom CLI or a local MCP server, which are variables. The browser's
-  sign-ins are encrypted by Chromium, with its own keychain entry ("Chromium
+  sign-ins are encrypted by Chromium, with its own keychain entry ("Kuma
   Safe Storage").
-- **Kuma ships with no key.** The user's own (OpenRouter, Modal, Google) are entered in
-  Settings, under Keys (`keys.ts`). The window is only told which ones are set.
+- **Kuma ships with no key.** The user's own (OpenRouter, Gemini, Groq, Modal, Google) are entered
+  next to what they are for: in Settings under Models and Remote, and in Connectors
+  (`keys.ts`). The window is only told which ones are set.
+- **What was used** shows in the ring next to the model, and in Settings under each
+  provider (`usage.tsx`). Limits are only those the provider gives: the plan's, asked of
+  Claude Code (`get_usage`, which uses none of it, for all that runs on the plan);
+  OpenRouter's free requests of the day (`/api/v1/key`); Groq's, read in the headers of its
+  last answer, so unknown until there is one. ChatGPT and Gemini give none. The tokens of
+  this computer's sessions are counted by day (`tokens` in `store.ts`), those of the
+  server's aren't.
 - **No provider's key or login reaches Pi**, nor what Pi runs: the bridge adds it.
 - **Free models run on OpenRouter**, signed in to in the browser, where Google
   is one of the ways in (`openrouter-account.ts`). MonsieurTis SSO can't do that
@@ -100,6 +114,15 @@ What to keep true when changing it:
   ones it takes.
 - **Free models are often overloaded**: each request names two others that can
   answer instead, all free, and the next try names two more.
+- **Gemini models run on the user's own key**, made in Google AI Studio
+  (`gemini-account.ts`). Kuma lists those with a free tier: Google only says which
+  on its pricing page, so `FREE_TIER` is kept by hand. A key of a project with
+  billing is charged for them. On the free tier Google may read what is sent, and
+  its terms ask for a paid project to offer an app in the EEA, Switzerland and the
+  UK: the form says so, and Kuma must never ship or share a key of its own.
+- **Groq models run on the user's own key** too (`groq-account.ts`), with `groq:`
+  before their name: OpenRouter has the same ones. Its free plan allows about 8,000
+  tokens a minute, and Kuma's tools alone take about 3,000 of them each time.
 - **Claude models run in the user's own Claude Code**, unmodified
   (`claude-program.ts`). Anthropic doesn't let another app offer its login or
   hold it: Claude Code signs in on Anthropic's page and keeps the login, and Kuma
@@ -116,6 +139,15 @@ What to keep true when changing it:
   tool's own mode, else its package's, else its default. The commands of `gh`, `git`
   and `kubectl` are sorted in `cli-commands.ts`, and what isn't known is a Write. An MCP
   server says which of its tools only read; when it doesn't, their names do.
+- **Light loads nothing by itself** (`shared/mentions.ts`). It comes with Kuma, like
+  Default: both can be changed, not deleted. A connector or a skill is loaded for the
+  session when the user writes its name, `@files` or `/plan`. Only what the user typed
+  counts, or a trigger's own prompt: never what a webhook was sent. Approvals are the
+  same. In any other profile, what is off stays off.
+- **Auto never asks** (`ask` in `hub.ts`): what another profile would ask about runs at
+  once, scripts to keep included. What is off, protected files and the terminal's
+  sandbox stay as they are. Kept scripts run outside the sandbox, so there Auto trusts
+  the agent with all that the user can do.
 - **A profile can keep a GitHub account to some repositories**
   (`connectors/repositories.ts`), each to read or to write. The login itself reaches
   them all, so Kuma refuses, before asking, any command whose repository it can't
@@ -144,14 +176,36 @@ What to keep true when changing it:
   message ends with their paths. Images also go to the model. The session can read that
   folder without asking.
 - **A question of the agent (`ask_user`) waits like an approval does**, and a message
-  written meanwhile answers it. Triggered sessions and side chats can't ask.
+  written meanwhile answers it. Triggered sessions, side chats
+  and Light can't ask.
 - **A profile or a skill keeps its last 50 versions**, in the `versions` table.
-- **A tool written by an agent is read by the user first.** `create_tool` adds one to
-  the `kuma` CLI: its script is always shown in the session, whatever the profile
-  allows, and `run_tool` runs it at once. Tools run outside the sandbox.
+- **A script is kept when the user asks** (`~/.kuma/tools`, in Artefacts under Scripts), with
+  the session it comes from. One written by an agent is read by the user first:
+  `script_save` always shows it, except in Auto, and keeps what was
+  shown. `script_run` runs it at once, and `kuma run` does from any terminal. Scripts
+  run outside the sandbox.
+- **Sessions can be uploaded too** (`session-sync.ts`), when the user turns it on in
+  Settings. Kuma sends them to the gateway with the user's sign-in: the app has no key of
+  the storage. Everything is compressed, then encrypted here with a key that never leaves
+  the user's computers (`session-copy.ts`): we can't read it, nor give back a lost
+  recovery key. The profiles, artefacts, attachments, folders and side chats aren't
+  uploaded, nor what is on the user's own server.
+- **A session goes up once it is quiet for 10 minutes, and only what is new.** Its file
+  only gets longer, so each upload is a part that goes at an offset, after the last one.
+  It is known by its UUID; the title is among its details, which are apart and can change.
+- **A conversation unused for 30 days is then only online**, and is fetched when it is
+  opened. It leaves this computer only if the same version is online and the
+  recovery key was copied. With uploads off, nothing is ever deleted. Its title and the text
+  that search looks in stay.
+- **No upload takes the place of another**: the gateway refuses a part at the wrong
+  offset. A session that went on on two computers stays as it is on each. A deleted one
+  leaves an empty file, which tells the other computers.
+- **Past sessions can be searched and read** (`session_search`, `session_read`), after
+  asking: they may hold private things, and a page or a webhook could want them. Those of
+  the server are only seen from the server.
 
 Apps sign in through the browser, one at a time. Google's need an OAuth client of
-one's own (a "Desktop app" client), asked for once, there or in Settings. They answer without a sign-in
+one's own (a "Desktop app" client), asked for once, in Connectors. They answer without a sign-in
 until a tool is called, so Kuma signs in before connecting to them.
 
 Next to a session, the Environment panel shows where it runs, what it made and what it
@@ -166,7 +220,7 @@ The window has a light and a dark theme, each with its own colour
 Sessions, routines and webhooks can run on the user's own
 [Modal](https://modal.com) account, and go on with the computer closed. "Set up"
 in Settings puts Kuma's server there, with Modal's CLI, run by Kuma's own copy of
-`uv`. It signs in with the token entered under Keys, or else as Modal's CLI already is on
+`uv`. It signs in with the token entered there, or else as Modal's CLI already is on
 this computer.
 
 ```
@@ -190,7 +244,11 @@ app ──https, wss── server (one small container, asleep when idle)
   Pi's file tools, attachments and what the user's panels run there run as the agent's
   user, which can't read Pi's files. A terminal left printing ends an hour after the
   last key.
-- **The server is updated from Settings** when `REMOTE_VERSION` was raised.
+- **What it costs** is what Modal says (`modal billing`, `modalUsage` in `modal.ts`), since
+  the first of the month in UTC. Image builds count for the account, not for Kuma.
+- **The app updates the server by itself** when `REMOTE_VERSION` was raised, once nothing
+  runs there: an update would cut off an answer. It tries once each time Kuma is opened;
+  after that, Settings has a button. An app run from the code never does it.
 - **A question can wait for days**: after 10 minutes the sandbox stops, and what
   waits is kept in the database (`parked.ts`), so the server can sleep too. The
   answer starts another sandbox, which is given the same calls again: no model
@@ -199,8 +257,8 @@ app ──https, wss── server (one small container, asleep when idle)
   the server keeps is encrypted with another. A webhook's address is a secret.
 - **`remote/server.py`** is the only Python: what only Modal's library can do.
 
-On the server there is OpenRouter only (ChatGPT's and Claude Code's sign-ins are
-for the user's computer), and no connector to sign in to yet. A sandbox lasts 24
+On the server there is OpenRouter only (ChatGPT's and Claude Code's sign-ins, and
+the Gemini and Groq keys, are for the user's computer), and no connector to sign in to yet. A sandbox lasts 24
 hours at most, and a lost connection ends the answer that was being written.
 Modal bills what is over the month's free credits: set a budget in its settings.
 
@@ -215,8 +273,11 @@ A session has three panels, opened from its top bar or the View menu:
   reads it or writes in it. It goes on while its panel is closed, until Kuma quits.
   That of a remote session is in its sandbox, as the agent's own user: what the agent
   left running there could read it, so type no password in it.
-- **Browser**: a page for the user, with cookies of its own. It gets nothing of Kuma
-  (`guardBrowserPanel` in `index.ts`), and isn't the Chromium that agents use.
+- **Browser**: one page that the user and the session's agent share, with cookies of
+  its own: the agent is signed in where the user is. It gets nothing of Kuma
+  (`guardBrowserPanel` in `index.ts`). The window holds the pages
+  (`hooks/browser-pages.tsx`), and one that an agent opened goes on when its panel is
+  closed or another session is shown. So on macOS closing the window only hides it.
 
 ## Routines and webhooks
 
@@ -235,6 +296,9 @@ routines' clock ────────────────┘
 **`services/gateway`** is MonsieurTis's part, for every user of Kuma. It runs no agent: it
 calls the user's server, which only then starts at Modal.
 
+- **Only for a linked server**: the app of someone who signed in links their server to
+  their account (`PUT /servers/<token>`), and signing out unlinks it. For any other server
+  the gateway refuses routines, and answers 404 to webhooks.
 - **Webhooks**: it keeps nothing of them. The token in the address is `<server>.<secret>`
   in base64url, written by `shared/webhook.ts`, and only a Kuma server at Modal is ever
   called.
@@ -248,6 +312,12 @@ calls the user's server, which only then starts at Modal.
   minutes, under the same id, which the server runs once (`triggers.ts`). A webhook's
   caller has an answer within 8 seconds, `started` or `pending`. A routine is tried again
   five minutes later.
+- **Sessions**: `/sessions` takes the encrypted sessions of who is signed in, checked
+  with the token of MonsieurTis's login. `PATCH /sessions/<id>` with an `Upload-Offset`
+  adds a part, or answers 409 when it isn't where the last one ends. Any S3 storage
+  holds them (`S3_*`), under `users/<user>/sessions/<id>/`. S3 can't add to a file, so each
+  part is one. A part has 5 MB at most, and a user 2 GB. Without a bucket it answers that
+  sessions can't be uploaded, and the rest works.
 - **`infra/`** deploys it, with the site, when `main` is merged into `app_kuma_main`.
 
 Limits: Claude Code keeps its own copy of its conversations in `~/.claude`, which

@@ -34,6 +34,24 @@ const session = (title: string) =>
     }).id;
 
 describe("Store", () => {
+    it("counts tokens by the day", () => {
+        const on = (day: number) => new Date(2026, 11, day, 23, 30);
+        store.countTokens("groq", { input: 10, output: 1 }, on(1));
+        store.countTokens("groq", { input: 20, output: 2 }, on(30));
+        store.countTokens("groq", { input: 30, output: 3 }, on(30));
+        store.countTokens("claude", { input: 99, output: 9 }, on(30));
+        expect(store.tokens("groq", 1, on(30))).toEqual({
+            input: 50,
+            output: 5,
+        });
+        expect(store.tokens("groq", 30, on(30))).toEqual({
+            input: 60,
+            output: 6,
+        });
+        expect(store.tokens("groq", 30, on(31)).input).toBe(50);
+        expect(store.tokens("gemini", 30)).toEqual({ input: 0, output: 0 });
+    });
+
     it("keeps secrets encrypted", () => {
         store.setSecret("openrouter", "sk-visible");
         expect(store.secret("openrouter")).toBe("sk-visible");
@@ -134,6 +152,29 @@ describe("Store", () => {
         store.updateSession(id, { profileId: profile });
         store.deleteProfile(profile);
         expect(store.session(id)?.profileId).toBe("default");
+    });
+
+    it("comes with three profiles, which stay", () => {
+        const id = session("Light one");
+        store.updateSession(id, { profileId: "light", mentions: ["files"] });
+        store.saveProfile({ ...store.profile("light"), name: "Zen" });
+        for (const profile of ["default", "light", "auto"])
+            store.deleteProfile(profile);
+        store.saveProfile({
+            ...store.profile("light"),
+            id: undefined,
+            name: "A",
+        });
+        expect(store.profiles().map((p) => p.name)).toEqual([
+            "Default",
+            "Zen",
+            "Auto",
+            "A",
+        ]);
+        expect(store.session(id)).toMatchObject({
+            profileId: "light",
+            mentions: ["files"],
+        });
     });
 });
 

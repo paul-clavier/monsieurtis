@@ -1,3 +1,10 @@
+import {
+    AUTO_PROFILE,
+    DEFAULT_PROFILE,
+    isBuiltIn,
+    LIGHT_PROFILE,
+} from "#shared/mentions";
+import type { Provider } from "#shared/models";
 import type {
     ArtefactGroup,
     ArtefactKind,
@@ -9,6 +16,7 @@ import type {
     Trigger,
     Version,
 } from "#shared/types";
+import type { TokenCount } from "#shared/usage";
 import { randomUUID } from "node:crypto";
 import type { SQLInputValue } from "node:sqlite";
 import { DatabaseSync } from "node:sqlite";
@@ -20,6 +28,8 @@ export type StoredSession = Omit<Session, "status"> & {
     parentId: string | null;
     /** A `Parked`, as JSON. */
     parked: string | null;
+    /** What the user loaded by its name: see `mentionsIn`. */
+    mentions: string[];
 };
 export type StoredTrigger = Omit<Trigger, "url"> & { secret: string | null };
 export interface StoredConnector {
@@ -141,7 +151,56 @@ const MIGRATIONS = [
     );
     CREATE INDEX versions_item ON versions(kind, itemId);
     `,
+    // The Light profile.
+    `ALTER TABLE sessions ADD COLUMN mentions TEXT NOT NULL DEFAULT '[]';`,
+    // What is online of each session. It outlives the session: its deletion has
+    // to be told.
+    `
+    CREATE TABLE copies (
+        id TEXT PRIMARY KEY, offset INTEGER NOT NULL,
+        length INTEGER NOT NULL, hash TEXT NOT NULL,
+        detailsTag TEXT, details TEXT NOT NULL,
+        deleted INTEGER NOT NULL DEFAULT 0
+    );
+    `,
+    // What the models used, by day.
+    `
+    CREATE TABLE tokens (
+        day TEXT NOT NULL, provider TEXT NOT NULL,
+        input INTEGER NOT NULL, output INTEGER NOT NULL,
+        PRIMARY KEY (day, provider)
+    );
+    `,
 ];
+
+/** What is known of a session's copy online. */
+export interface StoredCopy {
+    /** Where the next part goes, there. */
+    offset: number;
+    /** How much of the conversation's file is there, and what that is. */
+    length: number;
+    hash: string;
+    /** The server's name for the details that are there. */
+    detailsTag: string | null;
+    /** Those, as JSON. Empty: not known. */
+    details: string;
+    /** The session is gone, and its copy still there. */
+    deleted: boolean;
+}
+
+/** The user's day, not UTC's. */
+const dayOf = (date: Date) =>
+    [date.getFullYear(), date.getMonth() + 1, date.getDate()]
+        .map((part) => String(part).padStart(2, "0"))
+        .join("-");
+
+/** The part of a text around what was searched for. */
+export const snippetOf = (text: string | null, query: string) => {
+    const at = text?.toLowerCase().indexOf(query.toLowerCase()) ?? -1;
+    return text && at >= 0
+        ? text.slice(Math.max(0, at - 40), at + 80).replace(/\s+/g, " ")
+        : null;
+};
 
 /** Encrypts secrets with the system keychain (Electron's safeStorage). */
 export interface Cipher {
@@ -169,7 +228,7 @@ export class Store {
         this.hideWebhooks();
         if (!this.get("SELECT 1 FROM profiles WHERE isDefault = 1"))
             this.insert("profiles", {
-                id: "default",
+                id: DEFAULT_PROFILE,
                 name: "Default",
                 prompt: "",
                 memory: 1,
@@ -177,6 +236,28 @@ export class Store {
                 connectors: "{}",
                 skills: "{}",
                 isDefault: 1,
+            });
+        if (!this.get("SELECT 1 FROM profiles WHERE id = ?", LIGHT_PROFILE))
+            this.insert("profiles", {
+                id: LIGHT_PROFILE,
+                name: "Light",
+                prompt: "",
+                memory: 0,
+                includeAll: 0,
+                connectors: "{}",
+                skills: "{}",
+                isDefault: 0,
+            });
+        if (!this.get("SELECT 1 FROM profiles WHERE id = ?", AUTO_PROFILE))
+            this.insert("profiles", {
+                id: AUTO_PROFILE,
+                name: "Auto",
+                prompt: "",
+                memory: 1,
+                includeAll: 1,
+                connectors: "{}",
+                skills: "{}",
+                isDefault: 0,
             });
     }
 
@@ -278,16 +359,122 @@ export class Store {
         return this.session(id)!;
     }
 
-    updateSession(id: string, change: Partial<StoredSession>) {
-        this.update("sessions", id, change);
+    updateSession(id: string, { mentions, ...change }: Partial<StoredSession>) {
+        this.update("sessions", id, {
+            ...change,
+            ...(mentions ? { mentions: JSON.stringify(mentions) } : {}),
+        });
     }
 
     deleteSession(id: string) {
-        this.run("DELETE FROM sessions WHERE id = ?", id);
+        this.transaction(() => {
+            this.run("DELETE FROM sessions WHERE id = ?", id);
+            this.run("UPDATE copies SET deleted = 1 WHERE id = ?", id);
+        });
+    }
+
+    /** One of another computer, as it is there. */
+    takeSession(
+        input: Pick<
+            StoredSession,
+            | "id"
+            | "kind"
+            | "title"
+            | "folder"
+            | "profileId"
+            | "favorite"
+            | "model"
+            | "mentions"
+            | "piFile"
+            | "createdAt"
+            | "updatedAt"
+        >,
+    ) {
+        this.insert("sessions", {
+            ...input,
+            mentions: JSON.stringify(input.mentions),
+        });
+    }
+
+    copies(): (StoredCopy & { id: string })[] {
+        return this.all("SELECT * FROM copies").map(
+            (row) =>
+                ({ ...row, deleted: row.deleted === 1 }) as StoredCopy & {
+                    id: string;
+                },
+        );
+    }
+
+    copy(sessionId: string): StoredCopy | null {
+        const row = this.get("SELECT * FROM copies WHERE id = ?", sessionId);
+        return row
+            ? ({ ...row, deleted: row.deleted === 1 } as StoredCopy)
+            : null;
+    }
+
+    saveCopy(sessionId: string, copy: Omit<StoredCopy, "deleted">) {
+        const { offset, length, hash, detailsTag, details } = copy;
+        this.put("copies", {
+            id: sessionId,
+            offset,
+            length,
+            hash,
+            detailsTag,
+            details,
+            // Maybe while it was on its way.
+            deleted: this.session(sessionId) === null,
+        });
+    }
+
+    forgetCopy(sessionId: string) {
+        this.run("DELETE FROM copies WHERE id = ?", sessionId);
+    }
+
+    clearCopies() {
+        this.run("DELETE FROM copies");
+    }
+
+    // ---- tokens --------------------------------------------------------------
+
+    countTokens(
+        provider: Provider,
+        { input, output }: TokenCount,
+        now = new Date(),
+    ) {
+        this.run(
+            `INSERT INTO tokens (day, provider, input, output) VALUES (?, ?, ?, ?)
+            ON CONFLICT (day, provider) DO UPDATE SET
+                input = input + excluded.input, output = output + excluded.output`,
+            dayOf(now),
+            provider,
+            input,
+            output,
+        );
+    }
+
+    /** Used in the last `days`, today included. */
+    tokens(provider: Provider, days: number, now = new Date()): TokenCount {
+        const from = new Date(now);
+        from.setDate(from.getDate() - days + 1);
+        const { input, output } = this.get(
+            `SELECT COALESCE(SUM(input), 0) AS input, COALESCE(SUM(output), 0) AS output
+            FROM tokens WHERE provider = ? AND day >= ?`,
+            provider,
+            dayOf(from),
+        )!;
+        return { input: Number(input), output: Number(output) };
     }
 
     addMessage(sessionId: string, text: string) {
         this.insert("messages", { sessionId, text });
+    }
+
+    /** In the place of those there were. */
+    setMessages(sessionId: string, texts: string[]) {
+        this.transaction(() => {
+            this.run("DELETE FROM messages WHERE sessionId = ?", sessionId);
+            for (const text of texts) this.addMessage(sessionId, text);
+        });
     }
 
     /** Sessions whose title or messages contain the text, with a match. */
@@ -420,7 +607,9 @@ export class Store {
 
     profiles(): Profile[] {
         return this.all(
-            "SELECT * FROM profiles ORDER BY isDefault DESC, name COLLATE NOCASE",
+            "SELECT * FROM profiles ORDER BY isDefault DESC, id = ? DESC, id = ? DESC, name COLLATE NOCASE",
+            LIGHT_PROFILE,
+            AUTO_PROFILE,
         ).map(toProfile);
     }
 
@@ -450,6 +639,7 @@ export class Store {
     }
 
     deleteProfile(id: string) {
+        if (isBuiltIn(id)) return;
         this.transaction(() => {
             for (const table of ["sessions", "triggers"])
                 this.run(
@@ -751,6 +941,7 @@ const toSession = ({ matched: _, ...row }: Row): StoredSession =>
         ...row,
         favorite: row.favorite === 1,
         unread: row.unread === 1,
+        mentions: JSON.parse(row.mentions as string) as unknown,
     }) as StoredSession;
 
 const toProfile = (row: Row): Profile =>

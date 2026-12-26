@@ -3,11 +3,15 @@
  * its free models. OpenRouter answers with a key made for Kuma.
  */
 import { FREE_ROUTER } from "#shared/models";
+import type { AccountUsage } from "#shared/usage";
+import { NO_USAGE, percentOf } from "#shared/usage";
 import { createHash, randomBytes, randomUUID } from "node:crypto";
+import { keptFor } from "./kept";
 import { freePort } from "./loopback";
 import type { AccountOptions, PiModel, SignIn } from "./provider-account";
 import { NO_COST, ProviderAccount } from "./provider-account";
 
+const USAGE_KEPT_MS = 30_000;
 const FIRST_MODEL = "z-ai/glm-5.3:free";
 
 interface Offered {
@@ -92,6 +96,68 @@ export const otherModels = (
     return [...others.slice(from), ...others.slice(0, from)].slice(0, OTHERS);
 };
 
+/** What OpenRouter says of a key. In dollars, but for the requests. */
+export interface KeyUsage {
+    limit?: number | null;
+    limit_remaining?: number | null;
+    usage_daily?: number;
+    usage_weekly?: number;
+    usage_monthly?: number;
+    free_model_daily_requests?: { used: number; limit: number } | null;
+}
+
+const dollars = (amount: number) =>
+    `$${amount.toFixed(amount > 0 && amount < 0.01 ? 4 : 2)}`;
+
+export const openrouterUsage = (
+    key: KeyUsage,
+    now = new Date(),
+): AccountUsage => {
+    const free = key.free_model_daily_requests;
+    const { limit, limit_remaining: left } = key;
+    const spent = [
+        ["Spent today", key.usage_daily],
+        ["Spent this week", key.usage_weekly],
+        ["Spent this month", key.usage_monthly],
+    ] as const;
+    return {
+        limits: [
+            ...(free
+                ? [
+                      {
+                          name: "Free requests today",
+                          percent: percentOf(free.used, free.limit),
+                          detail: `${free.used} of ${free.limit}`,
+                          // Its day is UTC's.
+                          resetsAt: Date.UTC(
+                              now.getUTCFullYear(),
+                              now.getUTCMonth(),
+                              now.getUTCDate() + 1,
+                          ),
+                      },
+                  ]
+                : []),
+            ...(typeof limit === "number" && typeof left === "number"
+                ? [
+                      {
+                          name: "Credits of this key",
+                          percent: percentOf(limit - left, limit),
+                          detail: `${dollars(limit - left)} of ${dollars(limit)}`,
+                          resetsAt: null,
+                      },
+                  ]
+                : []),
+        ],
+        // Free models cost nothing: most accounts have nothing to show.
+        facts: key.usage_monthly
+            ? spent.map(([name, amount]) => ({
+                  name,
+                  value: dollars(amount ?? 0),
+              }))
+            : [],
+    };
+};
+
 export class OpenRouterAccount extends ProviderAccount {
     protected override readonly builtIn = [ROUTER];
 
@@ -123,6 +189,25 @@ export class OpenRouterAccount extends ProviderAccount {
         return this.secret;
     }
 
+    private readonly keyUsage = keptFor(USAGE_KEPT_MS, async (key) => {
+        const response = await this.askAbout(key);
+        if (!response?.ok) throw new Error("OpenRouter didn't say");
+        const { data } = (await response.json()) as { data: KeyUsage };
+        return openrouterUsage(data);
+    });
+
+    override async usage(): Promise<AccountUsage> {
+        const key = this.secret;
+        return key ? this.keyUsage(key) : NO_USAGE;
+    }
+
+    private askAbout(key: string) {
+        return fetch(`${this.siteUrl}/api/v1/key`, {
+            headers: { Authorization: `Bearer ${key}` },
+            signal: AbortSignal.timeout(15_000),
+        }).catch(() => null);
+    }
+
     /** Uses a key the user's own app was given, or none. */
     adopt(key: string | null) {
         this.secret = key;
@@ -132,10 +217,7 @@ export class OpenRouterAccount extends ProviderAccount {
 
     /** A key the user made on OpenRouter, once OpenRouter has taken it. */
     async useKey(key: string) {
-        const response = await fetch(`${this.siteUrl}/api/v1/key`, {
-            headers: { Authorization: `Bearer ${key}` },
-            signal: AbortSignal.timeout(15_000),
-        }).catch(() => null);
+        const response = await this.askAbout(key);
         if (!response) throw new Error("OpenRouter can't be reached");
         if ([401, 403].includes(response.status))
             throw new Error("OpenRouter doesn't take this key");

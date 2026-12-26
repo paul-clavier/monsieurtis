@@ -1,11 +1,12 @@
 import type { Viewer } from "@/domain/auth/viewer";
 import { UpdateTagGroupUseCase } from "@/domain/use-cases/mutate/update-tag-group.use-case";
+import { Permission } from "@/presentation/auth/permission.decorator";
 import { CurrentViewer } from "@/presentation/auth/viewer.decorator";
+import { Operation } from "@/presentation/openapi/operation.decorator";
 import {
     TagGroupUpdate,
     type TagGroupUpdateDTO,
 } from "@monsieurtis/linlin-interfaces/dto/tag.dto";
-import { RequireAuth } from "@monsieurtis/ory-nest";
 import { Body, Controller, Param, ParseUUIDPipe, Patch } from "@nestjs/common";
 import { ZodValidationPipe } from "nestjs-zod";
 
@@ -20,7 +21,16 @@ export class TagGroupController {
     ) {}
 
     @Patch("/:id")
-    @RequireAuth()
+    @Permission("linlin:catalog")
+    @Operation({
+        group: "tags",
+        name: "update_group",
+        summary: "Rename or move a group of tags",
+        params: { id: { description: "Id of the group." } },
+        body: "TagGroupUpdate",
+        response: { schema: "TagGroup" },
+        errors: [404, 409],
+    })
     update(
         @CurrentViewer() viewer: Viewer,
         @Param("id", ParseUUIDPipe) id: string,

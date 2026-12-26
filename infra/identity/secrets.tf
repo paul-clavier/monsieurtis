@@ -53,3 +53,10 @@ resource "random_password" "edge" {
   length  = 48
   special = false
 }
+
+# What proves to Crocus that Hydra is the one asking about a token: Crocus has
+# public pages too, on the same port.
+resource "random_password" "token_hook" {
+  length  = 48
+  special = false
+}

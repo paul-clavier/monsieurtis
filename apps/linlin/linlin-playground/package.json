@@ -1,0 +1,30 @@
+{
+    "name": "linlin-playground",
+    "private": true,
+    "type": "module",
+    "scripts": {
+        "dev": "vite dev --port 3003",
+        "build": "vite build",
+        "preview": "vite preview",
+        "typecheck": "tsc --noEmit",
+        "lint": "eslint .",
+        "test": "vitest run --passWithNoTests",
+        "format": "prettier --write . --ignore-path ../../../.gitignore --ignore-path ../../../.prettierignore && eslint --fix .",
+        "check": "prettier --check . --ignore-path ../../../.gitignore --ignore-path ../../../.prettierignore"
+    },
+    "dependencies": {
+        "@monsieurtis/linlin-interfaces": "workspace:*",
+        "@monsieurtis/ory-react": "workspace:*",
+        "swagger-ui-dist": "5.36.0"
+    },
+    "devDependencies": {
+        "@monsieurtis/eslint-config": "workspace:*",
+        "@monsieurtis/tsconfig": "workspace:*",
+        "@types/node": "catalog:tooling",
+        "@types/swagger-ui-dist": "3.30.6",
+        "eslint": "catalog:tooling",
+        "prettier": "catalog:tooling",
+        "vite": "catalog:build",
+        "vitest": "catalog:build"
+    }
+}

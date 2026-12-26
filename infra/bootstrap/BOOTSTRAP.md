@@ -106,7 +106,7 @@ Now [cloud](../cloud/BOOTSTRAP.md), then [identity](../identity/BOOTSTRAP.md).
 
 ## 4. The apps
 
-One pull request from `main` to each of `app_linlin_main`, `app_kuma_main` and
+One pull request from `main` to each of `app_linlin_main`, `app_tis_main`, `app_kuma_main` and
 `app_sunny_main`, in any order. The first time, create the branch from `main` instead.
 
 To put data back, first restore it as in [cloud's README](../cloud/README.md#restore-a-database),
@@ -117,3 +117,4 @@ before the app's first deploy.
 - [ ] you can sign in to Linlin
 - [ ] `https://kuma.monsieurtis.com/webhooks/x` answers with an error of the gateway, not with
       the site
+- [ ] `https://kuma.monsieurtis.com/sessions` answers 401
