@@ -80,7 +80,7 @@ resource "google_cloud_run_v2_job" "usage" {
         dynamic "env" {
           for_each = {
             BUDGET_SUBSCRIPTION = "projects/${var.project_id}/subscriptions/budget-usage" # infra/bootstrap
-            GRAFANA_OTLP_URL    = data.grafana_cloud_stack.main.otlp_url
+            GRAFANA_OTLP_URL    = "${data.grafana_cloud_stack.main.otlp_url}/otlp"
             GRAFANA_USER        = data.grafana_cloud_stack.main.id
           }
           content {

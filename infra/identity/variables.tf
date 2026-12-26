@@ -147,6 +147,8 @@ variable "registered_apps" {
       redirect_uris = [
         "https://claude.ai/api/mcp/auth_callback",
         "https://claude.com/api/mcp/auth_callback",
+        # Kuma (MCP_REDIRECT_URL).
+        "http://localhost:47616/mcp/callback",
         # Claude Code, with --callback-port 54217.
         "http://localhost:54217/callback",
         # Codex, on any port. The end is made from the gateway's address:

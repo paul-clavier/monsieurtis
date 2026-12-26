@@ -91,18 +91,6 @@
                 </p>
             </div>
             <div role="tabpanel" id="mcp" aria-labelledby="tab-mcp" hidden>
-                <p>
-                    MCP is how an AI uses your apps for you. One server gives it
-                    every app that your account has access to.
-                </p>
-                <ul class="rules">
-                    <li>
-                        It acts as you: you sign in with your MonsieurTis
-                        account, and it sees what you see.
-                    </li>
-                    <li>It can read, create and update. It can't delete.</li>
-                    <li>When an app is added, sign in again to use it.</li>
-                </ul>
                 <h2>Set it up</h2>
                 <div role="tablist" class="choices" aria-label="Your AI">
                     <a
@@ -119,6 +107,13 @@
                         aria-controls="claude"
                         aria-selected="false"
                         >Claude</a
+                    ><a
+                        role="tab"
+                        id="tab-kuma"
+                        href="#kuma"
+                        aria-controls="kuma"
+                        aria-selected="false"
+                        >Kuma</a
                     ><a
                         role="tab"
                         id="tab-codex"
@@ -175,6 +170,21 @@
                         secret empty:
                     </p>
                     <pre><code>tis-mcp</code></pre>
+                </div>
+                <div
+                    role="tabpanel"
+                    id="kuma"
+                    aria-labelledby="tab-kuma"
+                    hidden
+                >
+                    <p>
+                        Connectors → Add MCP server → Remote. Give it a name,
+                        <code>tis</code> for example. The address:
+                    </p>
+                    <pre><code>https://mcp.monsieurtis.com/mcp</code></pre>
+                    <p>The client ID. Leave the token empty:</p>
+                    <pre><code>tis-mcp</code></pre>
+                    <p>Your browser opens to sign in.</p>
                 </div>
                 <div
                     role="tabpanel"
