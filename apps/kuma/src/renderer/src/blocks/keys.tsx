@@ -8,7 +8,8 @@ import type { Deletion } from "./confirm-delete";
 import { ConfirmDelete } from "./confirm-delete";
 import { Form, TextField } from "./connector-forms";
 import { KeyGuide } from "./key-guide";
-import { Row, Status } from "./rows";
+import { Row, RowDelete, Status } from "./rows";
+import type { Fold } from "./usage";
 
 interface Key {
     maker: string;
@@ -138,7 +139,8 @@ export const KeyDialog = ({
 export const KeyRow = ({
     name,
     error,
-}: {
+    ...fold
+}: Fold & {
     name: KeyName;
     /** Why it isn't there any more. */
     error?: string | null;
@@ -149,10 +151,11 @@ export const KeyRow = ({
     // Not there while an update of the app is only half loaded.
     if (!state?.keys) return null;
     const isSet = state.keys[name];
-    const { title, kind, detail } = KEYS[name];
+    const { maker, title, kind, detail } = KEYS[name];
     return (
         <>
             <Row
+                {...fold}
                 name={title}
                 detail={detail}
                 status={
@@ -165,27 +168,26 @@ export const KeyRow = ({
                     )
                 }
             >
-                <Button
-                    size="sm"
-                    variant="outline"
-                    aria-label={`${isSet ? "Replace" : "Add"} the ${KEYS[name].maker} ${kind}`}
-                    onClick={() => setEditing(true)}
-                >
-                    {isSet ? "Replace" : `Add ${kind}`}
-                </Button>
-                {isSet && (
-                    <Button
-                        size="sm"
-                        variant="destructive"
-                        aria-label={`Remove the ${KEYS[name].maker} ${kind}`}
+                {isSet ? (
+                    <RowDelete
+                        label={`Remove the ${maker} ${kind}`}
                         onClick={() =>
                             setDeletion({
-                                title: `Remove the ${KEYS[name].maker} ${kind} from this computer?`,
+                                title: `Remove the ${maker} ${kind} from this computer?`,
+                                detail: "Kuma can't show it again: to use it later, you enter it again.",
+                                action: "Remove",
                                 run: () => act("removeKey", name),
                             })
                         }
+                    />
+                ) : (
+                    <Button
+                        size="sm"
+                        variant="outline"
+                        aria-label={`Add the ${maker} ${kind}`}
+                        onClick={() => setEditing(true)}
                     >
-                        Remove
+                        Add {kind}
                     </Button>
                 )}
             </Row>

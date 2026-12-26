@@ -346,10 +346,17 @@ const start = async () => {
             groups: store.groups(),
             skills: skills.list(),
         }),
-        deploy: async (earlier) =>
+        deploy: async (earlier, beforeSwitch) =>
             dev.KUMA_REMOTE
                 ? (JSON.parse(dev.KUMA_REMOTE) as ServerAccess)
-                : deployServer(remoteFolder, earlier, modalToken(store)),
+                : deployServer(
+                      remoteFolder,
+                      earlier,
+                      modalToken(store),
+                      beforeSwitch,
+                  ),
+        // One from the code would put unfinished work on the user's server.
+        updates: app.isPackaged,
         delete: async () => {
             if (!dev.KUMA_REMOTE)
                 await deleteServer(remoteFolder, modalToken(store));

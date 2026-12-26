@@ -4,61 +4,87 @@ import { PROVIDER_NAMES } from "#shared/models";
 import type { Account } from "#shared/types";
 import { Button } from "@monsieurtis/ui/components/button";
 import type { ReactNode } from "react";
-import { Row, Status } from "./rows";
+import { useState } from "react";
+import type { Deletion } from "./confirm-delete";
+import { ConfirmDelete } from "./confirm-delete";
+import { Row, RowDelete, Status } from "./rows";
+import type { Fold } from "./usage";
 
 /** A provider of models, signed in to in the browser. */
 export const AccountRow = ({
     provider,
     detail,
     account,
-    signIn = "Sign in",
-    signOut = "Sign out",
     other,
-}: {
+    ...fold
+}: Fold & {
     provider: Provider;
     detail: string;
     account: Account;
-    /** What the sign-in button says. */
-    signIn?: ReactNode;
-    signOut?: string;
-    /** Another way in, before the sign-in button. */
+    /** Another way in, before the sign-in. */
     other?: ReactNode;
-}) => (
-    <Row
-        name={PROVIDER_NAMES[provider]}
-        status={
-            account.status === "ready" ? (
-                <Status tone="ready">Ready</Status>
-            ) : account.status === "waiting" ? (
-                <Status tone="busy">Waiting for sign-in</Status>
-            ) : account.error ? (
-                <Status tone="error">{account.error}</Status>
-            ) : (
-                <Status tone="off">Not set up</Status>
-            )
-        }
-        detail={detail}
-    >
-        {account.status === "none" && other}
-        {account.status === "none" ? (
-            <Button size="sm" onClick={() => void act("signInTo", provider)}>
-                {signIn}
-            </Button>
-        ) : (
-            <Button
-                size="sm"
-                variant="outline"
-                onClick={() =>
-                    void act(
-                        account.status === "waiting"
-                            ? "cancelSignInTo"
-                            : "signOutOf",
-                        provider,
+}) => {
+    const [deletion, setDeletion] = useState<Deletion | null>(null);
+    const name = PROVIDER_NAMES[provider];
+    const { status, error } = account;
+    return (
+        <>
+            <Row
+                {...fold}
+                name={name}
+                status={
+                    status === "ready" ? (
+                        <Status tone="ready">Ready</Status>
+                    ) : status === "waiting" ? (
+                        <Status tone="busy">Waiting for sign-in</Status>
+                    ) : error ? (
+                        <Status tone="error">{error}</Status>
+                    ) : (
+                        <Status tone="off">Not set up</Status>
                     )
                 }
+                detail={detail}
             >
-                {account.status === "waiting" ? "Cancel" : signOut}
-            </Button>
-        )}
-    </Row>
-);
+                {status === "none" && (
+                    <>
+                        {other}
+                        <Button
+                            size="sm"
+                            variant="outline"
+                            aria-label={`Connect ${name}`}
+                            onClick={() => void act("signInTo", provider)}
+                        >
+                            Connect
+                        </Button>
+                    </>
+                )}
+                {status === "waiting" && (
+                    <Button
+                        size="sm"
+                        variant="outline"
+                        onClick={() => void act("cancelSignInTo", provider)}
+                    >
+                        Cancel
+                    </Button>
+                )}
+                {status === "ready" && (
+                    <RowDelete
+                        label={`Remove ${name}`}
+                        onClick={() =>
+                            setDeletion({
+                                title: `Remove ${name} from Kuma?`,
+                                detail: "Its models can't be used until you connect it again.",
+                                action: "Remove",
+                                run: () => act("signOutOf", provider),
+                            })
+                        }
+                    />
+                )}
+            </Row>
+            <ConfirmDelete
+                deletion={deletion}
+                onClose={() => setDeletion(null)}
+            />
+        </>
+    );
+};

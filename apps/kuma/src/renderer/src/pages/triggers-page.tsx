@@ -103,7 +103,11 @@ export const TriggersPage = ({ id }: { id?: string }) => {
             {signedIn && kind === "webhook" && state.remote.outdated && (
                 <Rows>
                     <Row
-                        name="Remote needs an update"
+                        name={
+                            state.remote.status === "deploying"
+                                ? "Remote is being updated"
+                                : "Remote needs an update"
+                        }
                         detail="Webhooks and remote routines work again then"
                     >
                         <Button
