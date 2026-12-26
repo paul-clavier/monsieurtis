@@ -1,26 +1,21 @@
-output "bucket_name" {
-  description = "Object Store bucket name. Use as the `bucket` in each root's backend.tf."
-  value       = civo_object_store.state.name
+output "google_workload_identity_provider" {
+  description = "For `google-github-actions/auth`: GOOGLE_WORKLOAD_IDENTITY_PROVIDER in 1Password."
+  value       = google_iam_workload_identity_pool_provider.github.name
 }
 
-output "endpoint" {
-  description = "S3 endpoint for the backend `endpoints.s3` setting."
-  value       = "https://objectstore.${lower(var.civo_region)}.civo.com"
+output "google_deployer" {
+  description = "For `google-github-actions/auth`: GOOGLE_DEPLOYER in 1Password."
+  value       = google_service_account.deployer.email
 }
 
-output "bucket_url" {
-  description = "Object Store URL as reported by Civo."
-  value       = civo_object_store.state.bucket_url
-}
-
-output "access_key_id" {
-  description = "Access key for the state bucket. Store in 1Password as op://infra/civo-state/access_key_id."
-  value       = civo_object_store_credential.state.access_key_id
+output "state_access_key_id" {
+  description = "AWS_ACCESS_KEY_ID in 1Password."
+  value       = cloudflare_account_token.state.id
   sensitive   = true
 }
 
-output "secret_access_key" {
-  description = "Secret key for the state bucket. Store in 1Password as op://infra/civo-state/secret_access_key."
-  value       = civo_object_store_credential.state.secret_access_key
+output "state_secret_access_key" {
+  description = "AWS_SECRET_ACCESS_KEY in 1Password."
+  value       = sha256(cloudflare_account_token.state.value)
   sensitive   = true
 }

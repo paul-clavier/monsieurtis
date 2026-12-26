@@ -1,63 +1,29 @@
 .DEFAULT_GOAL := help
-.PHONY: help list-secrets sync-secrets
+.PHONY: help list-secrets sync-secrets tofu-login tofu-lock tofu-test
 
-# Colors
-CYAN   := \033[36m
-YELLOW := \033[33m
-GREEN  := \033[32m
-DIM    := \033[2m
-BOLD   := \033[1m
-RESET  := \033[0m
+ROOTS := infra/bootstrap infra/cloud infra/identity $(wildcard apps/*/infra)
 
 help: ## Show this help
-	@printf "\n$(BOLD)Usage:$(RESET) make $(CYAN)<target>$(RESET)\n"
-	@printf "\n$(BOLD)$(YELLOW)scripts$(RESET)\n"
-	@printf "  $(DIM)secrets$(RESET)\n"
-	@printf "    $(CYAN)%-20s$(RESET) %s\n" "list-secrets" "List 1Password secrets in the MonsieurTis vault"
-	@printf "    $(CYAN)%-20s$(RESET) %s\n" "sync-secrets" "Sync 1Password secrets with git"
-	@printf "\n$(BOLD)$(YELLOW)app$(RESET)\n"
-	@printf "  $(DIM)(no targets yet)$(RESET)\n"
-	@printf "\n$(BOLD)$(YELLOW)infra$(RESET)\n"
-	@printf "  $(DIM)cloud$(RESET)\n"
-	@printf "    $(CYAN)%-20s$(RESET) %s\n" "tofu-init-cloud" "Run tofu-init in infra/cloud"
-	@printf "    $(CYAN)%-20s$(RESET) %s\n" "tofu-lock-cloud" "Run tofu-lock in infra/cloud"
-	@printf "  $(DIM)identity$(RESET)\n"
-	@printf "    $(CYAN)%-20s$(RESET) %s\n" "tofu-init-identity" "Run tofu-init in infra/identity"
-	@printf "    $(CYAN)%-20s$(RESET) %s\n" "tofu-lock-identity" "Run tofu-lock in infra/identity"
-	@printf "\n"
+	@awk 'BEGIN {FS = ":.*?## "} /^[a-z-]+:.*?## / { printf "  \033[36m%-14s\033[0m %s\n", $$1, $$2 }' $(MAKEFILE_LIST)
 
-# ─── scripts ──────────────────────────────────────────────────────────────────
-# secrets
-op-login:
-	@eval $(op signin)
-
+# ─── secrets ──────────────────────────────────────────────────────────────────
 list-secrets: ## List 1Password secrets in the MonsieurTis vault
 	@op item list --vault "MonsieurTis"
 
-sync-secrets: ## Sync 1Password secrets with git
+sync-secrets: ## Copy the secrets that the workflows use from 1Password to GitHub
 	@./scripts/sync-1password-with-git.sh
 
-# network
-tail-up:
-	@tailscale up
-
-# ─── app ──────────────────────────────────────────────────────────────────────
-# (add app targets here)
-
 # ─── infra ────────────────────────────────────────────────────────────────────
-# cloud: delegate any `tofu-<action>-cloud` target to `infra/cloud`'s Makefile.
-# Adding a new `tofu-<action>` target in infra/cloud/Makefile makes it
-# automatically reachable as `make tofu-<action>-cloud` from the root.
-# Usage: eval $(make tofu-login)
-tofu-login:
-	@echo "export AWS_ACCESS_KEY_ID=$$(op read 'op://MonsieurTis/civo.object-store.tofu.AWS_ACCESS_KEY_ID/password')"
-	@echo "export AWS_SECRET_ACCESS_KEY=$$(op read 'op://MonsieurTis/civo.object-store.tofu.AWS_SECRET_ACCESS_KEY/password')"
+tofu-login: ## Credentials for tofu in this terminal: eval "$(make tofu-login)"
+	@./infra/env.sh
 
-tofu-%-cloud:
-	@$(MAKE) -C infra/cloud tofu-$*
+tofu-test: ## Format, validate and plan every root, without any account
+	@tofu fmt -check -recursive infra
+	@for root in $(ROOTS); do echo "── $$root"; \
+		(cd $$root && tofu init -backend=false -input=false >/dev/null && tofu validate && tofu test) || exit 1; \
+	done
 
-tofu-%-identity:
-	@$(MAKE) -C infra/identity tofu-$*
-
-bootstrap-tofu-apply:
-	@cd infra/bootstrap && ./run.sh
+tofu-lock: ## Lock the providers for GitHub's runners and for Macs
+	@for root in $(ROOTS); do \
+		(cd $$root && tofu providers lock -platform=linux_amd64 -platform=darwin_arm64 -platform=darwin_amd64) || exit 1; \
+	done

@@ -1,0 +1,48 @@
+{
+    "name": "kuma-gateway",
+    "version": "0.0.1",
+    "private": true,
+    "license": "UNLICENSED",
+    "description": "Kuma's public side at kuma.monsieurtis.com: hands webhook calls to each user's Kuma server, and is the clock of their routines.",
+    "scripts": {
+        "build": "nest build",
+        "prisma:generate": "prisma generate --schema src/infrastructure/prisma/schema.prisma",
+        "prisma:validate": "prisma validate --schema src/infrastructure/prisma/schema.prisma",
+        "start": "nest start --exec bun",
+        "start:dev": "nest start --watch --exec bun",
+        "start:prod": "bun dist/main.js",
+        "typecheck": "tsc --noEmit",
+        "lint": "eslint .",
+        "test": "vitest run --passWithNoTests",
+        "format": "prettier --write . --ignore-path ../../../../.gitignore --ignore-path ../../../../.prettierignore && eslint --fix .",
+        "check": "prettier --check . --ignore-path ../../../../.gitignore --ignore-path ../../../../.prettierignore"
+    },
+    "dependencies": {
+        "@monsieurtis/prisma": "workspace:*",
+        "@monsieurtis/task-queue": "workspace:*",
+        "@nestjs/common": "catalog:nest",
+        "@nestjs/core": "catalog:nest",
+        "@nestjs/platform-express": "catalog:nest",
+        "@prisma/client": "catalog:prisma",
+        "croner": "catalog:build",
+        "express": "catalog:nest",
+        "nestjs-zod": "catalog:nest",
+        "reflect-metadata": "catalog:nest",
+        "rxjs": "catalog:nest",
+        "zod": "catalog:zod"
+    },
+    "devDependencies": {
+        "@monsieurtis/eslint-config": "workspace:*",
+        "@monsieurtis/tsconfig": "workspace:*",
+        "@nestjs/cli": "catalog:nest",
+        "@nestjs/schematics": "catalog:nest",
+        "@swc/cli": "catalog:nest",
+        "@swc/core": "catalog:nest",
+        "@types/express": "catalog:nest",
+        "@types/node": "catalog:tooling",
+        "eslint": "catalog:tooling",
+        "prettier": "catalog:tooling",
+        "prisma": "catalog:prisma",
+        "vitest": "catalog:build"
+    }
+}

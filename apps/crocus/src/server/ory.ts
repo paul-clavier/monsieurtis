@@ -3,18 +3,18 @@
  * handlers — *never* from a component body, or admin URLs would leak into
  * the client bundle.
  *
- * URLs come from env vars set by the Kubernetes Deployment (see
- * `infra/identity/crocus.tf`):
+ * URLs come from env vars, set by `infra/identity/service.tf`:
  *
- *   KRATOS_PUBLIC_URL   → https://login.monsieurtis.com          (browser-visible)
- *   KRATOS_ADMIN_URL    → http://kratos-admin.identity.svc (in-cluster only)
- *   HYDRA_ADMIN_URL     → http://hydra-admin.identity.svc:4445
- *   KETO_READ_URL       → http://keto-read.identity.svc:80
- *   PUBLIC_AUTH_ORIGIN  → https://login.monsieurtis.com
+ *   KRATOS_PUBLIC_URL    Kratos as the browser reaches it
+ *   KRATOS_INTERNAL_URL  the same API, as this server reaches it (optional)
+ *   KRATOS_ADMIN_URL     private
+ *   HYDRA_ADMIN_URL      private
+ *   KETO_READ_URL        private
+ *   PUBLIC_AUTH_ORIGIN   Crocus as the browser reaches it
  *
  * Crocus is read-only against Keto — permission changes are managed
- * declaratively in `infra/identity/variables.tf` (`user_groups` + the
- * reconcile Job). No KETO_WRITE_URL is wired here.
+ * declaratively in `infra/identity/variables.tf` (`user_groups`). No
+ * KETO_WRITE_URL is wired here.
  */
 
 import type { KetoCheckClient } from "@monsieurtis/ory";
@@ -27,6 +27,9 @@ const required = (name: string): string => {
 
 export const oryConfig = {
     kratosPublicUrl: required("KRATOS_PUBLIC_URL"),
+    /** Without a round trip through the internet, where there is a shorter way. */
+    kratosInternalUrl:
+        process.env.KRATOS_INTERNAL_URL ?? required("KRATOS_PUBLIC_URL"),
     kratosAdminUrl: required("KRATOS_ADMIN_URL"),
     hydraAdminUrl: required("HYDRA_ADMIN_URL"),
     ketoReadUrl: required("KETO_READ_URL"),
@@ -34,6 +37,6 @@ export const oryConfig = {
 } as const;
 
 export const ketoRead: KetoCheckClient = { readUrl: oryConfig.ketoReadUrl };
-export const kratosPublic = { publicUrl: oryConfig.kratosPublicUrl };
+export const kratosPublic = { publicUrl: oryConfig.kratosInternalUrl };
 export const kratosAdmin = { adminUrl: oryConfig.kratosAdminUrl };
 export const hydraAdmin = { adminUrl: oryConfig.hydraAdminUrl };

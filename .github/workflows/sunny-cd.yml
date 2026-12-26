@@ -1,0 +1,40 @@
+name: sunny-cd
+
+# Deploys the homepage (apps/sunny/infra) when `main` is merged into app_sunny_main.
+on:
+    push:
+        branches:
+            - app_sunny_main
+    workflow_dispatch:
+
+permissions:
+    contents: read
+
+jobs:
+    deploy:
+        runs-on: ubuntu-latest
+        environment: production
+        permissions:
+            contents: read
+            id-token: write
+        # One deploy at a time; never cancel a running one.
+        concurrency:
+            group: tofu-apply-sunny
+            cancel-in-progress: false
+        env:
+            AWS_ACCESS_KEY_ID: ${{ secrets.AWS_ACCESS_KEY_ID }}
+            AWS_SECRET_ACCESS_KEY: ${{ secrets.AWS_SECRET_ACCESS_KEY }}
+            CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_TOFU_TOKEN }}
+            TF_VAR_cloudflare_account_id: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+            TF_VAR_cloudflare_zone_id: ${{ secrets.CLOUDFLARE_ZONE_ID }}
+        steps:
+            - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+
+            - uses: ./.github/actions/setup-bun
+
+            - name: Build the site
+              run: bun run --filter sunny build
+
+            - uses: ./.github/actions/tofu-apply
+              with:
+                  root: apps/sunny/infra

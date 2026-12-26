@@ -128,7 +128,7 @@ Contract only, consumed from source (`exports` → `.ts`), so no `build`.
    fan-out, Dockerfile COPY lists) is built from them.
 3. **Use `catalog:` versions** for any dependency another package also uses:
    `tis repo catalog-check` fails CI otherwise.
-4. **Dockerfile?** Put the generated-block markers where workspace sources are
+4. **Dockerfile?** Only for a server: a site is deployed as files. Put the generated-block markers where workspace sources are
    copied and let `tis repo sync` fill them (see `apps/crocus/Dockerfile`):
 
     ```dockerfile
@@ -140,6 +140,13 @@ Contract only, consumed from source (`exports` → `.ts`), so no `build`.
     ```
 
 5. **Run `bun install`** (CI uses `--frozen-lockfile`) and `tis repo sync`.
+
+---
+
+## Putting it online
+
+Follow `infra/APPS.md`: a landing zone if it has data, an OAuth client if people
+sign in, then `apps/<app>/infra` and its workflow.
 
 ---
 
