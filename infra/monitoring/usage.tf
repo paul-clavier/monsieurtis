@@ -4,9 +4,16 @@
 locals {
   usage_account = "usage-reader@${var.project_id}.iam.gserviceaccount.com" # infra/bootstrap
 
-  # The job's variable => its value. Neon's keys are not here: they come from infra/cloud.
+  # The projects that have a key. Which ones isn't a secret, unlike the keys.
+  neon_usage = { for app, key in var.neon_usage_keys : app => {
+    project_id = var.neon_projects[app]
+    key        = key
+  } if key != "" }
+
+  # The job's variable => its value. It leaves out a provider without keys.
   usage_secrets = merge(
     { GRAFANA_TOKEN = grafana_cloud_access_policy_token.usage.token },
+    nonsensitive(length(local.neon_usage) > 0) ? { NEON_KEYS = jsonencode(local.neon_usage) } : {},
     nonsensitive(var.modal_token_id != "") ? { MODAL_TOKEN_ID = var.modal_token_id, MODAL_TOKEN_SECRET = var.modal_token_secret } : {},
   )
   usage_secret_names = nonsensitive(toset(keys(local.usage_secrets)))
@@ -83,7 +90,7 @@ resource "google_cloud_run_v2_job" "usage" {
         }
 
         dynamic "env" {
-          for_each = setunion(local.usage_secret_names, ["NEON_KEYS"])
+          for_each = local.usage_secret_names
           content {
             name = env.key
             value_source {

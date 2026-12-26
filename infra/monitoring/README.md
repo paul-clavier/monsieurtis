@@ -39,7 +39,7 @@ that can't be read fails the job, which sends an email.
 
 - **Google**: the total of the month, that its budget publishes (`infra/bootstrap/usage.tf`).
 - **Neon**: compute, traffic and storage of each project, with a key for that project only
-  (`infra/cloud/usage.tf`). Past the free plan, Neon stops the database.
+  (made by hand: Neon doesn't let the CI make one). Past the free plan, Neon stops the database.
 - **Modal**: what is used, and what is billed once the credits are taken off.
 
 The free limits are at the top of `collect.py`: change them there with the plans.

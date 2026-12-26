@@ -50,7 +50,7 @@ class Collect(unittest.TestCase):
             mock.patch.object(collect, "google", side_effect=RuntimeError("down")),
             mock.patch.object(collect, "neon", return_value=[collect.used("neon", "a", "compute", 1, 2)]),
             mock.patch.object(collect, "send", sent.extend),
-            mock.patch.dict("os.environ", {}, clear=True),
+            mock.patch.dict("os.environ", {"NEON_KEYS": "{}"}, clear=True),
         ):
             self.assertEqual(collect.main(), 1)
         self.assertEqual(len(sent), 1)

@@ -34,15 +34,16 @@ run "plan" {
   command = plan
 }
 
-run "modal_is_optional" {
+run "neon_and_modal_are_optional" {
   command = plan
   variables {
+    neon_usage_keys    = { kuma = "napi_1", linlin = "" }
     modal_token_id     = "ak-1"
     modal_token_secret = "as-1"
   }
   assert {
-    condition     = length(google_secret_manager_secret.usage) == 3
-    error_message = "Modal's token is given to the job when there is one."
+    condition     = length(google_secret_manager_secret.usage) == 4
+    error_message = "The job gets the keys that exist."
   }
 }
 
