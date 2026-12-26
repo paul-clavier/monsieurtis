@@ -11,6 +11,13 @@
         <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
         <title>Docs · Monsieurtis</title>
         <link rel="stylesheet" href="/src/docs.css" />
+        <noscript
+            ><style>
+                [role="tabpanel"] {
+                    display: block !important;
+                }
+            </style></noscript
+        >
     </head>
     <body>
         <header>
@@ -24,74 +31,235 @@
         <main>
             <h1>Docs</h1>
             <p class="lead">
-                Use the apps from a terminal, from Claude, or from your own
-                code, with the same account and the same rights as on the site.
+                Use the apps from a terminal, from an AI, or from your own code,
+                with the same account and the same rights as on the site.
             </p>
-
-            <section aria-labelledby="cli">
-                <h2 id="cli">Command line</h2>
-                <p>
-                    <code>tis</code> works on macOS and Linux. Install it, then
-                    sign in with your MonsieurTis account:
-                </p>
-                <pre><code>curl -fsSL https://monsieurtis.com/install.sh | sh</code></pre>
-                <pre><code>tis login</code></pre>
-                <p>
-                    Each app has its commands. Add <code>--help</code> to any of
-                    them.
-                </p>
-                <pre><code>tis linlin setups list --search "tarte"</code></pre>
-                <p>To update it, install it again.</p>
-            </section>
-
-            <section aria-labelledby="mcp">
-                <h2 id="mcp">Claude, and other AI</h2>
-                <p>
-                    One MCP server for every app your account has access to. It
-                    can read, create and update, but not delete.
-                </p>
-                <h3>claude.ai</h3>
-                <p>
-                    Settings → Connectors → Add custom connector. The address:
-                </p>
-                <pre><code>https://mcp.monsieurtis.com/mcp</code></pre>
-                <p>
-                    Under Advanced settings, the OAuth client ID, with no
-                    secret:
-                </p>
-                <pre><code>tis-mcp</code></pre>
-                <h3>Claude Code</h3>
-                <pre><code>claude mcp add --transport http --client-id tis-mcp --callback-port 54217 monsieurtis https://mcp.monsieurtis.com/mcp</code></pre>
-                <p>Then type <code>/mcp</code> to sign in.</p>
-            </section>
-
-            <section aria-labelledby="api">
-                <h2 id="api">API</h2>
-                <ul>
+            <div role="tablist" class="sections" aria-label="Docs">
+                <a
+                    role="tab"
+                    id="tab-docs"
+                    href="#docs"
+                    aria-controls="docs"
+                    aria-selected="true"
+                    >Docs</a
+                ><a
+                    role="tab"
+                    id="tab-cli"
+                    href="#cli"
+                    aria-controls="cli"
+                    aria-selected="false"
+                    >CLI</a
+                ><a
+                    role="tab"
+                    id="tab-mcp"
+                    href="#mcp"
+                    aria-controls="mcp"
+                    aria-selected="false"
+                    >MCP</a
+                >
+            </div>
+            <div role="tabpanel" id="docs" aria-labelledby="tab-docs">
+                <ul class="apps">
                     <li>
-                        <a href="https://openapi-linlin.monsieurtis.com"
-                            >LinLin playground</a
+                        <a href="https://docs-linlin.monsieurtis.com">LinLin</a
+                        ><span
+                            >The recipe book: its API, its commands and its
+                            tools.</span
                         >
-                        <span
-                            >Try every call from your browser, signed in as
-                            you.</span
-                        >
-                    </li>
-                    <li>
-                        <a href="https://docs-linlin.monsieurtis.com"
-                            >LinLin reference</a
-                        >
-                        <span>Every call, its fields and its errors.</span>
-                    </li>
-                    <li>
-                        <a
-                            href="https://openapi-linlin.monsieurtis.com/openapi.json"
-                            >LinLin OpenAPI spec</a
-                        >
-                        <span>For the tools that read one.</span>
                     </li>
                 </ul>
-            </section>
+            </div>
+            <div role="tabpanel" id="cli" aria-labelledby="tab-cli" hidden>
+                <p>
+                    <code>tis</code> is one command line for every app. It works
+                    on macOS and Linux.
+                </p>
+                <h2>Install</h2>
+                <pre><code>curl -fsSL https://monsieurtis.com/install.sh | sh</code></pre>
+                <p>To update it, install it again.</p>
+                <h2>Sign in</h2>
+                <pre><code>tis login</code></pre>
+                <p>
+                    It opens your browser, once. <code>tis logout</code> signs
+                    you out.
+                </p>
+                <h2>Find a command</h2>
+                <pre><code>tis --help</code></pre>
+                <p>
+                    Each app is a group of commands. Add <code>--help</code> at
+                    any level to see what is under it.
+                </p>
+            </div>
+            <div role="tabpanel" id="mcp" aria-labelledby="tab-mcp" hidden>
+                <h2>Set it up</h2>
+                <div role="tablist" class="choices" aria-label="Your AI">
+                    <a
+                        role="tab"
+                        id="tab-claude-code"
+                        href="#claude-code"
+                        aria-controls="claude-code"
+                        aria-selected="true"
+                        >Claude Code</a
+                    ><a
+                        role="tab"
+                        id="tab-claude"
+                        href="#claude"
+                        aria-controls="claude"
+                        aria-selected="false"
+                        >Claude</a
+                    ><a
+                        role="tab"
+                        id="tab-kuma"
+                        href="#kuma"
+                        aria-controls="kuma"
+                        aria-selected="false"
+                        >Kuma</a
+                    ><a
+                        role="tab"
+                        id="tab-codex"
+                        href="#codex"
+                        aria-controls="codex"
+                        aria-selected="false"
+                        >Codex</a
+                    ><a
+                        role="tab"
+                        id="tab-gemini"
+                        href="#gemini"
+                        aria-controls="gemini"
+                        aria-selected="false"
+                        >Gemini CLI</a
+                    ><a
+                        role="tab"
+                        id="tab-cursor"
+                        href="#cursor"
+                        aria-controls="cursor"
+                        aria-selected="false"
+                        >Cursor</a
+                    ><a
+                        role="tab"
+                        id="tab-vscode"
+                        href="#vscode"
+                        aria-controls="vscode"
+                        aria-selected="false"
+                        >VS Code</a
+                    >
+                </div>
+                <div
+                    role="tabpanel"
+                    id="claude-code"
+                    aria-labelledby="tab-claude-code"
+                >
+                    <pre><code>claude mcp add --transport http --scope user --client-id tis-mcp --callback-port 54217 tis https://mcp.monsieurtis.com/mcp</code></pre>
+                    <p>
+                        Then type <code>/mcp</code> in Claude Code to sign in.
+                    </p>
+                </div>
+                <div
+                    role="tabpanel"
+                    id="claude"
+                    aria-labelledby="tab-claude"
+                    hidden
+                >
+                    <p>
+                        On claude.ai or in the desktop app: Settings →
+                        Connectors → Add custom connector. The address:
+                    </p>
+                    <pre><code>https://mcp.monsieurtis.com/mcp</code></pre>
+                    <p>
+                        Under Advanced settings, the OAuth client ID. Leave the
+                        secret empty:
+                    </p>
+                    <pre><code>tis-mcp</code></pre>
+                </div>
+                <div
+                    role="tabpanel"
+                    id="kuma"
+                    aria-labelledby="tab-kuma"
+                    hidden
+                >
+                    <p>
+                        Connectors → Add MCP server → Remote. Give it a name,
+                        <code>tis</code> for example. The address:
+                    </p>
+                    <pre><code>https://mcp.monsieurtis.com/mcp</code></pre>
+                    <p>The client ID. Leave the token empty:</p>
+                    <pre><code>tis-mcp</code></pre>
+                    <p>Your browser opens to sign in.</p>
+                </div>
+                <div
+                    role="tabpanel"
+                    id="codex"
+                    aria-labelledby="tab-codex"
+                    hidden
+                >
+                    <pre><code>codex mcp add tis --url https://mcp.monsieurtis.com/mcp --oauth-client-id tis-mcp</code></pre>
+                    <p>
+                        The sign-in opens by itself. To open it again:
+                        <code>codex mcp login tis</code>.
+                    </p>
+                </div>
+                <div
+                    role="tabpanel"
+                    id="gemini"
+                    aria-labelledby="tab-gemini"
+                    hidden
+                >
+                    <p>Add this to <code>~/.gemini/settings.json</code>:</p>
+                    <pre><code>{
+  "mcpServers": {
+    "tis": {
+      "type": "http",
+      "url": "https://mcp.monsieurtis.com/mcp",
+      "oauth": {
+        "enabled": true,
+        "clientId": "tis-mcp",
+        "redirectUri": "http://localhost:7777/oauth/callback"
+      }
+    }
+  }
+}</code></pre>
+                    <p>
+                        Then type <code>/mcp auth tis</code> in Gemini CLI to
+                        sign in.
+                    </p>
+                </div>
+                <div
+                    role="tabpanel"
+                    id="cursor"
+                    aria-labelledby="tab-cursor"
+                    hidden
+                >
+                    <p>Add this to <code>~/.cursor/mcp.json</code>:</p>
+                    <pre><code>{
+  "mcpServers": {
+    "tis": {
+      "url": "https://mcp.monsieurtis.com/mcp",
+      "auth": { "CLIENT_ID": "tis-mcp" }
+    }
+  }
+}</code></pre>
+                    <p>Then sign in from the MCP settings.</p>
+                </div>
+                <div
+                    role="tabpanel"
+                    id="vscode"
+                    aria-labelledby="tab-vscode"
+                    hidden
+                >
+                    <pre><code>code --add-mcp '{"name":"tis","type":"http","url":"https://mcp.monsieurtis.com/mcp","oauth":{"clientId":"tis-mcp"}}'</code></pre>
+                    <p>Start the server from the MCP list to sign in.</p>
+                </div>
+                <h2>Another AI</h2>
+                <p>
+                    It needs the address, and an OAuth client ID with no secret:
+                </p>
+                <pre><code>https://mcp.monsieurtis.com/mcp</code></pre>
+                <pre><code>tis-mcp</code></pre>
+                <p>
+                    If the sign-in refuses its return address, that address has
+                    to be added on our side first.
+                </p>
+            </div>
         </main>
         <script type="module" src="/src/docs.ts"></script>
     </body>

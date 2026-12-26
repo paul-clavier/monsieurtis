@@ -137,10 +137,9 @@ export const UsageRing = ({
     remote?: boolean;
 }) => {
     const { data: state } = useApi("getState");
-    const used = model ?? state?.model;
+    const used = model ?? (remote ? state?.remote.model : state?.model);
     if (!state || !used) return null;
-    // The server only has OpenRouter.
-    const provider = remote ? "openrouter" : providerOf(used);
+    const provider = providerOf(used);
     if (state.accounts[provider].status !== "ready") return null;
     return <ReadyRing provider={provider} model={used} />;
 };

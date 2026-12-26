@@ -49,27 +49,61 @@ h1 {
 }
 
 h2 {
-    margin: 0 0 0.8rem;
-    font-size: 2rem;
-}
-
-h3 {
-    margin: 1.8rem 0 0.3rem;
-    font-size: 1.0625rem;
+    margin: 2.4rem 0 0.8rem;
+    font-size: 1.6rem;
 }
 
 .lead {
     max-width: 34rem;
     margin: 1.2rem 0 0;
-    font:
-        italic 1.45rem/1.35 "IM Fell English",
-        serif;
+    font-size: 1.2rem;
+    line-height: 1.5;
 }
 
-section {
-    margin-top: 3rem;
-    padding-top: 2rem;
-    border-top: 3px solid var(--ink);
+.sections {
+    display: flex;
+    margin: 2.8rem 0 2rem;
+    border-bottom: 3px solid var(--ink);
+    font:
+        1.6rem/1 "Ranchers",
+        "Arial Black",
+        sans-serif;
+}
+
+.sections a {
+    padding: 0.4em 0.8em 0.45em;
+}
+
+.choices {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.5rem;
+    margin-bottom: 1.2rem;
+    font-size: 0.95rem;
+    font-weight: 600;
+}
+
+.choices a {
+    padding: 0.35rem 0.8rem;
+    border: 2px solid var(--ink);
+}
+
+main [role="tab"] {
+    text-decoration: none;
+}
+
+[role="tab"][aria-selected="true"] {
+    background: var(--ink);
+    color: var(--paper);
+}
+
+[role="tab"]:not([aria-selected="true"]):hover {
+    text-decoration: underline;
+}
+
+[role="tab"]:focus-visible {
+    outline: 2px solid var(--ink);
+    outline-offset: 0.2rem;
 }
 
 p {
@@ -105,14 +139,19 @@ pre {
 }
 
 .code button {
+    /* At the top of a long block. */
+    display: flex;
     flex: none;
+    align-items: flex-start;
+    justify-content: center;
     width: 5rem;
+    padding: 0.85rem 0;
     border: 0;
     border-left: 2px solid var(--ink);
     background: var(--ink);
     color: var(--paper);
     font:
-        1rem "Ranchers",
+        1rem/1.2 "Ranchers",
         "Arial Black",
         sans-serif;
     cursor: pointer;
@@ -123,20 +162,25 @@ pre {
     outline-offset: 0.2rem;
 }
 
-section ul {
+/* The first title of a tab: the space above it is the tab's. */
+[role="tabpanel"] > h2:first-child {
+    margin-top: 0;
+}
+
+.apps {
     margin: 0;
     padding: 0;
     list-style: none;
 }
 
-section li {
-    padding: 0.6rem 0;
+.apps a {
+    font:
+        1.6rem/1.2 "Ranchers",
+        "Arial Black",
+        sans-serif;
 }
 
-section li a {
-    font-weight: 600;
-}
-
-section li span {
+.apps span {
     display: block;
+    margin-top: 0.3rem;
 }

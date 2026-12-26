@@ -17,5 +17,6 @@ bunx fern-api@5.258.0 docs dev
    `fern/fern.config.json` and in `apps/tis/cli/fern/fern.config.json`.
 2. Create a token there. Put it in the 1Password vault as `fern.FERN_API_KEY`, then
    `make sync-secrets`.
-3. Add the domain `docs-linlin.monsieurtis.com` there. Put the two TXT values it shows in
-   `docs_domain` (`apps/linlin/infra/variables.tf`), then deploy.
+3. On the docs site in the dashboard, open **Domains**. Put the TXT value for the ownership in
+   `docs_domain` (`apps/linlin/infra/variables.tf`), deploy, then click **Verify ownership**. If
+   it then asks for one for the certificate, do the same with it.

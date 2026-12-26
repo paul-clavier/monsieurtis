@@ -2,6 +2,7 @@ import { act, useApi } from "#/api";
 import type { Deletion } from "#/blocks/confirm-delete";
 import { ConfirmDelete } from "#/blocks/confirm-delete";
 import { useNavigation } from "#/hooks/navigation";
+import type { Account } from "#shared/types";
 import { Button } from "@monsieurtis/ui/components/button";
 import {
     Select,
@@ -81,6 +82,71 @@ const STATES = {
     error: { tone: "error", label: "Failed" },
 } as const;
 
+/** The keys go to the server by themselves. This has a sign-in of its own. */
+const RemoteChatGpt = ({
+    account: { status, error },
+}: {
+    account: Account;
+}) => {
+    const [deletion, setDeletion] = useState<Deletion | null>(null);
+    return (
+        <>
+            <Row
+                name="ChatGPT"
+                status={
+                    status === "ready" ? (
+                        <Status tone="ready">Ready</Status>
+                    ) : status === "waiting" ? (
+                        <Status tone="busy">Waiting for sign-in</Status>
+                    ) : error ? (
+                        <Status tone="error">{error}</Status>
+                    ) : (
+                        <Status tone="off">Not set up</Status>
+                    )
+                }
+                detail="The server needs its own sign-in to your plan"
+            >
+                {status === "none" && (
+                    <Button
+                        size="sm"
+                        variant="outline"
+                        aria-label="Connect ChatGPT to Remote"
+                        onClick={() => void act("connectRemoteChatGpt")}
+                    >
+                        Connect
+                    </Button>
+                )}
+                {status === "waiting" && (
+                    <Button
+                        size="sm"
+                        variant="outline"
+                        onClick={() => void act("cancelRemoteChatGpt")}
+                    >
+                        Cancel
+                    </Button>
+                )}
+                {status === "ready" && (
+                    <RowDelete
+                        label="Remove ChatGPT from Remote"
+                        onClick={() =>
+                            setDeletion({
+                                title: "Remove ChatGPT from Remote?",
+                                detail: "Remote sessions can't use its models until you connect it again.",
+                                action: "Remove",
+                                run: () => act("disconnectRemoteChatGpt"),
+                            })
+                        }
+                    />
+                )}
+            </Row>
+            <ConfirmDelete
+                deletion={deletion}
+                onClose={() => setDeletion(null)}
+            />
+        </>
+    );
+};
+
 export const RemoteSection = () => {
     const { data: state } = useApi("getState");
     const [deletion, setDeletion] = useState<Deletion | null>(null);
@@ -125,6 +191,11 @@ export const RemoteSection = () => {
                         />
                     )}
                 </Row>
+                {status !== "none" &&
+                    !outdated &&
+                    state.accounts.chatgpt.status === "ready" && (
+                        <RemoteChatGpt account={state.remote.chatgpt} />
+                    )}
                 {status !== "none" && !busy && <RemoteSpending />}
             </Rows>
             <ConfirmDelete

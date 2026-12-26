@@ -196,7 +196,7 @@ export const createCore = async (options: CoreOptions) => {
     };
     const bridge: Bridge = new Bridge(
         {
-            replay: (id, body) => sessions.replay(id, body),
+            replay: (id, body, format) => sessions.replay(id, body, format),
             openrouterKey: () => openrouter.key(),
             openrouterRequest: (body) => openrouter.withOthers(body),
             openrouterAnswered: (ok) => openrouter.answered(ok),

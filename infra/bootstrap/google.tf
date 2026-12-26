@@ -19,6 +19,7 @@ resource "google_project_service" "this" {
     "iamcredentials.googleapis.com",
     "logging.googleapis.com",
     "monitoring.googleapis.com",
+    "pubsub.googleapis.com",
     "run.googleapis.com",
     "secretmanager.googleapis.com",
     "sts.googleapis.com",
@@ -48,6 +49,9 @@ resource "google_billing_budget" "this" {
     for_each = [0.2, 0.5, 1]
     content { threshold_percent = threshold_rules.value }
   }
+
+  # Besides the emails: see usage.tf.
+  all_updates_rule { pubsub_topic = google_pubsub_topic.budget.id }
 
   depends_on = [google_project_service.this]
 }

@@ -1,17 +1,9 @@
 ---
-title: Claude and other AI (MCP)
+title: MCP
 ---
 
-One address gives an AI every app that your MonsieurTis account has access to, as you: `https://mcp.monsieurtis.com/mcp`.
-
-**claude.ai**: Settings → Connectors → Add custom connector. Enter that address and, under Advanced settings, `tis-mcp` as the OAuth client ID. Leave the secret empty.
-
-**Claude Code**:
-
-```bash
-claude mcp add --transport http --client-id tis-mcp --callback-port 54217 monsieurtis https://mcp.monsieurtis.com/mcp
-```
+Linlin's tools are on the MCP server of MonsieurTis, with those of the other apps. To add it to your AI, see [monsieurtis.com/docs](https://monsieurtis.com/docs#mcp).
 
 Then ask, for example, "save this recipe in Linlin" with a link.
 
-Linlin's tools are its operations, named `linlin_…`. An AI can read, create and update. Deleting, uploading files and changing the shared ingredients and tags are left out.
+The tools are Linlin's operations, named `linlin_…`. An AI can read, create and update. Deleting, uploading files and changing the shared ingredients and tags are left out.

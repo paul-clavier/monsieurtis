@@ -29,7 +29,7 @@ export interface Parked {
     messages: string[];
 }
 
-type Json = Record<string, any>;
+export type Json = Record<string, any>;
 
 /** Stands for a question and all it showed, however long. */
 export const markOf = (
@@ -163,32 +163,105 @@ export const takeBack = (
     };
 };
 
-/** An answer of a model that makes these calls, as OpenRouter sends it. */
-export const answerWith = (calls: Json[]): string => {
-    const chunk = (choice: Json) =>
-        `data: ${JSON.stringify({
-            id: "kuma-resume",
-            object: "chat.completion.chunk",
-            created: 0,
-            model: "kuma",
-            choices: [{ index: 0, finish_reason: null, ...choice }],
-        })}\n\n`;
-    return [
-        chunk({
-            delta: {
-                role: "assistant",
-                tool_calls: calls.map((call, index) => ({
-                    index,
-                    id: call.id as string,
-                    type: "function",
-                    function: {
-                        name: call.name as string,
-                        arguments: JSON.stringify(call.arguments ?? {}),
+/** How the providers send an answer: OpenRouter and Groq, ChatGPT, Gemini. */
+export type AnswerFormat = "completions" | "responses" | "gemini";
+
+const event = (data: Json) => `data: ${JSON.stringify(data)}\n\n`;
+
+/**
+ * Google refuses a call without the signature its model gave it. This one is
+ * Google's own, for calls that have none.
+ */
+const NO_SIGNATURE = "skip_thought_signature_validator";
+
+const ANSWERS: Record<AnswerFormat, (calls: Json[]) => string> = {
+    completions: (calls) => {
+        const chunk = (choice: Json) =>
+            event({
+                id: "kuma-resume",
+                object: "chat.completion.chunk",
+                created: 0,
+                model: "kuma",
+                choices: [{ index: 0, finish_reason: null, ...choice }],
+            });
+        return [
+            chunk({
+                delta: {
+                    role: "assistant",
+                    tool_calls: calls.map((call, index) => ({
+                        index,
+                        id: call.id as string,
+                        type: "function",
+                        function: {
+                            name: call.name as string,
+                            arguments: JSON.stringify(call.arguments ?? {}),
+                        },
+                    })),
+                },
+            }),
+            chunk({ delta: {}, finish_reason: "tool_calls" }),
+            "data: [DONE]\n\n",
+        ].join("");
+    },
+    responses: (calls) => {
+        const response = { id: "kuma-resume", object: "response", output: [] };
+        return [
+            event({
+                type: "response.created",
+                response: { ...response, status: "in_progress" },
+            }),
+            ...calls.flatMap((call, index) => {
+                const item = {
+                    type: "function_call",
+                    // Not OpenAI's `fc_`, which goes with the reasoning before
+                    // it: that isn't there any more. Pi then leaves it out.
+                    id: "kuma",
+                    call_id: (call.id as string).split("|")[0],
+                    name: call.name as string,
+                    ...(call.namespace && { namespace: call.namespace }),
+                    arguments: JSON.stringify(call.arguments ?? {}),
+                    status: "completed",
+                };
+                return ["added", "done"].map((step) =>
+                    event({
+                        type: `response.output_item.${step}`,
+                        output_index: index,
+                        item,
+                    }),
+                );
+            }),
+            event({
+                type: "response.completed",
+                response: { ...response, status: "completed" },
+            }),
+        ].join("");
+    },
+    gemini: (calls) =>
+        event({
+            candidates: [
+                {
+                    index: 0,
+                    finishReason: "STOP",
+                    content: {
+                        role: "model",
+                        parts: calls.map((call, index) => ({
+                            functionCall: {
+                                id: call.id as string,
+                                name: call.name as string,
+                                args: call.arguments ?? {},
+                            },
+                            // Of calls made together, the first has it.
+                            ...((call.thoughtSignature || index === 0) && {
+                                thoughtSignature:
+                                    call.thoughtSignature ?? NO_SIGNATURE,
+                            }),
+                        })),
                     },
-                })),
-            },
+                },
+            ],
         }),
-        chunk({ delta: {}, finish_reason: "tool_calls" }),
-        "data: [DONE]\n\n",
-    ].join("");
 };
+
+/** An answer of a model that makes these calls, as its provider sends it. */
+export const answerWith = (calls: Json[], format: AnswerFormat): string =>
+    ANSWERS[format](calls);

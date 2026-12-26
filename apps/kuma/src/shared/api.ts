@@ -57,6 +57,10 @@ export interface KumaApi {
     copyRecoveryKey: () => void;
     /** Puts Kuma's server on the user's Modal account, or updates it. */
     deployRemote: () => Promise<void>;
+    /** Signs the server in to ChatGPT, through this computer's browser. */
+    connectRemoteChatGpt: () => Promise<void>;
+    cancelRemoteChatGpt: () => void;
+    disconnectRemoteChatGpt: () => Promise<void>;
     /** Deletes the server, its sessions and their files. */
     deleteRemote: () => Promise<void>;
     /** `null`: there is no server. */

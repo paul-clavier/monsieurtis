@@ -15,14 +15,12 @@ permissions:
 
 jobs:
     images:
-        # Monitoring has none.
-        if: github.ref_name != 'infra_monitoring_main'
         permissions:
             contents: read
             id-token: write
         strategy:
             matrix:
-                include: ${{ fromJson(github.ref_name == 'infra_cloud_main' && '[{"image":"backup","file":"infra/cloud/backup/Dockerfile","context":"infra/cloud/backup"}]' || '[{"image":"identity","file":"infra/identity/image/Dockerfile","context":"infra/identity/image"},{"image":"crocus","file":"apps/crocus/Dockerfile","context":"."}]') }}
+                include: ${{ fromJson(github.ref_name == 'infra_cloud_main' && '[{"image":"backup","file":"infra/cloud/backup/Dockerfile","context":"infra/cloud/backup"}]' || github.ref_name == 'infra_monitoring_main' && '[{"image":"usage","file":"infra/monitoring/usage/Dockerfile","context":"infra/monitoring/usage"}]' || '[{"image":"identity","file":"infra/identity/image/Dockerfile","context":"infra/identity/image"},{"image":"crocus","file":"apps/crocus/Dockerfile","context":"."}]') }}
         uses: ./.github/workflows/publish-image.yml
         with:
             image: ${{ matrix.image }}
@@ -32,8 +30,6 @@ jobs:
 
     deploy-tofu:
         needs: [images]
-        # After the images, or without them, but never if one failed.
-        if: ${{ !cancelled() && contains(fromJson('["success", "skipped"]'), needs.images.result) }}
         runs-on: ubuntu-latest
         environment: production
         name: deploy-tofu (${{ github.ref_name }})
@@ -61,6 +57,11 @@ jobs:
             TF_VAR_google_oauth_client_secret: ${{ github.ref_name == 'infra_identity_main' && secrets.GOOGLE_OAUTH_CLIENT_SECRET || '' }}
             TF_VAR_smtp_connection_uri: ${{ github.ref_name == 'infra_identity_main' && secrets.SMTP_CONNECTION_URI || '' }}
             TF_VAR_grafana_cloud_access_policy_token: ${{ github.ref_name == 'infra_monitoring_main' && secrets.GRAFANA_CLOUD_ACCESS_POLICY_TOFU_TOKEN || '' }}
+            TF_VAR_neon_usage_keys: >-
+                ${{ github.ref_name == 'infra_monitoring_main' && format('{{"identity":"{0}","kuma":"{1}","linlin":"{2}"}}',
+                secrets.NEON_IDENTITY_TELEMETRY, secrets.NEON_KUMA_TELEMETRY_KEY, secrets.NEON_LINLIN_TELEMETRY) || '{}' }}
+            TF_VAR_modal_token_id: ${{ github.ref_name == 'infra_monitoring_main' && secrets.MODAL_TELEMETRY_KEY || '' }}
+            TF_VAR_modal_token_secret: ${{ github.ref_name == 'infra_monitoring_main' && secrets.MODAL_TELEMETRY_SECRET || '' }}
         steps:
             - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
 
