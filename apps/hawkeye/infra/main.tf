@@ -32,9 +32,9 @@ module "migrate" {
 module "refresh" {
   source = "../../../infra/modules/job"
 
-  app  = "hawkeye"
-  name = "hawkeye-refresh"
-  args = ["--recent", "--steps", "fetch,rankings,matches"]
+  app             = "hawkeye"
+  name            = "hawkeye-refresh"
+  args            = ["--recent", "--steps", "fetch,rankings,matches"]
   schedule        = "0 5 * * *"
   timeout_seconds = 900
   image           = local.pipeline.image
