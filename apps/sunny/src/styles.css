@@ -163,7 +163,7 @@ h1 {
 .place {
     position: absolute;
     display: flex;
-    width: min(26vw, 50svh);
+    width: min(22vw, 46svh);
     flex-direction: column;
     align-items: center;
     color: inherit;
@@ -172,18 +172,23 @@ h1 {
 }
 
 .place.linlin {
-    bottom: 7%;
-    left: 5vw;
+    bottom: 6%;
+    left: 3.5vw;
 }
 
 .place.kuma {
-    bottom: 13%;
-    left: 37vw;
+    bottom: 17%;
+    left: 27vw;
 }
 
 .place.ennies {
-    right: 5vw;
-    bottom: 6%;
+    bottom: 5%;
+    left: 50vw;
+}
+
+.place.hawkeye {
+    right: 3.5vw;
+    bottom: 11%;
 }
 
 .island {
@@ -226,6 +231,20 @@ h1 {
     left: 14%;
 }
 
+.ennies [data-depart] {
+    top: 78%;
+    left: 86%;
+}
+
+.hawkeye .island {
+    margin-block: -4% 0;
+}
+
+.hawkeye [data-port] {
+    top: 81%;
+    left: 13%;
+}
+
 .name {
     display: grid;
     padding: 0.2rem 0.8rem 0.4rem;
@@ -234,7 +253,7 @@ h1 {
 
 .place strong {
     padding: 0 0.35em 0.08em;
-    font-size: clamp(1.9rem, 3.3vw, 3rem);
+    font-size: clamp(1.8rem, 3vw, 2.8rem);
     font-weight: 400;
     background: linear-gradient(var(--ink), var(--ink)) 0 0 / 0 100% no-repeat;
     transition:
@@ -261,16 +280,16 @@ h1 {
 
 [data-compass] {
     position: absolute;
-    top: 33%;
-    right: 29vw;
+    top: 34%;
+    right: 38vw;
     width: clamp(5rem, 8.5vw, 8rem);
     aspect-ratio: 1;
 }
 
 @media (max-aspect-ratio: 1/1) {
-    /* Three islands, one under the other: the chart is longer than the screen. */
+    /* Four islands, one under the other: the chart is longer than the screen. */
     main {
-        height: max(100svh, 66rem);
+        height: max(100svh, 84rem);
     }
 
     main > .tabs {
@@ -293,20 +312,28 @@ h1 {
     }
 
     .place.linlin {
-        top: 17%;
+        top: 13.3%;
         bottom: auto;
         left: 9vw;
     }
 
     .place.kuma {
-        top: 41%;
+        top: 32.2%;
         bottom: auto;
         left: 27vw;
     }
 
     .place.ennies {
+        top: 55%;
         right: 9vw;
+        bottom: auto;
+        left: auto;
+    }
+
+    .place.hawkeye {
+        right: auto;
         bottom: 3%;
+        left: 9vw;
     }
 
     /* It lands on the nearest toe of the paw. */
@@ -325,6 +352,16 @@ h1 {
         left: 84%;
     }
 
+    .ennies [data-depart] {
+        top: 80%;
+        left: 14%;
+    }
+
+    .hawkeye [data-port] {
+        top: 59%;
+        left: 13%;
+    }
+
     #marks {
         stroke-width: 4;
     }
@@ -333,7 +370,7 @@ h1 {
         right: auto;
         bottom: auto;
         left: 7vw;
-        top: 58.5%;
+        top: 46%;
         width: 17vw;
     }
 }
