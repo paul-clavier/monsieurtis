@@ -1,8 +1,9 @@
 import { useMemo } from "react";
 import type { Subject } from "../domain/comparison.ts";
-import { LAW_IN_FORCE, compare, contributions } from "../domain/comparison.ts";
-import type { Dossier } from "../domain/dossier.entity.ts";
+import { LAW_IN_FORCE, compare } from "../domain/comparison.ts";
+import type { Amendment, Dossier } from "../domain/dossier.entity.ts";
 import { typeset } from "../domain/text.ts";
+import { useChosen } from "../hooks/use-amendments.ts";
 import type { View } from "./article-diff.tsx";
 import { ArticleDiff, FileIcon, Problems, Stat } from "./article-diff.tsx";
 import type { Option } from "./compare-bar.tsx";
@@ -17,12 +18,17 @@ const oneOf = <T extends string>(
     options: readonly T[],
 ): T => options.find((option) => option === value) ?? options[0]!;
 
+/** Beyond that, articles start closed: a finance bill changes hundreds. */
+const MANY = 40;
+
 export const ChangesTab = ({
     dossier,
+    amendments,
     params,
     setParams,
 }: {
     dossier: Dossier;
+    amendments: Amendment[];
     params: URLSearchParams;
     setParams: (changes: Record<string, string | null>) => void;
 }) => {
@@ -37,6 +43,11 @@ export const ChangesTab = ({
         () => chosenParam.split(",").filter(Boolean),
         [chosenParam],
     );
+    const chosenRows = useMemo(
+        () => amendments.filter((a) => chosen.includes(a.id)),
+        [amendments, chosen],
+    );
+    const words = useChosen(dossier, chosenRows);
     const at = versions.indexOf(version);
     const others = versions.filter((v) => v !== version);
     const befores: Option[] = [
@@ -74,22 +85,13 @@ export const ChangesTab = ({
                 subject,
                 {
                     versionId: before === WITHOUT ? version.id : before,
-                    amendmentIds: [],
+                    amendments: [],
                 },
-                { versionId: version.id, amendmentIds: chosen },
+                { versionId: version.id, amendments: words.amendments },
+                words.law,
             ),
-        [dossier, subject, before, version.id, chosen],
+        [dossier, subject, before, version.id, words],
     );
-    const authors = useMemo(
-        () => contributions(dossier, version.id),
-        [dossier, version.id],
-    );
-    const contributors = (key: string) =>
-        subject === "projet"
-            ? []
-            : [
-                  ...new Set((authors.get(key) ?? []).map((a) => a.authorId)),
-              ].flatMap((id) => dossier.people.find((p) => p.id === id) ?? []);
     const changed = texts.filter((t) => t.changed);
     const problems = [...amendmentTraces, ...missed].flatMap(
         ({ from, instruction, outcome }) =>
@@ -97,6 +99,12 @@ export const ChangesTab = ({
                 ? []
                 : [{ from, instruction, reason: outcome.reason }],
     );
+    const contributors = (key: string) =>
+        subject === "projet"
+            ? []
+            : (version.contributors[key] ?? []).flatMap(
+                  (id) => dossier.people.find((p) => p.id === id) ?? [],
+              );
 
     return (
         <div className="space-y-4">
@@ -118,7 +126,7 @@ export const ChangesTab = ({
                                   : params.get("depuis"),
                     })
                 }
-                amendments={dossier.amendments.filter(
+                amendments={amendments.filter(
                     (a) => a.versionId === version.id,
                 )}
                 chosen={chosen}
@@ -184,12 +192,18 @@ export const ChangesTab = ({
                             key={text.key}
                             text={text}
                             view={view}
+                            folded={changed.length > MANY}
                             contributors={contributors(text.key)}
                         />
                     ))}
-                    {!changed.length && (
+                    {words.error && (
+                        <p className="rounded-md border py-10 text-center text-sm text-removed">
+                            {words.error}
+                        </p>
+                    )}
+                    {!changed.length && !words.error && (
                         <p className="rounded-md border py-10 text-center text-sm text-muted-foreground">
-                            Aucune différence
+                            {words.ready ? "Aucune différence" : "Chargement…"}
                         </p>
                     )}
                     {subject === "loi" && standalone.length > 0 && (

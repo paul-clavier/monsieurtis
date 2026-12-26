@@ -9,6 +9,15 @@ export const About = () => (
             juridique.
         </p>
         <section>
+            <h2 className="font-semibold">Fiabilité</h2>
+            <p>
+                Pour les textes devenus lois, 70 % des articles calculés sont
+                identiques à la loi publiée. 17 % en diffèrent avec un
+                avertissement, et 13 % sans avertissement. Une autre loi peut
+                aussi avoir changé l’article entre-temps.
+            </p>
+        </section>
+        <section>
             <h2 className="font-semibold">LoiHub</h2>
             <p>
                 L’idée de lire une loi comme un dépôt de code vient de{" "}
