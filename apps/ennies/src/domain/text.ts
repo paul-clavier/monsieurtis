@@ -4,7 +4,10 @@ export const tidy = (text: string): string =>
         .replace(/[\u00a0\u202f\u2009\s]+/g, " ")
         .replace(/[\u2010\u2011]/g, "-")
         .replace(/\u00ad/g, "")
+        .replace(/[\u2014\u2015]/g, "–")
         .replace(/['‘]/g, "’")
+        // "39 Aİ": a capital that some bills have by mistake.
+        .replace(/İ/g, "I")
         .normalize("NFC")
         .trim();
 

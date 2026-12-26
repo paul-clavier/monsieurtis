@@ -36,6 +36,7 @@ import {
     ScrollTextIcon,
     XIcon,
 } from "lucide-react";
+import { useState } from "react";
 import type { Subject } from "../domain/comparison.ts";
 import type { Amendment } from "../domain/dossier.entity.ts";
 import type { View } from "./article-diff.tsx";
@@ -118,6 +119,10 @@ const Choice = <T extends string>({
     </ToggleGroup>
 );
 
+const SHOWN = 60;
+/** More would take long to apply, and longer to read. */
+const MAX_CHOSEN = 100;
+
 const AmendmentPicker = ({
     amendments,
     chosen,
@@ -127,7 +132,19 @@ const AmendmentPicker = ({
     chosen: string[];
     onChange: (ids: string[]) => void;
 }) => {
-    const usable = amendments.filter((a) => a.dispositif.length && !a.amends);
+    const [search, setSearch] = useState("");
+    const usable = amendments.filter((a) => a.file !== null && !a.amends);
+    const words = search.toLowerCase();
+    const found = usable.filter((a) =>
+        `${a.number} ${a.author} ${a.articleTitle} ${a.fate}`
+            .toLowerCase()
+            .includes(words),
+    );
+    // The chosen ones first, or they would be lost among thousands.
+    const shown = [
+        ...found.filter((a) => chosen.includes(a.id)),
+        ...found.filter((a) => !chosen.includes(a.id)),
+    ].slice(0, SHOWN);
     const adopted = usable.filter((a) => a.fate === "Adopté").map((a) => a.id);
     return (
         <Popover>
@@ -152,17 +169,21 @@ const AmendmentPicker = ({
                 align="start"
                 className="w-[min(26rem,calc(100vw-2rem))] p-0"
             >
-                <Command>
-                    <CommandInput placeholder="Numéro, auteur, article" />
+                <Command shouldFilter={false}>
+                    <CommandInput
+                        value={search}
+                        onValueChange={setSearch}
+                        placeholder="Numéro, auteur, article"
+                    />
                     <CommandList>
                         <CommandEmpty>Aucun résultat</CommandEmpty>
                         <CommandGroup>
-                            {usable.map((a) => {
+                            {shown.map((a) => {
                                 const on = chosen.includes(a.id);
                                 return (
                                     <CommandItem
                                         key={a.id}
-                                        value={`${a.number} ${a.author} ${a.articleTitle} ${a.fate} ${a.id}`}
+                                        value={a.id}
                                         onSelect={() =>
                                             onChange(
                                                 on
@@ -199,7 +220,9 @@ const AmendmentPicker = ({
                     <Button
                         variant="ghost"
                         size="sm"
-                        disabled={!adopted.length}
+                        disabled={
+                            !adopted.length || adopted.length > MAX_CHOSEN
+                        }
                         onClick={() => onChange(adopted)}
                     >
                         Tous les adoptés

@@ -6,7 +6,9 @@ export interface Alinea {
 
 export interface LawArticle {
     id: string;
-    code: string;
+    /** The id of its code or law, and its name. */
+    text: string;
+    textName: string;
     number: string;
     since: string;
     /** Where it is in its code: "Livre II", "Titre VI"… */
@@ -29,17 +31,17 @@ export interface BillVersion {
     date: string;
     url: string;
     articles: BillArticle[];
+    /** Who signed the adopted amendments behind it, by article of law. */
+    contributors: Record<string, string[]>;
 }
 
+/** What a list of amendments shows. */
 export interface Amendment {
     id: string;
     versionId: string;
     number: string;
-    /** How many times its authors corrected it. Only the last text is published. */
-    corrections: number;
     /** Set for a sub-amendment: the amendment whose text it changes. */
     amends: string | null;
-    stage: "commission" | "seance";
     /** The article it changes, or the one it comes before or after. */
     articleTitle: string;
     position: "in" | "before" | "after";
@@ -50,11 +52,15 @@ export interface Amendment {
     cosigners: number;
     voteId: string | null;
     fate: string;
-    date: string;
+    /** The file that has its words, or none if they are not published. */
+    file: number | null;
+}
+
+export interface AmendmentWords {
     dispositif: string[];
     summary: string[];
-    url: string;
 }
+export type FullAmendment = Amendment & AmendmentWords;
 
 export interface Group {
     id: string;
@@ -112,7 +118,12 @@ export interface Stage {
     steps: Step[];
 }
 
-export type DossierStatus = "discussion" | "definitive" | "promulguee";
+export type DossierStatus =
+    | "deposee"
+    | "discussion"
+    | "rejetee"
+    | "definitive"
+    | "promulguee";
 
 export interface Dossier {
     id: string;
@@ -129,20 +140,25 @@ export interface Dossier {
     rapporteurIds: string[];
     stages: Stage[];
     versions: BillVersion[];
-    amendments: Amendment[];
+    amendmentCount: number;
     votes: Vote[];
     people: Person[];
     groups: Group[];
     lawArticles: LawArticle[];
 }
 
-export type DossierSummary = Pick<
-    Dossier,
-    "id" | "title" | "kind" | "status"
-> & {
-    authors: Person[];
-    versionCount: number;
-    amendmentCount: number;
-    voteCount: number;
-    lastStep: { date: string; label: string; stage: string } | null;
-};
+/** One line of the list of bills, with short names: there are thousands. */
+export interface DossierSummary {
+    id: string;
+    title: string;
+    kind: string;
+    status: DossierStatus;
+    author: string | null;
+    photo: string | null;
+    group: string | null;
+    amendments: number;
+    votes: number;
+    /** Its last step, and its day. */
+    step: string;
+    date: string;
+}

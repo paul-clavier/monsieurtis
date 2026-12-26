@@ -1,4 +1,4 @@
-import type { Amendment, BillArticle } from "./dossier.entity.ts";
+import type { BillArticle, FullAmendment } from "./dossier.entity.ts";
 import type { Outcome } from "./edit.ts";
 import { applyInstruction, newLines, toLines } from "./edit.ts";
 import { parseInstructions } from "./instructions.ts";
@@ -20,7 +20,7 @@ const titleKey = (title: string) =>
 /** The bill as it would read with these amendments, all counted from its original paragraphs. */
 export const amendBill = (
     articles: BillArticle[],
-    amendments: Amendment[],
+    amendments: FullAmendment[],
 ): { articles: BillArticle[]; traces: Trace[] } => {
     const traces: Trace[] = [];
     const drafts = articles.map(({ title, alineas }) => ({
