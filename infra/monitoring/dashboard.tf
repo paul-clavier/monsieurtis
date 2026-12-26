@@ -12,6 +12,12 @@ locals {
     { title = "Since the last backup", unit = "s", type = "stat", max = null, red = 93600, legend = ["job_name"], expr = "time() - max by (job_name) (max_over_time(timestamp(increase(run_googleapis_com:job_completed_execution_count{result=\"succeeded\", job_name=~\".+-backup\"}[10m]) > 0)[7d:10m]))" },
   ]
 
+  # Across the providers: usage.tf. They only change every 6 hours.
+  usage = [
+    { title = "Costs this month", type = "stat", unit = "short", max = null, red = 1, legend = ["provider", "kind", "currency"], expr = "last_over_time(provider_cost[13h])" },
+    { title = "Free plans: used this month", type = "bargauge", unit = "percentunit", max = 1, red = 0.75, legend = ["provider", "name", "resource"], expr = "sort_desc(last_over_time(provider_free_used[13h]))" },
+  ]
+
   # In reading order, two per row.
   panels = [
     { title = "Calls", unit = "short", legend = ["service_name", "response_code_class"], expr = "sum by (service_name, response_code_class) (increase(run_googleapis_com:request_count{${local.run_service}}[$__interval]))" },
@@ -93,12 +99,30 @@ resource "grafana_dashboard" "overview" {
           promQLQuery    = { projectName = var.project_id, expr = p.expr, step = "$__interval" }
         }]
       }],
+      [for i, p in local.usage : {
+        id         = i + 4
+        type       = p.type
+        title      = p.title
+        datasource = { type = "prometheus", uid = local.uptime_datasource_uid }
+        gridPos    = { x = i * 12, y = 11, w = 12, h = 9 }
+        fieldConfig = {
+          defaults = {
+            unit        = p.unit, min = 0, max = p.max, decimals = p.unit == "short" ? 2 : 1
+            displayName = join(" ", [for label in p.legend : "$${__field.labels.${label}}"])
+            thresholds  = { mode = "absolute", steps = [{ color = "green", value = null }, { color = "red", value = p.red }] }
+          }
+          # A budget isn't spent.
+          overrides = [{ matcher = { id = "byRegexp", options = "/budget|before credits/" }, properties = [{ id = "color", value = { mode = "fixed", fixedColor = "text" } }] }]
+        }
+        options = { reduceOptions = { calcs = ["lastNotNull"] }, orientation = "horizontal", graphMode = "none", displayMode = "basic" }
+        targets = [{ refId = "A", expr = p.expr, instant = true, range = false }]
+      }],
       [for i, p in local.panels : {
         id         = i + 10
         type       = "timeseries"
         title      = p.title
         datasource = { type = "stackdriver", uid = grafana_data_source.metrics.uid }
-        gridPos    = { x = i % 2 * 12, y = 11 + floor(i / 2) * 8, w = 12, h = 8 }
+        gridPos    = { x = i % 2 * 12, y = 20 + floor(i / 2) * 8, w = 12, h = 8 }
         fieldConfig = {
           defaults = {
             unit        = p.unit, min = 0
@@ -124,7 +148,7 @@ resource "grafana_dashboard" "overview" {
         type          = "logs"
         title         = "Logs: $app, the latest 500"
         datasource    = { type = "googlecloud-logging-datasource", uid = grafana_data_source.logs.uid }
-        gridPos       = { x = 0, y = 11 + ceil(length(local.panels) / 2) * 8, w = 24, h = 16 }
+        gridPos       = { x = 0, y = 20 + ceil(length(local.panels) / 2) * 8, w = 24, h = 16 }
         maxDataPoints = 500
         options = {
           showTime = true, wrapLogMessage = true, enableLogDetails = true, sortOrder = "Descending"
