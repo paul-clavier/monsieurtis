@@ -47,6 +47,6 @@ Create the branch from `main`. Later, it only takes pull requests.
 git push origin origin/main:refs/heads/infra_monitoring_main
 ```
 
-- [ ] the "MonsieurTis overview" dashboard shows calls. If it is empty, the key doesn't work
+- [ ] the "Uptime and performance" dashboard shows calls. If it is empty, the key doesn't work
 - [ ] the three sites are up, after 10 minutes
 - [ ] Alerting → Contact points → `monsieurtis-email` → Test: the email arrives
