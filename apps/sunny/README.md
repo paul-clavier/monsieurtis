@@ -8,6 +8,7 @@ an early cartoon, a straw hat, and an island for each app. Named after the Thous
   mainland, the compass. `src/terrain.ts` is what stands on the land, `src/ink.ts` the pen.
 - `src/voyage.ts` plots the route and moves the ship, which holds still for people who ask
   for less motion.
+- `docs.html` is the Docs tab, and `public/install.sh` installs the `tis` CLI (`apps/tis/cli`).
 
 To add an app, add a `.place` link in `index.html`, its position in `src/styles.css`, and
 its shores and landmark in `ISLANDS` (`src/chart.ts`). The route joins the first two
