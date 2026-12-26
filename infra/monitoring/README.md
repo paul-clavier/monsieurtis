@@ -31,20 +31,24 @@ From scratch: [BOOTSTRAP.md](BOOTSTRAP.md).
 
 ## Read the logs
 
-Grafana → Explore → "Google logs", with Google's
+At the bottom of the dashboard: every service and job, with a menu for the app and one for the
+level. To search, Grafana → Explore → "Google logs", with Google's
 [query language](https://docs.cloud.google.com/logging/docs/view/logging-query-language):
 
 ```
-resource.labels.service_name="linlin-server" severity>=ERROR
+resource.labels.service_name="linlin-server" "timeout"
 ```
+
+The logs of the Workers, that send visitors to the services, stay at Cloudflare for 7 days:
+Workers → the app → Observability.
 
 ## Change it
 
 Open a pull request to `main`, then one from `main` to `infra_monitoring_main`: `tofu-cd.yml`
 applies it. What is changed in Grafana's own pages is lost at the next one.
 
-- **A new app**: its service, jobs and backups are already watched. Add its site to
-  `var.uptime_checks` once it is online.
+- **A new app**: its service, jobs, backups and logs are already there. Add its site to
+  `var.uptime_checks` once it is online, and its name to `log_menus` in `dashboard.tf`.
 - **Change the Google key**: `tofu apply -replace=google_service_account_key.grafana`.
 
 ## Stay on the free plan
