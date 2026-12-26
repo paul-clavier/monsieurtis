@@ -1,11 +1,17 @@
 # Sunny
 
-The landing page of [monsieurtis.com](https://monsieurtis.com): a sea, a straw hat, and a
-wanted poster for each app. Named after the Thousand Sunny.
+The landing page of [monsieurtis.com](https://monsieurtis.com): a sea chart in ink, a straw
+hat, and an island for each app. Named after the Thousand Sunny, which sails between them.
 
-- `index.html` is the whole page. To add an app, copy a poster and draw its picture.
-- `src/sea.ts` draws the sea and the sky (WebGL, no video). It holds still for people who
-  ask for less motion, and the page has a gradient without it.
+- `index.html` is the page: the title, the links, and the boxes where the islands go.
+- `src/chart.ts` draws the chart around them (canvas, redrawn on resize): the sea, the
+  mainland, the compass. `src/terrain.ts` is what stands on the land, `src/ink.ts` the pen.
+- `src/voyage.ts` plots the route and moves the ship, which holds still for people who ask
+  for less motion.
+
+To add an app, add a `.place` link in `index.html`, its position in `src/styles.css`, and
+its shores and landmark in `ISLANDS` (`src/chart.ts`). The route joins the first two
+`data-port`.
 
 ```bash
 bun run dev   # http://localhost:3002
