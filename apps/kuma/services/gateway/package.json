@@ -18,8 +18,8 @@
         "check": "prettier --check . --ignore-path ../../../../.gitignore --ignore-path ../../../../.prettierignore"
     },
     "dependencies": {
-        "@aws-sdk/client-s3": "3.1168.0",
-        "@aws-sdk/s3-request-presigner": "3.1168.0",
+        "@aws-sdk/client-s3": "catalog:storage",
+        "@aws-sdk/s3-request-presigner": "catalog:storage",
         "@monsieurtis/ory": "workspace:*",
         "@monsieurtis/prisma": "workspace:*",
         "@monsieurtis/task-queue": "workspace:*",
