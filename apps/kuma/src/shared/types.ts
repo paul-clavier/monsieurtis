@@ -113,6 +113,10 @@ export interface Connector {
     status: "ready" | "connecting" | "waiting" | "sign-in" | "error";
     /** The account or the cluster, a server's address, or an error. */
     detail: string | null;
+    /** In `CONNECTOR_PROVIDERS`. Null: the user's own server or CLI. */
+    provider?: string | null;
+    /** Whose it is there. Null: not known. */
+    account?: string | null;
     removable: boolean;
 }
 
@@ -159,15 +163,6 @@ export interface NewKubernetesConnector {
 
 /** Where apps come back to after a sign-in. */
 export const MCP_REDIRECT_URL = "http://localhost:47616/mcp/callback";
-
-export interface CatalogEntry {
-    name: string;
-    url: string;
-    description: string;
-    category: "Google" | "Workspace" | "Coding";
-    /** Google only lets in apps registered with it: asked for once. */
-    needsClient: boolean;
-}
 
 export interface LocalToolParam {
     name: string;
