@@ -87,7 +87,7 @@ locals {
               matcher = { id = "byFrameRefID", options = ref }, properties = [{ id = "displayName", value = name }]
             }]
           }
-          options          = { reduceOptions = { calcs = ["lastNotNull"] }, orientation = "horizontal", displayMode = "basic", valueMode = "text", namePlacement = "left", showUnfilled = true, sizing = "manual", minVizHeight = 16, maxVizHeight = 34, text = { titleSize = 15, valueSize = 20 } }
+          options          = { reduceOptions = { calcs = ["lastNotNull"] }, orientation = "horizontal", displayMode = "basic", valueMode = "text", namePlacement = "left", showUnfilled = true, sizing = "manual", minVizHeight = 16, maxVizHeight = 34, text = { valueSize = 20 } }
           timeFrom         = "1h"
           hideTimeOverride = true
           interval         = "10m"
