@@ -11,8 +11,8 @@ an early cartoon, a straw hat, and an island for each app. Named after the Thous
 - `docs.html` is the Docs tab, and `public/install.sh` installs the `tis` CLI (`apps/tis/cli`).
 
 To add an app, add a `.place` link in `index.html`, its position in `src/styles.css`, and
-its shores and landmark in `ISLANDS` (`src/chart.ts`). The route joins the first two
-`data-port`.
+its shores and landmark in `ISLANDS` (`src/chart.ts`). The route goes from one `data-port` to
+the next, and leaves from `data-depart` if the island has one.
 
 ```bash
 bun run dev   # http://localhost:3002

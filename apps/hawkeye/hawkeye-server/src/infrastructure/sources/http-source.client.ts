@@ -14,10 +14,15 @@ const ADDRESSES: Record<SourceFile["source"], string> = {
     "espn-scores": "https://site.api.espn.com/apis/site/v2/sports/tennis/atp",
     "espn-rankings":
         "https://sports.core.api.espn.com/v2/sports/tennis/leagues/atp",
+    wikipedia: "https://en.wikipedia.org/w",
 };
 
 /** Written anew for each call: pieces of two answers wouldn't fit together. */
-const ANSWERED_WHOLE: SourceFile["source"][] = ["espn-scores", "espn-rankings"];
+const ANSWERED_WHOLE: SourceFile["source"][] = [
+    "espn-scores",
+    "espn-rankings",
+    "wikipedia",
+];
 
 /**
  * Large files are read in pieces: a connection that drops then costs one piece,

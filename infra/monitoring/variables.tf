@@ -85,6 +85,7 @@ variable "uptime_checks" {
   type        = map(string)
   default = {
     homepage = "https://monsieurtis.com/"
+    hawkeye  = "https://hawkeye.monsieurtis.com/"
     kuma     = "https://kuma.monsieurtis.com/"
     linlin   = "https://linlin.monsieurtis.com/"
   }

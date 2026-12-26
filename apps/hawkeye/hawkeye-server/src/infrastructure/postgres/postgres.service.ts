@@ -14,6 +14,8 @@ export type Columns = Record<string, string>;
 @Injectable()
 export class PostgresService implements OnModuleDestroy {
     private readonly pool: Pool;
+    /** Postgres then refuses any write, so a bug can't damage the data. */
+    isReadOnly = false;
 
     constructor(databaseUrl: string) {
         this.pool = new Pool({ connectionString: databaseUrl, max: 4 });
@@ -27,6 +29,12 @@ export class PostgresService implements OnModuleDestroy {
         sql: string,
         values: unknown[] = [],
     ): Promise<Row[]> {
+        if (this.isReadOnly) {
+            return this.transaction(async (client) => {
+                const { rows } = await client.query<Row>(sql, values);
+                return rows;
+            });
+        }
         const { rows } = await this.pool.query<Row>(sql, values);
         return rows;
     }
@@ -36,7 +44,7 @@ export class PostgresService implements OnModuleDestroy {
     ): Promise<Result> {
         const client = await this.pool.connect();
         try {
-            await client.query("BEGIN");
+            await client.query(this.isReadOnly ? "BEGIN READ ONLY" : "BEGIN");
             const result = await run(client);
             await client.query("COMMIT");
             return result;
