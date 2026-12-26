@@ -7,7 +7,7 @@ import { toast } from "sonner";
 import type { Deletion } from "./confirm-delete";
 import { ConfirmDelete } from "./confirm-delete";
 import { Form, TextField } from "./connector-forms";
-import { Row, Rows, Section, Status } from "./rows";
+import { Row, RowDelete, Rows, Section, Status } from "./rows";
 
 const KeyForm = ({ onDone }: { onDone: () => void }) => {
     const [key, setKey] = useState("");
@@ -143,9 +143,8 @@ export const SyncSection = () => {
                         name="Online copies"
                         detail="All come back to this computer first"
                     >
-                        <Button
-                            size="sm"
-                            variant="destructive"
+                        <RowDelete
+                            label="Delete the online copies"
                             disabled={waiting}
                             onClick={() =>
                                 setDeletion({
@@ -154,9 +153,7 @@ export const SyncSection = () => {
                                     run: () => act("turnOffSync", true),
                                 })
                             }
-                        >
-                            Delete
-                        </Button>
+                        />
                     </Row>
                 )}
             </Rows>

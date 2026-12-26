@@ -2,7 +2,6 @@ import { act, useApi } from "#/api";
 import { Button } from "@monsieurtis/ui/components/button";
 import { useState } from "react";
 import { AccountRow } from "./account-row";
-import { ChatGptLogo } from "./chatgpt";
 import { KeyDialog, KeyRow } from "./keys";
 import { ModelSelect } from "./profile-select";
 import { Row, Rows, Section } from "./rows";
@@ -24,50 +23,62 @@ export const ModelsSection = () => {
                     />
                 </Row>
                 <WithUsage provider="openrouter">
-                    <AccountRow
-                        provider="openrouter"
-                        detail="Free models"
-                        account={accounts.openrouter}
-                        // It may be a key that was pasted.
-                        signOut="Disconnect"
-                        other={
-                            <Button
-                                size="sm"
-                                variant="outline"
-                                aria-label="Add the OpenRouter key"
-                                onClick={() => setAdding(true)}
-                            >
-                                Add key
-                            </Button>
-                        }
-                    />
+                    {(fold) => (
+                        <AccountRow
+                            {...fold}
+                            provider="openrouter"
+                            detail="Free models"
+                            account={accounts.openrouter}
+                            other={
+                                <Button
+                                    size="sm"
+                                    variant="outline"
+                                    aria-label="Add the OpenRouter key"
+                                    onClick={() => setAdding(true)}
+                                >
+                                    Add key
+                                </Button>
+                            }
+                        />
+                    )}
                 </WithUsage>
                 <WithUsage provider="chatgpt">
-                    <AccountRow
-                        provider="chatgpt"
-                        detail="Use your ChatGPT plan"
-                        account={accounts.chatgpt}
-                        signIn={
-                            <>
-                                <ChatGptLogo /> Continue with ChatGPT
-                            </>
-                        }
-                    />
+                    {(fold) => (
+                        <AccountRow
+                            {...fold}
+                            provider="chatgpt"
+                            detail="Use your ChatGPT plan"
+                            account={accounts.chatgpt}
+                        />
+                    )}
                 </WithUsage>
                 <WithUsage provider="claude">
-                    <AccountRow
-                        provider="claude"
-                        detail="Use your Claude plan, through Claude Code on this computer"
-                        account={accounts.claude}
-                        signIn="Use Claude Code"
-                        signOut="Stop using"
-                    />
+                    {(fold) => (
+                        <AccountRow
+                            {...fold}
+                            provider="claude"
+                            detail="Use your Claude plan, through Claude Code on this computer"
+                            account={accounts.claude}
+                        />
+                    )}
                 </WithUsage>
                 <WithUsage provider="gemini">
-                    <KeyRow name="gemini" error={accounts.gemini.error} />
+                    {(fold) => (
+                        <KeyRow
+                            {...fold}
+                            name="gemini"
+                            error={accounts.gemini.error}
+                        />
+                    )}
                 </WithUsage>
                 <WithUsage provider="groq">
-                    <KeyRow name="groq" error={accounts.groq.error} />
+                    {(fold) => (
+                        <KeyRow
+                            {...fold}
+                            name="groq"
+                            error={accounts.groq.error}
+                        />
+                    )}
                 </WithUsage>
             </Rows>
             <KeyDialog

@@ -246,7 +246,9 @@ app ──https, wss── server (one small container, asleep when idle)
   last key.
 - **What it costs** is what Modal says (`modal billing`, `modalUsage` in `modal.ts`), since
   the first of the month in UTC. Image builds count for the account, not for Kuma.
-- **The server is updated from Settings** when `REMOTE_VERSION` was raised.
+- **The app updates the server by itself** when `REMOTE_VERSION` was raised, once nothing
+  runs there: an update would cut off an answer. It tries once each time Kuma is opened;
+  after that, Settings has a button. An app run from the code never does it.
 - **A question can wait for days**: after 10 minutes the sandbox stops, and what
   waits is kept in the database (`parked.ts`), so the server can sleep too. The
   answer starts another sandbox, which is given the same calls again: no model
