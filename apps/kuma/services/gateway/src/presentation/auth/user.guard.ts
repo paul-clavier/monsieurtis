@@ -4,8 +4,20 @@ import {
     InvalidAccessTokenError,
 } from "@monsieurtis/ory";
 import type { CanActivate, ExecutionContext } from "@nestjs/common";
-import { Injectable, UnauthorizedException } from "@nestjs/common";
+import {
+    createParamDecorator,
+    Injectable,
+    UnauthorizedException,
+} from "@nestjs/common";
 import type { Request } from "express";
+
+type UserRequest = Request & { userId?: string };
+
+/** Who `UserGuard` let in. */
+export const UserId = createParamDecorator(
+    (_: unknown, context: ExecutionContext) =>
+        context.switchToHttp().getRequest<UserRequest>().userId,
+);
 
 /**
  * Lets in someone signed in to Kuma. Not for the whole gateway: the calls of
@@ -19,12 +31,14 @@ export class UserGuard implements CanActivate {
     });
 
     async canActivate(context: ExecutionContext): Promise<boolean> {
-        const { headers } = context.switchToHttp().getRequest<Request>();
-        const [scheme, token] = (headers.authorization ?? "").split(" ");
+        const request = context.switchToHttp().getRequest<UserRequest>();
+        const [scheme, token] = (request.headers.authorization ?? "").split(
+            " ",
+        );
         if (scheme?.toLowerCase() !== "bearer" || !token)
             throw new UnauthorizedException();
         try {
-            await this.verify(token);
+            request.userId = (await this.verify(token)).sub;
             return true;
         } catch (error) {
             if (error instanceof InvalidAccessTokenError)

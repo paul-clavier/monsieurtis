@@ -1,4 +1,5 @@
 import { act, useApi } from "#/api";
+import { AccountSection } from "#/blocks/account";
 import { AccountRow } from "#/blocks/account-row";
 import { Appearance } from "#/blocks/appearance";
 import { ChatGptLogo } from "#/blocks/chatgpt";
@@ -8,7 +9,6 @@ import { ModelSelect } from "#/blocks/profile-select";
 import { Row, Rows, Section } from "#/blocks/rows";
 import { VersionSection } from "#/blocks/update";
 import { Page } from "#/layouts/page";
-import { Button } from "@monsieurtis/ui/components/button";
 
 export const SettingsPage = () => {
     const { data: state } = useApi("getState");
@@ -52,24 +52,7 @@ export const SettingsPage = () => {
             <KeysSection />
             <Appearance />
             <VersionSection />
-            <Section title="Account">
-                <Rows>
-                    <Row
-                        name={
-                            state.user?.name ?? state.user?.email ?? "Account"
-                        }
-                        detail={state.user?.name && state.user.email}
-                    >
-                        <Button
-                            size="sm"
-                            variant="outline"
-                            onClick={() => void act("signOut")}
-                        >
-                            Sign out
-                        </Button>
-                    </Row>
-                </Rows>
-            </Section>
+            <AccountSection />
         </Page>
     );
 };

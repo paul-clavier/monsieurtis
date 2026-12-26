@@ -1,17 +1,14 @@
 # Kuma's page
 
-[kuma.monsieurtis.com](https://kuma.monsieurtis.com), where Kuma is downloaded. The page is
-open to all; its buttons and `public/install.sh` ask for a MonsieurTis account, through the
-gateway (see "Release it" in `../README.md`). Deployed with the gateway, by `../infra`.
+[kuma.monsieurtis.com](https://kuma.monsieurtis.com), where Kuma is downloaded. The links and
+`public/install.sh` take the latest GitHub release. Deployed with the gateway, by `../chart`.
 
 ```bash
 bun run dev   # http://localhost:3003
 ```
 
-To try the installer without replacing your own Kuma:
+To try the installer on a build of this computer:
 
 ```bash
-KUMA_APPLICATIONS=/tmp/apps KUMA_NO_OPEN=1 bash public/install.sh
+KUMA_RELEASE=file://$PWD/../release KUMA_APPLICATIONS=/tmp/apps bash public/install.sh
 ```
-
-`KUMA_SITE` and `KUMA_ISSUER_URL` point it to other servers.

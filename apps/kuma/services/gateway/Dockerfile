@@ -1,7 +1,6 @@
 # syntax=docker/dockerfile:1.10-labs
 
-# Kuma's public side (kuma.monsieurtis.com): webhooks, the routines'
-# clock, and the downloads of the app.
+# Kuma's public side (kuma.monsieurtis.com): webhooks, and the routines' clock.
 #
 # Build context is the monorepo root:
 #

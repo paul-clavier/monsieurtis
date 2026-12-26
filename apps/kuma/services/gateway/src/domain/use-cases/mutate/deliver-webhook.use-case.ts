@@ -2,8 +2,10 @@ import type { KumaServerClient } from "@/domain/delivery/kuma-server.client";
 import { parseServerToken } from "@/domain/delivery/kuma-server.entity";
 import {
     KUMA_SERVER_CLIENT,
+    SERVER_REPOSITORY,
     TASK_QUEUE_CLIENT,
 } from "@/domain/injection-tokens";
+import type { ServerRepository } from "@/domain/server/server.repository";
 import type { TaskQueueClient } from "@/domain/task/task-queue.client";
 import type { WebhookDelivery } from "@/domain/webhook/webhook.entity";
 import {
@@ -34,6 +36,8 @@ export class DeliverWebhookUseCase implements UseCase<
     constructor(
         @Inject(KUMA_SERVER_CLIENT)
         private readonly client: KumaServerClient,
+        @Inject(SERVER_REPOSITORY)
+        private readonly servers: ServerRepository,
         @Inject(TASK_QUEUE_CLIENT)
         private readonly tasks: TaskQueueClient,
     ) {}
@@ -44,7 +48,8 @@ export class DeliverWebhookUseCase implements UseCase<
         body,
     }: DeliverWebhookPort): Promise<DeliverWebhookResult> {
         const server = parseServerToken(token);
-        if (!server) throw new WebhookNotFoundError();
+        if (!server || !(await this.servers.isLinked(server.name)))
+            throw new WebhookNotFoundError();
 
         const call = { id: randomUUID(), contentType, body };
         const status = await this.client.callWebhook(
