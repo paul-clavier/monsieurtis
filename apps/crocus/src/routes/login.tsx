@@ -123,8 +123,7 @@ export const Route = createFileRoute("/login")({
 
 function LoginPage() {
     const data = Route.useLoaderData();
-    if (data.stopped)
-        return <StoppedCard reason={data.stopped} flow="login" />;
+    if (data.stopped) return <StoppedCard reason={data.stopped} flow="login" />;
 
     return (
         <Card className="w-full max-w-md">

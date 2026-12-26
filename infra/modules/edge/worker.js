@@ -22,11 +22,7 @@ export const findRoute = (routes, { hostname, pathname, search }, hasCookies) =>
 export default {
     async fetch(request, env) {
         const url = new URL(request.url);
-        const route = findRoute(
-            env.ROUTES,
-            url,
-            request.headers.has("Cookie"),
-        );
+        const route = findRoute(env.ROUTES, url, request.headers.has("Cookie"));
         if (!route)
             return env.ASSETS
                 ? env.ASSETS.fetch(request)
