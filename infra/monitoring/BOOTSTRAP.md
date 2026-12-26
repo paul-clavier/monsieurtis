@@ -33,8 +33,8 @@ Optional: a provider without a key is left out.
       `usage`. An organization key could delete every database.
 - [ ] Modal, [Settings → API tokens](https://modal.com/settings/tokens): a new token.
 - [ ] 1Password, then `make sync-secrets`:
-      `neon.NEON_USAGE_KEY_IDENTITY`, `neon.NEON_USAGE_KEY_KUMA`, `neon.NEON_USAGE_KEY_LINLIN`,
-      `modal.MODAL_USAGE_TOKEN_ID` and `modal.MODAL_USAGE_TOKEN_SECRET`.
+      `neon.NEON_IDENTITY_TELEMETRY`, `neon.NEON_KUMA_TELEMETRY_KEY`, `neon.NEON_LINLIN_TELEMETRY`,
+      `modal.MODAL_TELEMETRY_KEY` and `modal.MODAL_TELEMETRY_SECRET`.
 
 A new app with a database also goes in `neon_projects` (`variables.tf`) and in
 `TF_VAR_neon_usage_keys` (`tofu-cd.yml`).

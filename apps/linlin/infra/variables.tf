@@ -34,5 +34,8 @@ variable "docs_domain" {
     nowhere: a name that points at Fern before it is ours there could be taken.
   EOT
   type        = object({ ownership = string, certificate = optional(string) })
-  default     = { ownership = "d5d51f8a-2a4a-4b86-9563-af1f3768d48c" }
+  default = {
+    ownership   = "d5d51f8a-2a4a-4b86-9563-af1f3768d48c"
+    certificate = "MGf6cL-PO6rHbtmY0bhE0Dufhn0TXQgAfvHiS5gr63E"
+  }
 }
