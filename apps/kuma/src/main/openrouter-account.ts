@@ -208,10 +208,8 @@ export class OpenRouterAccount extends ProviderAccount {
         }).catch(() => null);
     }
 
-    /** Uses a key the user's own app was given, or none. */
-    adopt(key: string | null) {
-        this.secret = key;
-        this.cancel();
+    override adopt(key: string | null) {
+        super.adopt(key);
         if (key) void this.models().catch(() => undefined);
     }
 

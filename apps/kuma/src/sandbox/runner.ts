@@ -65,7 +65,11 @@ const asked = new Map<number, ServerResponse>();
 let nextAsk = 0;
 
 const bridge = createServer((request, response) => {
-    if (request.headers.authorization !== `Bearer ${token}`)
+    // Google's library has a header of its own for the key.
+    if (
+        request.headers.authorization !== `Bearer ${token}` &&
+        request.headers["x-goog-api-key"] !== token
+    )
         return void response.writeHead(401).end();
     const chunks: Buffer[] = [];
     let size = 0;

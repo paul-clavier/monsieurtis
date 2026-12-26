@@ -26,6 +26,7 @@ import type { IncomingMessage } from "node:http";
 import { request } from "node:http";
 import { basename, join } from "node:path";
 import type { WebSocket } from "ws";
+import { GEMINI_PATH } from "../main/bridge";
 import type { PiHandlers, PiLink } from "../main/place";
 import type { StoredSession } from "../main/store";
 
@@ -35,10 +36,16 @@ export const isSessionFile = (name: string, sessionId: string) =>
     SESSION_FILE.test(name) && name.includes(sessionId);
 const PATHS = new Set([
     "/openrouter/chat/completions",
+    "/chatgpt/responses",
+    "/groq/chat/completions",
     "/session/tools",
     "/session/call",
     "/session/authorize",
 ]);
+
+/** Gemini's name the model, and end with what the bridge adds by itself. */
+export const isOpenPath = (path: string) =>
+    PATHS.has(path) || GEMINI_PATH.test(path.replace(/\?alt=sse$/, ""));
 
 /** Starts and ends the machines themselves. */
 export interface Machines {
@@ -533,7 +540,7 @@ export class Sandboxes {
         asks: Map<number, AbortController>,
         say: (message: ToSandbox) => void,
     ) {
-        if (!PATHS.has(path)) {
+        if (!isOpenPath(path)) {
             say({ type: "answer", id, status: 404, headers: {} });
             return say({ type: "answer-end", id });
         }

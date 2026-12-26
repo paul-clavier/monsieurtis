@@ -27,7 +27,7 @@ locals {
     }
     awake = {
       title       = "Hours awake, per day"
-      description = "Google counts the time an app is awake. The sign-in stays so for 15 minutes after each visit, and has 67 free hours a month: about 2 a day."
+      description = "Google counts the time an app takes to start and to answer. 50 hours a month are free, for all of them together: more than an hour and a half a day."
       datasource  = "google", unit = "suffix:h", draw = "bars", legend = "service_name", interval = "1d"
       # The 0 is for the days without any: a day alone would fill the chart.
       expr = "sum by (service_name) (increase(run_googleapis_com:container_billable_instance_time{${local.run_service}}[$__interval])) / 3600 or label_replace(vector(0), \"service_name\", \"identity\", \"\", \"\")"
@@ -74,7 +74,7 @@ locals {
           id          = 2
           type        = "bargauge"
           title       = "Free part and budget used"
-          description = "Sign-in: hours awake in the last 30 days, of the 67 that Google gives each month. Modal: of its $30 of credits. Google: billed, of the budget."
+          description = "Sign-in: hours awake in the last 30 days, of the 50 that Google gives each month. Modal: of its $30 of credits. Google: billed, of the budget."
           datasource  = { type = "datasource", uid = "-- Mixed --" }
           gridPos     = { x = 10, y = 0, w = 10, h = 6 }
           fieldConfig = {
@@ -95,7 +95,7 @@ locals {
           targets = [
             {
               refId       = "A", datasource = local.datasources.google, queryType = "promQL", timeSeriesList = {}
-              promQLQuery = { projectName = var.project_id, step = "$__interval", expr = "sum(increase(run_googleapis_com:container_billable_instance_time{${local.run_service}, service_name=\"identity\"}[30d])) / 240000" }
+              promQLQuery = { projectName = var.project_id, step = "$__interval", expr = "sum(increase(run_googleapis_com:container_billable_instance_time{${local.run_service}, service_name=\"identity\"}[30d])) / 180000" }
             },
             { refId = "B", datasource = local.datasources.prometheus, expr = "max(last_over_time(provider_free_used{provider=\"modal\"}[13h]))", instant = true, range = false },
             { refId = "C", datasource = local.datasources.prometheus, expr = "max(last_over_time(provider_cost{provider=\"google\", kind=\"billed\"}[13h])) / max(last_over_time(provider_cost{provider=\"google\", kind=\"budget\"}[13h]))", instant = true, range = false },

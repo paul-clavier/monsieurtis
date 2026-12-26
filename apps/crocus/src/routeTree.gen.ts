@@ -18,6 +18,7 @@ import { Route as HealthzRouteImport } from "./routes/healthz";
 import { Route as DeniedRouteImport } from "./routes/denied";
 import { Route as ConsentRouteImport } from "./routes/consent";
 import { Route as IndexRouteImport } from "./routes/index";
+import { Route as SelfServiceSplatRouteImport } from "./routes/self-service.$";
 
 const TokenHookRoute = TokenHookRouteImport.update({
   id: "/token-hook",
@@ -64,6 +65,11 @@ const IndexRoute = IndexRouteImport.update({
   path: "/",
   getParentRoute: () => rootRouteImport,
 } as any);
+const SelfServiceSplatRoute = SelfServiceSplatRouteImport.update({
+  id: "/self-service/$",
+  path: "/self-service/$",
+  getParentRoute: () => rootRouteImport,
+} as any);
 
 export interface FileRoutesByFullPath {
   "/": typeof IndexRoute;
@@ -75,6 +81,7 @@ export interface FileRoutesByFullPath {
   "/recovery": typeof RecoveryRoute;
   "/registration": typeof RegistrationRoute;
   "/token-hook": typeof TokenHookRoute;
+  "/self-service/$": typeof SelfServiceSplatRoute;
 }
 export interface FileRoutesByTo {
   "/": typeof IndexRoute;
@@ -86,6 +93,7 @@ export interface FileRoutesByTo {
   "/recovery": typeof RecoveryRoute;
   "/registration": typeof RegistrationRoute;
   "/token-hook": typeof TokenHookRoute;
+  "/self-service/$": typeof SelfServiceSplatRoute;
 }
 export interface FileRoutesById {
   __root__: typeof rootRouteImport;
@@ -98,6 +106,7 @@ export interface FileRoutesById {
   "/recovery": typeof RecoveryRoute;
   "/registration": typeof RegistrationRoute;
   "/token-hook": typeof TokenHookRoute;
+  "/self-service/$": typeof SelfServiceSplatRoute;
 }
 export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath;
@@ -110,7 +119,8 @@ export interface FileRouteTypes {
     | "/logout"
     | "/recovery"
     | "/registration"
-    | "/token-hook";
+    | "/token-hook"
+    | "/self-service/$";
   fileRoutesByTo: FileRoutesByTo;
   to:
     | "/"
@@ -121,7 +131,8 @@ export interface FileRouteTypes {
     | "/logout"
     | "/recovery"
     | "/registration"
-    | "/token-hook";
+    | "/token-hook"
+    | "/self-service/$";
   id:
     | "__root__"
     | "/"
@@ -132,7 +143,8 @@ export interface FileRouteTypes {
     | "/logout"
     | "/recovery"
     | "/registration"
-    | "/token-hook";
+    | "/token-hook"
+    | "/self-service/$";
   fileRoutesById: FileRoutesById;
 }
 export interface RootRouteChildren {
@@ -145,6 +157,7 @@ export interface RootRouteChildren {
   RecoveryRoute: typeof RecoveryRoute;
   RegistrationRoute: typeof RegistrationRoute;
   TokenHookRoute: typeof TokenHookRoute;
+  SelfServiceSplatRoute: typeof SelfServiceSplatRoute;
 }
 
 declare module "@tanstack/react-router" {
@@ -212,6 +225,13 @@ declare module "@tanstack/react-router" {
       preLoaderRoute: typeof IndexRouteImport;
       parentRoute: typeof rootRouteImport;
     };
+    "/self-service/$": {
+      id: "/self-service/$";
+      path: "/self-service/$";
+      fullPath: "/self-service/$";
+      preLoaderRoute: typeof SelfServiceSplatRouteImport;
+      parentRoute: typeof rootRouteImport;
+    };
   }
 }
 
@@ -225,6 +245,7 @@ const rootRouteChildren: RootRouteChildren = {
   RecoveryRoute: RecoveryRoute,
   RegistrationRoute: RegistrationRoute,
   TokenHookRoute: TokenHookRoute,
+  SelfServiceSplatRoute: SelfServiceSplatRoute,
 };
 export const routeTree = rootRouteImport
   ._addFileChildren(rootRouteChildren)
