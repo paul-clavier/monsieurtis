@@ -34,6 +34,9 @@ const LOOK_EVERY_MS = 60_000;
 /** A profile is saved in several steps. */
 const SETUP_AFTER_MS = 2000;
 
+/** The server got busy while its update was prepared. */
+class BusyError extends Error {}
+
 type Listed = "listSessions" | "listTriggers" | "listArtefacts";
 
 export class Remote {
@@ -56,6 +59,8 @@ export class Remote {
     private linkedTo: string | null = null;
     private outdated = false;
     private clockError: string | null = null;
+    /** Once: what failed would fail again. */
+    private triedUpdate = false;
 
     constructor(
         private readonly options: {
@@ -63,7 +68,12 @@ export class Remote {
             setup: () => RemoteSetup;
             changed: (...topics: Topic[]) => void;
             push: (message: PushMessage) => void;
-            deploy: (earlier: ServerAccess | null) => Promise<ServerAccess>;
+            deploy: (
+                earlier: ServerAccess | null,
+                beforeSwitch: () => Promise<void>,
+            ) => Promise<ServerAccess>;
+            /** Whether an older server is updated without asking. */
+            updates: boolean;
             delete: () => Promise<void>;
             usage: () => Promise<RemoteUsage>;
             /** The MonsieurTis account, for triggers. */
@@ -95,13 +105,49 @@ export class Remote {
         if (this.current.status === "deploying") return;
         this.become("deploying");
         try {
-            const access = await this.options.deploy(this.access());
-            this.options.store.setSecret(SECRET, JSON.stringify(access));
-            this.sentSetup = "";
-            await this.connect();
+            await this.put(() => Promise.resolve());
         } catch (error) {
             this.become("error", (error as Error).message);
             throw error;
+        }
+    }
+
+    private async put(beforeSwitch: () => Promise<void>) {
+        const access = await this.options.deploy(this.access(), beforeSwitch);
+        this.options.store.setSecret(SECRET, JSON.stringify(access));
+        this.sentSetup = "";
+        // It may still be the earlier server's.
+        this.socket?.terminate();
+        await this.connect();
+    }
+
+    /**
+     * Brings an older server to this version, when nothing would be cut off
+     * there. A session that waits for the user goes on after it.
+     */
+    private async update() {
+        if (
+            !this.options.updates ||
+            !this.outdated ||
+            this.triedUpdate ||
+            this.busy ||
+            this.current.status !== "ready"
+        )
+            return;
+        this.triedUpdate = true;
+        this.become("deploying");
+        try {
+            await this.put(async () => {
+                await this.refresh(["sessions"]);
+                if (this.busy) throw new BusyError();
+            });
+        } catch (error) {
+            // The earlier one still runs.
+            if (error instanceof BusyError) {
+                this.triedUpdate = false;
+                this.become("ready");
+                this.watch();
+            } else this.become("ready", (error as Error).message);
         }
     }
 
@@ -143,6 +189,8 @@ export class Remote {
             this.setupChanged();
             // Triggers say it when this fails, and it is tried again.
             void this.link().catch(() => undefined);
+            // Side chats are in no list: once quiet, `watch` does it.
+            if (this.sides.size === 0) void this.update();
         } catch (error) {
             this.become("error", (error as Error).message);
         }
@@ -224,8 +272,9 @@ export class Remote {
     private watch() {
         if (this.idle) clearTimeout(this.idle);
         this.idle = setTimeout(() => {
-            if (this.busy) this.watch();
-            else this.close();
+            if (this.busy) return this.watch();
+            this.close();
+            void this.update();
         }, WATCH_IDLE_MS);
         if (this.socket) return;
         const access = this.access();
@@ -521,7 +570,11 @@ export class Remote {
                 if (!away) return api.saveTrigger(input);
                 return (async () => {
                     if (this.outdated)
-                        throw new Error("Update Remote in Settings first");
+                        throw new Error(
+                            this.current.status === "deploying"
+                                ? "Remote is being updated: try again in a few minutes"
+                                : "Update Remote in Settings first",
+                        );
                     await this.link();
                     await this.sendSetup();
                     const { timeZone } =

@@ -13,7 +13,7 @@ import {
 } from "@monsieurtis/ui/components/popover";
 import { Spinner } from "@monsieurtis/ui/components/spinner";
 import { cn } from "@monsieurtis/ui/lib/utils";
-import type { ReactNode } from "react";
+import type { ComponentProps, ReactNode } from "react";
 import { useState } from "react";
 import { Row } from "./rows";
 
@@ -207,30 +207,35 @@ const ReadyRing = ({
     );
 };
 
-/** A provider's row in Settings, and under it what was used. */
+/** What a provider's row does when it is clicked, once there is usage to show. */
+export type Fold = Pick<ComponentProps<typeof Row>, "onOpen" | "expanded">;
+
+/** A provider's row in Settings, which unfolds what was used. */
 export const WithUsage = ({
     provider,
     children,
 }: {
     provider: Provider;
-    children: ReactNode;
+    children: (fold: Fold) => ReactNode;
 }) => {
     const { data: state } = useApi("getState");
+    const [open, setOpen] = useState(false);
+    const isReady = state?.accounts[provider].status === "ready";
     return (
         <div className="border-border">
-            {children}
-            {state?.accounts[provider].status === "ready" && (
-                <SettingsUsage provider={provider} />
+            {children(
+                isReady ? { onOpen: () => setOpen(!open), expanded: open } : {},
             )}
+            {isReady && open && <SettingsUsage provider={provider} />}
         </div>
     );
 };
 
 const SettingsUsage = ({ provider }: { provider: Provider }) => {
     const { data: usage } = useApi("getUsage", provider, null);
-    if (!usage) return null;
+    if (!usage) return <Spinner className="mx-4 mt-2 mb-3" />;
     return (
-        <div className="flex max-w-md flex-col items-start gap-1 px-4 pb-3 *:first:w-full">
+        <div className="flex max-w-md flex-col items-start gap-1 px-4 pt-2 pb-3 *:first:w-full">
             <Details usage={usage} />
             <UsagePage provider={provider} />
         </div>

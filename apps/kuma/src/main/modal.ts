@@ -136,6 +136,8 @@ export const deployServer = async (
     folder: string,
     earlier: ServerAccess | null,
     token: ModalToken | null,
+    /** Throws to leave the earlier server as it is. */
+    beforeSwitch: () => Promise<void>,
 ): Promise<ServerAccess> => {
     const modal = modalIn(folder, token);
     const key = earlier?.key ?? randomBytes(32).toString("base64url");
@@ -174,6 +176,7 @@ export const deployServer = async (
         "sandbox.Dockerfile",
         ".",
     ]);
+    await beforeSwitch();
     const output = await modal(["deploy", "server.py"]);
     const url = /https:\/\/[\w.-]+\.modal\.run/.exec(
         output.replace(/\s*\n\s*/g, ""),
