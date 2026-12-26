@@ -1,0 +1,323 @@
+// Numbers, not UUIDs, as ids: Neon's free plan stops at 1 GB, and the points
+// table alone would more than double.
+
+generator client {
+  provider = "prisma-client"
+  output   = "./generated"
+}
+
+datasource db {
+  provider = "postgresql"
+}
+
+enum TournamentCategory {
+  GRAND_SLAM
+  MASTERS_1000
+  ATP_500
+  ATP_250
+  ATP_FINALS
+  NEXT_GEN_FINALS
+  TEAM_EVENT
+  DAVIS_CUP
+  OLYMPICS
+  CHALLENGER
+  ITF
+
+  @@map("tournament_category")
+}
+
+enum Surface {
+  HARD
+  CLAY
+  GRASS
+  CARPET
+
+  @@map("surface")
+}
+
+/// Order matters: it is the order in which a player goes through a draw.
+enum Round {
+  Q1
+  Q2
+  Q3
+  Q4
+  R128
+  R64
+  R32
+  RR
+  R16
+  QF
+  SF
+  BR
+  F
+  W
+
+  @@map("round")
+}
+
+enum MatchEnding {
+  COMPLETED
+  RETIRED
+  WALKOVER
+  DEFAULTED
+  ABANDONED
+  UNKNOWN
+
+  @@map("match_ending")
+}
+
+enum PointSource {
+  MATCH_CHARTING
+  SLAM_POINT_BY_POINT
+
+  @@map("point_source")
+}
+
+enum PointOutcome {
+  ACE
+  UNRETURNED_SERVE
+  DOUBLE_FAULT
+  WINNER
+  FORCED_ERROR
+  UNFORCED_ERROR
+  UNKNOWN
+
+  @@map("point_outcome")
+}
+
+enum ImportStatus {
+  RUNNING
+  SUCCEEDED
+  FAILED
+
+  @@map("import_status")
+}
+
+model Season {
+  year        Int          @id @db.SmallInt
+  tournaments Tournament[]
+
+  @@map("season")
+}
+
+/// One row per edition. Editions of the same event only share their `name`.
+model Tournament {
+  id             Int                @id @default(autoincrement())
+  sourceId       String             @unique @map("source_id")
+  seasonYear     Int                @map("season_year") @db.SmallInt
+  name           String
+  /// Tells apart two events with one name in a season: "2", "G1 PO: BAH vs COL".
+  label          String?
+  sponsorName    String?            @map("sponsor_name")
+  city           String?
+  category       TournamentCategory
+  /// Which row of the points table applies, when the category doesn't say it.
+  pointsClass    String?            @map("points_class")
+  surface        Surface?
+  drawSize       Int?               @map("draw_size") @db.SmallInt
+  startsOn       DateTime           @map("starts_on") @db.Date
+  /// False until its name is in data/tournament-names.csv.
+  isNameReviewed Boolean            @map("is_name_reviewed")
+  /// Of all that was imported with it: the same again is not written again.
+  checksum       String?
+  season         Season             @relation(fields: [seasonYear], references: [year])
+  stages         Stage[]
+  entries        Entry[]
+  matches        Match[]
+
+  @@index([name])
+  @@index([startsOn])
+  @@map("tournament")
+}
+
+/// A round of a tournament, and the points for a player who stops there.
+model Stage {
+  tournamentId Int        @map("tournament_id")
+  round        Round
+  points       Int?       @db.SmallInt
+  tournament   Tournament @relation(fields: [tournamentId], references: [id], onDelete: Cascade)
+
+  @@id([tournamentId, round])
+  @@map("stage")
+}
+
+/// Ids are those of the Sackmann archive.
+model Player {
+  id        Int               @id
+  firstName String            @map("first_name")
+  lastName  String            @map("last_name")
+  hand      String?           @db.Char(1)
+  bornOn    DateTime?         @map("born_on") @db.Date
+  country   String?           @db.Char(3)
+  heightCm  Int?              @map("height_cm") @db.SmallInt
+  entries   Entry[]
+  won       Match[]           @relation("winner")
+  lost      Match[]           @relation("loser")
+  rankings  RankingSnapshot[]
+
+  @@index([lastName])
+  @@map("player")
+}
+
+/// A player in a tournament.
+model Entry {
+  tournamentId Int        @map("tournament_id")
+  playerId     Int        @map("player_id")
+  seed         Int?       @db.SmallInt
+  /// Q, WC, LL, PR… null for a direct entry.
+  entryType    String?    @map("entry_type")
+  /// Last round played, W for the winner.
+  reached      Round
+  /// Ranking points won. Null when unknown: never read it as 0.
+  points       Int?       @db.SmallInt
+  tournament   Tournament @relation(fields: [tournamentId], references: [id], onDelete: Cascade)
+  player       Player     @relation(fields: [playerId], references: [id])
+
+  @@id([tournamentId, playerId])
+  @@index([playerId])
+  @@map("entry")
+}
+
+model Match {
+  id           Int          @id @default(autoincrement())
+  tournamentId Int          @map("tournament_id")
+  round        Round
+  /// Order within the tournament, as the source gives it.
+  no           Int?
+  winnerId     Int          @map("winner_id")
+  loserId      Int          @map("loser_id")
+  winnerRank   Int?         @map("winner_rank") @db.SmallInt
+  loserRank    Int?         @map("loser_rank") @db.SmallInt
+  score        String?
+  ending       MatchEnding
+  bestOf       Int?         @map("best_of") @db.SmallInt
+  minutes      Int?         @db.SmallInt
+  /// Null: this match has no point.
+  pointSource  PointSource? @map("point_source")
+  /// Whether its points add up to its score. A streak only counts on these.
+  hasAllPoints Boolean      @default(false) @map("has_all_points")
+  /// Of its games and points: the same again are not written again.
+  pointChecksum String?     @map("point_checksum")
+  tournament   Tournament   @relation(fields: [tournamentId], references: [id], onDelete: Cascade)
+  winner       Player       @relation("winner", fields: [winnerId], references: [id])
+  loser        Player       @relation("loser", fields: [loserId], references: [id])
+  stats        MatchStats[]
+  sets         Set[]
+  games        Game[]
+  points       Point[]
+
+  @@unique([tournamentId, round, winnerId, loserId])
+  @@index([winnerId])
+  @@index([loserId])
+  @@map("match")
+}
+
+/// The serve statistics of one player in a match. No row when unknown.
+model MatchStats {
+  matchId          Int     @map("match_id")
+  isWinner         Boolean @map("is_winner")
+  aces             Int?    @db.SmallInt
+  doubleFaults     Int?    @map("double_faults") @db.SmallInt
+  servePoints      Int?    @map("serve_points") @db.SmallInt
+  firstServesIn    Int?    @map("first_serves_in") @db.SmallInt
+  firstServesWon   Int?    @map("first_serves_won") @db.SmallInt
+  secondServesWon  Int?    @map("second_serves_won") @db.SmallInt
+  serviceGames     Int?    @map("service_games") @db.SmallInt
+  breakPointsSaved Int?    @map("break_points_saved") @db.SmallInt
+  breakPointsFaced Int?    @map("break_points_faced") @db.SmallInt
+  match            Match   @relation(fields: [matchId], references: [id], onDelete: Cascade)
+
+  @@id([matchId, isWinner])
+  @@map("match_stats")
+}
+
+/// "Winner" and "loser" are those of the match, not of the set.
+model Set {
+  matchId             Int   @map("match_id")
+  no                  Int   @db.SmallInt
+  winnerGames         Int   @map("winner_games") @db.SmallInt
+  loserGames          Int   @map("loser_games") @db.SmallInt
+  /// Points of who lost the tie-break.
+  tieBreakLoserPoints Int?  @map("tie_break_loser_points") @db.SmallInt
+  match               Match @relation(fields: [matchId], references: [id], onDelete: Cascade)
+
+  @@id([matchId, no])
+  @@map("match_set")
+}
+
+/// Only for the matches that have points.
+model Game {
+  matchId        Int     @map("match_id")
+  setNo          Int     @map("set_no") @db.SmallInt
+  no             Int     @db.SmallInt
+  isTieBreak     Boolean @map("is_tie_break")
+  /// Of who serves first, in a tie-break.
+  servedByWinner Boolean @map("served_by_winner")
+  wonByWinner    Boolean @map("won_by_winner")
+  match          Match   @relation(fields: [matchId], references: [id], onDelete: Cascade)
+
+  @@id([matchId, setNo, no])
+  @@map("game")
+}
+
+model Point {
+  matchId        Int          @map("match_id")
+  /// Within the match, from 1.
+  no             Int          @db.SmallInt
+  setNo          Int          @map("set_no") @db.SmallInt
+  gameNo         Int          @map("game_no") @db.SmallInt
+  servedByWinner Boolean      @map("served_by_winner")
+  wonByWinner    Boolean      @map("won_by_winner")
+  outcome        PointOutcome
+  /// 1 or 2: the serve that started the point.
+  serveNo        Int?         @map("serve_no") @db.SmallInt
+  serveKmh       Int?         @map("serve_kmh") @db.SmallInt
+  /// Shots that landed in, the serve included.
+  rallyLength    Int?         @map("rally_length") @db.SmallInt
+  match          Match        @relation(fields: [matchId], references: [id], onDelete: Cascade)
+
+  @@id([matchId, no])
+  @@map("point")
+}
+
+/// The official ranking of a week.
+model RankingSnapshot {
+  date     DateTime @db.Date
+  playerId Int      @map("player_id")
+  rank     Int      @db.SmallInt
+  points   Int?
+  player   Player   @relation(fields: [playerId], references: [id])
+
+  @@id([date, playerId])
+  @@index([playerId, date])
+  @@map("ranking_snapshot")
+}
+
+model ImportRun {
+  id         Int           @id @default(autoincrement())
+  step       String
+  /// Seasons it was about: "2000-2026".
+  seasons    String
+  startedAt  DateTime      @default(now()) @map("started_at")
+  finishedAt DateTime?     @map("finished_at")
+  status     ImportStatus
+  rowsRead   Int           @default(0) @map("rows_read")
+  rowsLoaded Int           @default(0) @map("rows_loaded")
+  error      String?
+  issues     ImportIssue[]
+
+  @@map("import_run")
+}
+
+/// What an import could not place: to look at by hand, never guessed.
+model ImportIssue {
+  id     Int       @id @default(autoincrement())
+  runId  Int       @map("run_id")
+  kind   String
+  key    String
+  detail String?
+  run    ImportRun @relation(fields: [runId], references: [id], onDelete: Cascade)
+
+  @@index([runId, kind])
+  @@map("import_issue")
+}

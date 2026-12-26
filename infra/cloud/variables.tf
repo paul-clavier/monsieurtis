@@ -84,11 +84,19 @@ variable "apps" {
     - `bucket`    Whether it has an R2 bucket. Its databases are then backed up
                   there every night, under `dbBackup/`, and kept 7 days.
                   Required with `databases`: every database has a backup.
+    - `backup`    When, as a cron in UTC, and how many days a backup is kept, if
+                  not every night for 7 days. A dump reads the whole database,
+                  and Neon stops a project past 5 GB read in a month. The alerts
+                  of infra/monitoring must know about it.
     - `credentials_version` Add 1 after its keys were changed.
   EOT
   type = map(object({
-    databases           = optional(map(string), {})
-    bucket              = optional(bool, false)
+    databases = optional(map(string), {})
+    bucket    = optional(bool, false)
+    backup = optional(object({
+      schedule = optional(string, "0 3 * * *")
+      days     = optional(number, 7)
+    }), {})
     credentials_version = optional(number, 1)
   }))
   default = {
@@ -105,6 +113,13 @@ variable "apps" {
     kuma = {
       databases = { kuma = "DATABASE_URL" }
       bucket    = true
+    }
+    # A dump reads 270 MB, so 8 GB a month if it was every night. Its bucket also
+    # keeps the files that its database is made from (`raw/`).
+    hawkeye = {
+      databases = { hawkeye = "DATABASE_URL" }
+      bucket    = true
+      backup    = { schedule = "0 3 * * 1", days = 28 }
     }
     # The MCP gateway: it keeps nothing.
     tis = {}

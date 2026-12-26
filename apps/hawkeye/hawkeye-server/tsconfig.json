@@ -1,0 +1,16 @@
+{
+    "extends": "@monsieurtis/tsconfig/server.json",
+    "compilerOptions": {
+        "noEmit": true,
+        "lib": ["ES2024"],
+        // Repeated from server.json on purpose: Bun ignores decorator options
+        // inherited via `extends`, which breaks NestJS.
+        "experimentalDecorators": true,
+        "emitDecoratorMetadata": true,
+        "noFallthroughCasesInSwitch": true,
+        "paths": {
+            "@/*": ["./src/*"]
+        }
+    },
+    "include": ["src", "prisma.config.ts", "vitest.config.ts"]
+}

@@ -32,3 +32,17 @@ run "refuses_a_database_without_backup" {
   }
   expect_failures = [var.apps]
 }
+
+run "reads_hawkeye_once_a_week" {
+  command = plan
+
+  # Every night, it would go past what Neon lets out in a month.
+  assert {
+    condition     = module.landing_zone["hawkeye"].backup_schedule == "0 3 * * 1"
+    error_message = "A dump of Hawkeye reads 270 MB."
+  }
+  assert {
+    condition     = module.landing_zone["linlin"].backup_schedule == "0 3 * * *"
+    error_message = "The other apps are backed up every night."
+  }
+}
