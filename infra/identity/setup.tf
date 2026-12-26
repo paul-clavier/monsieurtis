@@ -3,6 +3,8 @@
 
 locals {
   gated_apps = sort([for id, app in var.registered_apps : id if app.gated])
+  # What the "*" of a group opens.
+  shared_apps = [for id in local.gated_apps : id if !var.registered_apps[id].owner_only]
 
   desired = {
     clients = [
@@ -30,7 +32,7 @@ locals {
       ]),
       flatten([
         for name, group in var.user_groups : [
-          for app in(contains(group.apps, "*") ? local.gated_apps : group.apps) : {
+          for app in(contains(group.apps, "*") ? local.shared_apps : group.apps) : {
             namespace   = "app"
             object      = app
             relation    = "access"

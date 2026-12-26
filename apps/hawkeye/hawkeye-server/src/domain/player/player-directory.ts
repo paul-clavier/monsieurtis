@@ -1,3 +1,4 @@
+import type { ImportIssue } from "@/domain/import-run/import-run.repository";
 import { parseCompactDate } from "@/utils/date";
 import { toKey } from "@/utils/text";
 import type { Player } from "@monsieurtis/hawkeye-interfaces/domain/player.entity";
@@ -176,3 +177,11 @@ function add<Key, Value>(map: Map<Key, Value[]>, key: Key, value: Value) {
     if (!values) map.set(key, [value]);
     else if (!values.includes(value)) values.push(value);
 }
+
+/** To look at by hand: one we have may only be spelled another way. */
+export const newPlayerIssues = (directory: PlayerDirectory): ImportIssue[] =>
+    directory.newPlayers.map(({ id, firstName, lastName }) => ({
+        kind: "new-player",
+        key: String(id),
+        detail: `${firstName} ${lastName}`,
+    }));

@@ -116,7 +116,7 @@ model Tournament {
   surface        Surface?
   drawSize       Int?               @map("draw_size") @db.SmallInt
   startsOn       DateTime           @map("starts_on") @db.Date
-  /// False until its name is in data/tournament-names.csv.
+  /// False until its name is in `tournament_alias`.
   isNameReviewed Boolean            @map("is_name_reviewed")
   /// Of all that was imported with it: the same again is not written again.
   checksum       String?
@@ -128,6 +128,28 @@ model Tournament {
   @@index([name])
   @@index([startsOn])
   @@map("tournament")
+}
+
+/// The name we give an event that the sources spell in several ways.
+model TournamentAlias {
+  /// The name of a source, or a `source_id` for one edition only.
+  sourceKey String  @id @map("source_key")
+  name      String
+  label     String?
+
+  @@map("tournament_alias")
+}
+
+/// What the archive doesn't say of an edition, up to 2026. The sources of the
+/// next seasons say it.
+model TournamentFact {
+  sourceId    String              @id @map("source_id")
+  category    TournamentCategory?
+  pointsClass String?             @map("points_class")
+  sponsorName String?             @map("sponsor_name")
+  city        String?
+
+  @@map("tournament_fact")
 }
 
 /// A round of a tournament, and the points for a player who stops there.

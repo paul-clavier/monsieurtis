@@ -10,6 +10,9 @@ let nextId = 1;
 const result = (values: Partial<RankingResult>): RankingResult => ({
     tournamentId: nextId++,
     name: "Lyon",
+    label: null,
+    surface: "CLAY",
+    reached: "R16",
     category: "ATP_250",
     season: 2025,
     startsOn: "2025-05-19",
