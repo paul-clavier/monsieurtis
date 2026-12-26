@@ -7,6 +7,8 @@ module "landing_zone" {
   databases             = each.value.databases
   bucket                = each.value.bucket
   credentials_version   = each.value.credentials_version
+  backup_schedule       = each.value.backup.schedule
+  backup_days           = each.value.backup.days
   backup_image          = "${var.region}-docker.pkg.dev/${var.project_id}/apps/backup:${var.image_tag}"
   region                = var.region
   neon_region           = var.neon_region

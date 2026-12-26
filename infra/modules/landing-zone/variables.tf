@@ -15,6 +15,18 @@ variable "bucket" {
   default     = false
 }
 
+variable "backup_schedule" {
+  description = "When its databases are backed up, as a cron in UTC."
+  type        = string
+  default     = "0 3 * * *"
+}
+
+variable "backup_days" {
+  description = "How long a backup is kept. Longer than the time between two."
+  type        = number
+  default     = 7
+}
+
 variable "credentials_version" {
   description = "Add 1 to write the keys to Secret Manager again, after they were changed."
   type        = number

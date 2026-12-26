@@ -19,7 +19,8 @@ An entry of `var.apps` gives an app:
   can't reach the data of another
 - its **R2 bucket**, with a key that opens this bucket only
 - the **addresses and keys**, in Secret Manager, as `<app>-<ENV_NAME>`
-- a **dump of its databases** each night at 03:00 UTC, in `dbBackup/` of its bucket, kept 7 days
+- a **dump of its databases** each night at 03:00 UTC, in `dbBackup/` of its bucket, kept 7 days.
+  `backup` changes it: Hawkeye is dumped on Mondays, and kept 28 days
 
 An app with databases must have a bucket, so that every database has a backup. A mistake noticed
 after 7 days can't be undone.
@@ -58,5 +59,5 @@ Into an empty database. To check a backup, restore it in a Neon branch.
   the same, as the providers leave no choice: the buckets' keys, and the password between the
   edge and the sign-in. Treat the state's bucket as a secret.
 - **Neon's provider is in beta**: an exact version, and its changelog before a new one.
-- **Watch the free limits**: 100 compute hours a month and 0.5 GB for a Neon project, 10 GB for
-  R2. A database that is called every few minutes never sleeps, and uses up its hours.
+- **Watch the free limits**: for a Neon project, 100 compute hours and 5 GB read a month, and 1 GB
+  of data; 10 GB for R2. A backup reads the whole database. A database that is called every few minutes never sleeps, and uses up its hours.

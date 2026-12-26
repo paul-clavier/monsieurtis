@@ -22,7 +22,7 @@ The first yes wins:
 | Postgres                                | `databases` in `var.apps`                                                             | a project made in Neon's console           |
 | Files                                   | `bucket` in `var.apps`                                                                | a bucket shared by two apps                |
 | Work for later, retries                 | `@monsieurtis/task-queue` in the code, a `google_cloud_tasks_queue` in the app's root | a timer in the server                      |
-| Something every night                   | a `google_cloud_scheduler_job` that calls the service or a job                        | a server that never sleeps                 |
+| Something every night                   | `infra/modules/job`, or a schedule that calls the service                             | a server that never sleeps                 |
 | A migration                             | `migrate_image` of the `service` module                                               | a migration when the server starts         |
 
 ## Rules

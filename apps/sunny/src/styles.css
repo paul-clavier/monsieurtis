@@ -163,7 +163,7 @@ h1 {
 .place {
     position: absolute;
     display: flex;
-    width: min(33vw, 56svh);
+    width: min(26vw, 50svh);
     flex-direction: column;
     align-items: center;
     color: inherit;
@@ -173,11 +173,16 @@ h1 {
 
 .place.linlin {
     bottom: 7%;
-    left: 7vw;
+    left: 5vw;
 }
 
 .place.kuma {
-    right: 16vw;
+    bottom: 13%;
+    left: 37vw;
+}
+
+.place.ennies {
+    right: 5vw;
     bottom: 6%;
 }
 
@@ -191,7 +196,8 @@ h1 {
     margin-block: -9% -8%;
 }
 
-[data-port] {
+[data-port],
+[data-depart] {
     position: absolute;
 }
 
@@ -203,6 +209,21 @@ h1 {
 .kuma [data-port] {
     top: 71%;
     left: 27%;
+}
+
+/* The ship leaves on the other side. */
+.kuma [data-depart] {
+    top: 74%;
+    left: 73%;
+}
+
+.ennies .island {
+    margin-block: -2% 0;
+}
+
+.ennies [data-port] {
+    top: 78%;
+    left: 14%;
 }
 
 .name {
@@ -240,15 +261,16 @@ h1 {
 
 [data-compass] {
     position: absolute;
-    right: 5vw;
-    bottom: 9%;
-    width: clamp(6rem, 11vw, 10rem);
+    top: 33%;
+    right: 29vw;
+    width: clamp(5rem, 8.5vw, 8rem);
     aspect-ratio: 1;
 }
 
 @media (max-aspect-ratio: 1/1) {
+    /* Three islands, one under the other: the chart is longer than the screen. */
     main {
-        min-height: 42rem;
+        height: max(100svh, 66rem);
     }
 
     main > .tabs {
@@ -259,32 +281,48 @@ h1 {
     }
 
     h1 {
-        top: 9.5%;
+        top: 6.5rem;
         left: 0;
         width: 100%;
-        font-size: min(18.5vw, 12.5svh);
+        font-size: min(18.5vw, 7.5rem);
         text-align: center;
     }
 
     .place {
-        width: min(56vw, 34svh);
+        width: min(56vw, 17rem);
     }
 
     .place.linlin {
-        top: 23.5%;
+        top: 17%;
         bottom: auto;
         left: 9vw;
     }
 
     .place.kuma {
+        top: 41%;
+        bottom: auto;
+        left: 27vw;
+    }
+
+    .place.ennies {
         right: 9vw;
-        bottom: 5%;
+        bottom: 3%;
     }
 
     /* It lands on the nearest toe of the paw. */
     .kuma [data-port] {
         top: 12.5%;
-        left: 36%;
+        left: 64%;
+    }
+
+    .kuma [data-depart] {
+        top: 88%;
+        left: 60%;
+    }
+
+    .ennies [data-port] {
+        top: 71%;
+        left: 84%;
     }
 
     #marks {
@@ -294,9 +332,9 @@ h1 {
     [data-compass] {
         right: auto;
         bottom: auto;
-        left: 9vw;
-        top: 60%;
-        width: 19vw;
+        left: 7vw;
+        top: 58.5%;
+        width: 17vw;
     }
 }
 

@@ -71,14 +71,20 @@ locals {
         "Job failed" = {
           datasource = "stackdriver"
           expr       = "sum by (job_name) (increase(run_googleapis_com:job_completed_execution_count{result=\"failed\"}[25m])) > 0"
-          summary    = "The job {{ $labels.job_name }} failed (a backup, or the migration of a deploy)."
+          summary    = "The job {{ $labels.job_name }} failed (a backup, an import, or the migration of a deploy)."
         }
         # Also when the job never started, which is not a failure to Google.
         # An app is in it from its first backup on.
         "Backup missing" = {
           datasource = "stackdriver"
-          expr       = "(sum by (job_name) (increase(run_googleapis_com:job_completed_execution_count{result=\"succeeded\", job_name=~\".+-backup\"}[14d])) > 0) unless (sum by (job_name) (increase(run_googleapis_com:job_completed_execution_count{result=\"succeeded\", job_name=~\".+-backup\"}[26h])) > 0)"
+          expr       = "(sum by (job_name) (increase(run_googleapis_com:job_completed_execution_count{result=\"succeeded\", job_name=~\".+-backup\", job_name!=\"hawkeye-backup\"}[14d])) > 0) unless (sum by (job_name) (increase(run_googleapis_com:job_completed_execution_count{result=\"succeeded\", job_name=~\".+-backup\"}[26h])) > 0)"
           summary    = "No {{ $labels.job_name }} succeeded for 26 hours. Backups are deleted after 7 days."
+        }
+        # Once a week: see `var.apps` in infra/cloud.
+        "Weekly backup missing" = {
+          datasource = "stackdriver"
+          expr       = "(sum by (job_name) (increase(run_googleapis_com:job_completed_execution_count{result=\"succeeded\", job_name=\"hawkeye-backup\"}[21d])) > 0) unless (sum by (job_name) (increase(run_googleapis_com:job_completed_execution_count{result=\"succeeded\", job_name=\"hawkeye-backup\"}[8d])) > 0)"
+          summary    = "No {{ $labels.job_name }} succeeded for 8 days. Its backups are deleted after 28 days."
         }
         "Service memory" = {
           datasource = "stackdriver"

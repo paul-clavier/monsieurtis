@@ -1,4 +1,4 @@
-# A dump of every database, each night, in the app's bucket. Neon's free plan
+# A dump of every database, each night by default, in the app's bucket. Neon's free plan
 # can only go back 6 hours, and only while the account exists.
 
 locals {
@@ -72,7 +72,7 @@ resource "google_cloud_scheduler_job" "backup" {
 
   name      = "${var.app}-backup"
   region    = var.region
-  schedule  = "0 3 * * *"
+  schedule  = var.backup_schedule
   time_zone = "Etc/UTC"
 
   http_target {
@@ -94,7 +94,7 @@ resource "cloudflare_r2_bucket_lifecycle" "backup" {
     enabled    = true
     conditions = { prefix = "dbBackup/" }
     delete_objects_transition = {
-      condition = { type = "Age", max_age = 7 * 24 * 3600 }
+      condition = { type = "Age", max_age = var.backup_days * 24 * 3600 }
     }
   }]
 }
