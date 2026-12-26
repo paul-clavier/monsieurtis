@@ -72,3 +72,18 @@ export const screentone = (
     pen.fillStyle = INK;
     pen.fill(dots);
 };
+
+/** A strip along a line, with its width at each point. */
+export const ribbon = (
+    line: readonly Point[],
+    width: (i: number) => number,
+): Point[] => {
+    const side = (way: number) =>
+        line.map(([x, y], i): Point => {
+            const [ax, ay] = line[i - 1] ?? [x, y];
+            const [bx, by] = line[i + 1] ?? [x, y];
+            const long = Math.hypot(bx - ax, by - ay) / (way * width(i) * 0.5);
+            return [x - (by - ay) / long, y + (bx - ax) / long];
+        });
+    return smooth([...side(1), ...side(-1).reverse()]);
+};

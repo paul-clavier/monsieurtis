@@ -140,22 +140,39 @@ const parseLoosely = (html: string): PrintedArticle[] => {
     return articles;
 };
 
-/** Null if the Assemblée doesn't publish it. */
-export const fetchBill = async (
+const readBill = async (
     id: string,
+    days?: number,
 ): Promise<PrintedArticle[] | null> => {
-    const html = await cached(`texts/${id}.html`, async () => {
-        const page = await get(`${AN}/opendata/${id}.html`);
-        // The numbers in the margin are pictures: nine tenths of the page.
-        return (
-            page &&
-            Buffer.from(
-                page.toString("utf8").replace(/src="data:[^"]*"/g, 'src=""'),
-            )
-        );
-    });
+    const html = await cached(
+        `texts/${id}.html`,
+        async () => {
+            const page = await get(`${AN}/opendata/${id}.html`);
+            // The numbers in the margin are pictures: nine tenths of the page.
+            return (
+                page &&
+                Buffer.from(
+                    page
+                        .toString("utf8")
+                        .replace(/src="data:[^"]*"/g, 'src=""'),
+                )
+            );
+        },
+        days,
+    );
     if (!html) return null;
     const text = html.toString("utf8");
     const articles = parseBill(text);
     return articles.length ? articles : parseLoosely(text);
+};
+
+/**
+ * Null if the Assemblée doesn't publish it. A printed text doesn't change, but
+ * one that has no article yet is asked for again: it often comes days later.
+ */
+export const fetchBill = async (
+    id: string,
+): Promise<PrintedArticle[] | null> => {
+    const articles = await readBill(id);
+    return articles?.length ? articles : readBill(id, 0.5);
 };

@@ -1,4 +1,4 @@
-import { SURFACE_IDS, SURFACES, TYPE_IDS, TYPES } from "@/utils/kinds";
+import { SPLITS, SURFACE_IDS, SURFACES, TYPE_IDS, TYPES } from "@/utils/kinds";
 import type { RankingSearch } from "@/utils/ranking-search";
 import { FIRST_SEASON, seasonDates, seasonOf } from "@/utils/ranking-search";
 import { useEffect, useState } from "react";
@@ -82,15 +82,15 @@ export const RankingFilters = ({ search, onChange }: RankingFiltersProps) => {
                         value={by}
                         onChange={({ target }) =>
                             onChange({
-                                by:
-                                    target.value === "surface"
-                                        ? "surface"
-                                        : undefined,
+                                by: SPLITS.find(
+                                    (split) => split === target.value,
+                                ),
                             })
                         }
                     >
-                        <option value="type">type</option>
-                        <option value="surface">surface</option>
+                        {SPLITS.map((split) => (
+                            <option key={split}>{split}</option>
+                        ))}
                     </select>
                 </label>
             </div>

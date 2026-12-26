@@ -1,5 +1,5 @@
 import { formatPoints } from "@/utils/format";
-import { partsOf } from "@/utils/kinds";
+import { legendOf, partsOf } from "@/utils/kinds";
 import type { RankingSearch } from "@/utils/ranking-search";
 import type {
     Ranking,
@@ -20,9 +20,10 @@ export const RankingTable = ({ ranking, search }: RankingTableProps) => {
     const [openId, setOpenId] = useState<number | null>(null);
     const isFiltered = !!search.types?.length || !!search.surfaces?.length;
     const isLive = ranking.live !== null;
+    const { by = "type" } = search;
     const rows = ranking.rows.map((row) => ({
         row,
-        parts: partsOf(row.splits, search.by ?? "type"),
+        parts: partsOf(row.splits, by),
     }));
     const max = Math.max(
         1,
@@ -32,6 +33,27 @@ export const RankingTable = ({ ranking, search }: RankingTableProps) => {
     );
     return (
         <TooltipProvider>
+            {/* For the others, the filters are the legend. */}
+            {by === "tournament" && (
+                <ul
+                    aria-label="Colours"
+                    className="flex flex-wrap gap-x-4 gap-y-1.5 pb-4 text-xs"
+                >
+                    {legendOf(
+                        rows.map(({ parts }) => parts),
+                        by,
+                    ).map(({ id, label, color }) => (
+                        <li key={id} className="flex items-center gap-1.5">
+                            <span
+                                aria-hidden
+                                className="size-2.5 rounded-[3px]"
+                                style={{ background: color }}
+                            />
+                            {label}
+                        </li>
+                    ))}
+                </ul>
+            )}
             <table className="w-full text-sm">
                 <thead className="border-b text-left text-xs text-muted-foreground">
                     <tr>

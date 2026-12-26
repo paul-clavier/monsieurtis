@@ -1,6 +1,6 @@
 import { playerRankingQuery } from "@/api/rankings";
 import { formatDate, formatPoints, formatRound } from "@/utils/format";
-import { SURFACES, typeOf, TYPES } from "@/utils/kinds";
+import { eventColor, SURFACES, typeOf, TYPES } from "@/utils/kinds";
 import type { RankingSearch } from "@/utils/ranking-search";
 import type { PlayerResult } from "@monsieurtis/hawkeye-interfaces/domain/ranking.entity";
 import { useQuery } from "@tanstack/react-query";
@@ -47,6 +47,7 @@ export const PlayerBreakdown = ({ playerId, search }: PlayerBreakdownProps) => {
                             key={result.tournamentId}
                             result={result}
                             isLive={isLive}
+                            hasColor={search.by === "tournament"}
                         />
                     ))}
                 </tbody>
@@ -67,6 +68,7 @@ export const PlayerBreakdown = ({ playerId, search }: PlayerBreakdownProps) => {
                                 key={result.tournamentId}
                                 result={result}
                                 isLive={isLive}
+                                hasColor={search.by === "tournament"}
                             />
                         ))}
                     </tbody>
@@ -86,16 +88,38 @@ export const PlayerBreakdown = ({ playerId, search }: PlayerBreakdownProps) => {
 const Result = ({
     result,
     isLive,
+    hasColor,
 }: {
     result: PlayerResult;
     isLive: boolean;
+    /** That of the tournament in the bar. */
+    hasColor: boolean;
 }) => (
     <tr className="border-t border-border/60">
         <td className="py-1.5 pr-4">
-            {result.name}
-            {result.label && (
-                <span className="text-muted-foreground"> {result.label}</span>
-            )}
+            <span className="flex items-baseline gap-2">
+                {hasColor && (
+                    <span
+                        aria-hidden
+                        className="size-2.5 shrink-0 rounded-[3px]"
+                        style={{
+                            background: eventColor({
+                                tournament: result.name,
+                                category: result.category,
+                            }),
+                        }}
+                    />
+                )}
+                <span>
+                    {result.name}
+                    {result.label && (
+                        <span className="text-muted-foreground">
+                            {" "}
+                            {result.label}
+                        </span>
+                    )}
+                </span>
+            </span>
         </td>
         <td className="pr-4 whitespace-nowrap">
             {TYPES[typeOf(result.category)].label}
