@@ -20,7 +20,7 @@ import { keepAttachments } from "./attachments";
 import type { Auth } from "./auth";
 import { readDiff, readWorkspace } from "./changes";
 import type { ConnectorHub } from "./connectors/hub";
-import { GOOGLE_CLIENT, MCP_CATALOG } from "./connectors/mcp";
+import { GOOGLE_CLIENT } from "./connectors/mcp";
 import type { KeyAccount } from "./key-account";
 import { checkKey, MODAL_TOKEN } from "./keys";
 import type { OpenRouterAccount } from "./openrouter-account";
@@ -413,8 +413,8 @@ export const createApi = (app: {
         },
 
         listConnectors: async () => hub.list(),
-        listCatalog: () => MCP_CATALOG,
         addMcpConnector: (input) => {
+            hub.checkName(input.name);
             if (input.config.transport === "http") {
                 const url = new URL(input.config.url);
                 const local = ["localhost", "127.0.0.1"].includes(url.hostname);
@@ -425,7 +425,10 @@ export const createApi = (app: {
         },
         hasGoogleClient: () => hub.mcp.hasGoogleClient(),
         listRepositories: (id) => hub.cli.repositories(id),
-        addCliConnector: (input) => hub.cli.addCustom(input),
+        addCliConnector: (input) => {
+            hub.checkName(input.name);
+            return hub.cli.addCustom(input);
+        },
         startGithubSignIn: () => hub.cli.startGithub(),
         finishGithubSignIn: () => hub.cli.finishGithub(),
         cancelGithubSignIn: () => hub.cli.cancelGithub(),
@@ -439,9 +442,13 @@ export const createApi = (app: {
             return readFile(file, "utf8");
         },
         listKubeContexts: (kubeconfig) => hub.cli.listContexts(kubeconfig),
-        addKubernetesConnector: (input) => hub.cli.addKubernetes(input),
+        addKubernetesConnector: async (input) => {
+            hub.checkName(input.name.trim() || input.context);
+            return hub.cli.addKubernetes(input);
+        },
         connectConnector: (id) => hub.mcp.reconnect(id),
         cancelConnect: (id) => hub.mcp.cancelSignIn(id),
+        renameConnector: (id, name) => hub.rename(id, name),
         removeConnector: (id) => hub.remove(id),
 
         attachBrowser: (id, page) => app.desktop.browser?.attach(id, page),

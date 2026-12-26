@@ -4,6 +4,7 @@
  * alone, for the time of a call. Nothing comes from this computer's logins.
  */
 import { repositoryName } from "#shared/access";
+import { providerOfBinary } from "#shared/connector-providers";
 import type {
     AccessKind,
     Connector,
@@ -541,7 +542,7 @@ export class CliConnectors {
             id: stored.id,
             type: "cli",
             kind,
-            name: access.kind === "github" ? "GitHub" : stored.name,
+            name: stored.name,
             description: binaries.join(", "),
             tools: commands.map(({ commands: _, ...tool }) => tool),
             status: !failure
@@ -557,6 +558,16 @@ export class CliConnectors {
                       ? new URL(access.server).host
                       : access.binary),
             removable: true,
+            provider:
+                access.kind === "custom"
+                    ? (providerOfBinary(access.binary)?.id ?? null)
+                    : access.kind,
+            account:
+                access.kind === "github"
+                    ? access.login
+                    : access.kind === "kubernetes"
+                      ? new URL(access.server).host
+                      : null,
         };
         const about =
             access.kind === "github"

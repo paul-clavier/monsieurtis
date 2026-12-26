@@ -347,3 +347,22 @@ it("never asks in Auto, and still refuses what is off or protected", async () =>
     );
     expect(ask).not.toHaveBeenCalled();
 });
+
+it("gives each connector its own name", () => {
+    const { hub, store } = setUp();
+    const add = (name: string) =>
+        store.addConnector({
+            type: "mcp",
+            name,
+            config: { transport: "http", url: "https://mcp.notion.com/mcp" },
+        });
+    const id = add("Notion");
+    add("Notion Perso");
+    expect(() => hub.checkName("notion ")).toThrow("named Notion:");
+    expect(() => hub.rename(id, "Notion perso")).toThrow("another name");
+    hub.rename(id, " Notion Work ");
+    expect(hub.list().find((c) => c.id === id)).toMatchObject({
+        name: "Notion Work",
+        provider: "notion",
+    });
+});
