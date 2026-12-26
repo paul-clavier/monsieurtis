@@ -1,9 +1,10 @@
-# The part of Kuma that runs here: its gateway (webhooks, and the clock of the
-# routines) and its site. The app itself is on its users' computers.
+# The part of Kuma that runs here: its gateway (webhooks, the clock of the
+# routines, and the encrypted sessions of its users) and its site. The app
+# itself is on its users' computers.
 
 locals {
   account  = "kuma-app@${var.project_id}.iam.gserviceaccount.com"
-  requests = ["/webhooks/*", "/routines/*", "/servers/*"]
+  requests = ["/webhooks/*", "/routines/*", "/servers/*", "/sessions", "/sessions/*"]
 }
 
 module "gateway" {
@@ -14,11 +15,15 @@ module "gateway" {
   image         = "kuma-gateway:${var.image_tag}"
   migrate_image = "kuma-migrate:${var.image_tag}"
   health_path   = "/healthz"
-  secrets       = ["DATABASE_URL"]
+  secrets       = ["DATABASE_URL", "S3_ACCESS_KEY_ID", "S3_SECRET_ACCESS_KEY"]
   env = {
-    # Who may link a server to their account.
-    OIDC_ISSUER_URL = "https://oauth.monsieurtis.com"
-    OIDC_CLIENT_ID  = "kuma"
+    # Who may link a server to their account, and upload sessions.
+    OIDC_ISSUER_URL     = "https://oauth.monsieurtis.com"
+    OIDC_CLIENT_ID      = "kuma"
+    S3_ENDPOINT         = "https://${var.cloudflare_account_id}.r2.cloudflarestorage.com"
+    S3_REGION           = "auto"
+    S3_BUCKET           = "kuma"
+    S3_FORCE_PATH_STYLE = "true"
     # See `@monsieurtis/task-queue`.
     TASK_QUEUE_URL = "cloudtasks://${var.project_id}/${var.region}/${google_cloud_tasks_queue.gateway.name}?${join("&", [
       "target=${urlencode(local.url)}",

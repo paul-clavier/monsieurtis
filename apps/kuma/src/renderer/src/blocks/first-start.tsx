@@ -3,11 +3,14 @@ import type { Provider } from "#shared/models";
 import { PROVIDER_NAMES, PROVIDERS } from "#shared/models";
 import { Button } from "@monsieurtis/ui/components/button";
 import { Spinner } from "@monsieurtis/ui/components/spinner";
+import { useState } from "react";
 import { ChatGptLogo } from "./chatgpt";
+import { KeyDialog } from "./keys";
 
 /** Before anything can answer: the one thing to do, and its other ways. */
 export const FirstStart = () => {
     const { data: state } = useApi("getState");
+    const [adding, setAdding] = useState<"gemini" | "groq" | null>(null);
     if (!state) return null;
     const waiting = PROVIDERS.find(
         (p) => state.accounts[p].status === "waiting",
@@ -59,6 +62,20 @@ export const FirstStart = () => {
                         >
                             Use my Claude plan
                         </Button>
+                        <Button
+                            size="sm"
+                            variant="ghost"
+                            onClick={() => setAdding("gemini")}
+                        >
+                            Use my Gemini key
+                        </Button>
+                        <Button
+                            size="sm"
+                            variant="ghost"
+                            onClick={() => setAdding("groq")}
+                        >
+                            Use my Groq key
+                        </Button>
                     </div>
                 </>
             )}
@@ -67,6 +84,7 @@ export const FirstStart = () => {
                     {error}
                 </p>
             )}
+            <KeyDialog name={adding} onClose={() => setAdding(null)} />
         </section>
     );
 };

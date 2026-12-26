@@ -1,6 +1,8 @@
 import type { Provider } from "#shared/models";
 import { PROVIDER_NAMES } from "#shared/models";
 import type { Account, Model } from "#shared/types";
+import type { AccountUsage } from "#shared/usage";
+import { NO_USAGE } from "#shared/usage";
 import { listenForRedirect, SignInCancelled } from "./loopback";
 import type { Store } from "./store";
 
@@ -12,6 +14,7 @@ export interface PiModel {
     name: string;
     reasoning: boolean;
     thinkingLevelMap?: Record<string, string | null | undefined>;
+    compat?: Record<string, unknown>;
     input: ("text" | "image")[];
     contextWindow: number;
     maxTokens: number;
@@ -47,6 +50,8 @@ export interface ModelAccount {
     models: () => Promise<Model[]>;
     /** The model to use when none was chosen. */
     firstModel: () => string;
+    /** What the provider says was used, of this model or of all. */
+    usage: (model: string | null) => Promise<AccountUsage>;
 }
 
 /** Where a sign-in goes, and what to do once the browser is back. */
@@ -59,7 +64,7 @@ export interface SignIn {
 }
 
 /**
- * An account whose models Kuma runs, signed in to in the browser. Its secret is
+ * An account whose models Kuma runs, most signed in to in the browser. Its secret is
  * kept under the provider's name, and the last list of models too, for Pi to
  * know them before the next one is there.
  */
@@ -84,6 +89,11 @@ export abstract class ProviderAccount implements ModelAccount {
     /** For a secret that was obtained but won't be used. */
     protected discard(_secret: string): Promise<void> {
         return Promise.resolve();
+    }
+
+    /** Most say nothing. */
+    usage(_model: string | null): Promise<AccountUsage> {
+        return Promise.resolve(NO_USAGE);
     }
 
     state(): Account {
@@ -159,7 +169,7 @@ export abstract class ProviderAccount implements ModelAccount {
         return `${this.provider}-models`;
     }
 
-    private keep(models: PiModel[]) {
+    protected keep(models: PiModel[]) {
         if (models.length === 0) return;
         this.options.store.setSetting(this.listKey, JSON.stringify(models));
         this.listedAt = Date.now();

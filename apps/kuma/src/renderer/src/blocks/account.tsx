@@ -35,7 +35,7 @@ export const SignInRow = ({ name }: { name: string }) => (
     <Rows>
         <Row
             name={name}
-            detail="Routines and webhooks need an account. The rest of Kuma doesn't"
+            detail="Routines, webhooks and uploads of sessions need an account. The rest of Kuma doesn't"
         >
             <Button size="sm" onClick={() => void act("signIn")}>
                 Sign in

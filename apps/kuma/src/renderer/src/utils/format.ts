@@ -19,6 +19,33 @@ export const dateTime = (time: number): string =>
         minute: "2-digit",
     });
 
+/** "in 3 h 20 min", or the day once it is further. */
+export const resetTime = (time: number, now = Date.now()): string => {
+    const minutes = Math.ceil((time - now) / 60_000);
+    if (minutes <= 1) return "in a minute";
+    if (minutes < 60) return `in ${minutes} min`;
+    if (minutes < 60 * 24) {
+        const rest = minutes % 60;
+        return `in ${Math.floor(minutes / 60)} h${rest ? ` ${rest} min` : ""}`;
+    }
+    return new Date(time).toLocaleString(undefined, {
+        weekday: "short",
+        hour: "2-digit",
+        minute: "2-digit",
+    });
+};
+
+const TOKENS = new Intl.NumberFormat("en", {
+    notation: "compact",
+    maximumFractionDigits: 1,
+});
+
+export const tokens = (count: number): string => TOKENS.format(count);
+
+/** In dollars. What is less than a cent isn't nothing. */
+export const dollars = (amount: number): string =>
+    amount > 0 && amount < 0.01 ? "< $0.01" : `$${amount.toFixed(2)}`;
+
 /** The last folder of a path. */
 export const folderName = (path: string): string =>
     path.split(/[/\\]/).filter(Boolean).at(-1) ?? path;
@@ -141,12 +168,20 @@ export { DAYS };
 
 export const PLAN_LIMIT = "ChatGPT usage limit reached";
 
-/** OpenAI's codes for a ChatGPT plan, wherever they are in an error. */
+/** The providers' codes for a plan or a key, wherever they are in an error. */
 const PLAN_ERRORS: [RegExp, string][] = [
     [/subscription_sharing_\w*usage_limit_exceeded/, PLAN_LIMIT],
     [
         /subscription_sharing_user_not_eligible/,
         "This ChatGPT account can't be used in other apps",
+    ],
+    [
+        /RESOURCE_EXHAUSTED/,
+        "Gemini limit reached for this model: try later, or another model",
+    ],
+    [
+        /Request too large for model .*\(TPM\)/s,
+        "This session is too long for your Groq plan: use another model",
     ],
 ];
 

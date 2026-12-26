@@ -19,6 +19,7 @@ import { useNavigation } from "#/hooks/navigation";
 import { Page } from "#/layouts/page";
 import { dateTime, describeCron } from "#/utils/format";
 import { copyAddress, inputOf } from "#/utils/triggers";
+import { DEFAULT_PROFILE } from "#shared/mentions";
 import { nextTime } from "#shared/schedule";
 import type { Trigger, TriggerInput } from "#shared/types";
 import { Button } from "@monsieurtis/ui/components/button";
@@ -47,7 +48,7 @@ const newTrigger = (kind: Trigger["kind"], remote: boolean): TriggerInput => ({
     name: "",
     prompt: "",
     folder: null,
-    profileId: "default",
+    profileId: DEFAULT_PROFILE,
     enabled: true,
     remote,
     cron: kind === "routine" ? "0 9 * * *" : null,
