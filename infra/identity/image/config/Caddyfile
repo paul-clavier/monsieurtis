@@ -40,6 +40,17 @@
 		import app 127.0.0.1:4444
 	}
 
+	# These may write an email, which Kratos only sends after it answered. The
+	# platform can pause us as soon as the visitor has the answer, so Crocus asks
+	# Kratos for them, and keeps the answer until the email is gone.
+	@emails {
+		header X-Edge-Host login.monsieurtis.com
+		path /self-service/registration /self-service/recovery /self-service/verification /self-service/settings /self-service/methods/oidc/callback/*
+	}
+	handle @emails {
+		import app 127.0.0.1:3000
+	}
+
 	@kratos {
 		header X-Edge-Host login.monsieurtis.com
 		path /self-service/* /sessions /sessions/* /.well-known/* /schemas /schemas/* /health/*

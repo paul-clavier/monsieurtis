@@ -85,12 +85,12 @@ locals {
           expr       = "histogram_quantile(0.99, sum by (service_name, container_name, le) (increase(run_googleapis_com:container_memory_utilizations_bucket{${local.run_service}}[25m]))) > 0.9"
           summary    = "{{ $labels.service_name }} uses more than 90% of its memory: it is stopped at 100%."
         }
-        # The sign-in is paid by the second it is up, whatever it does: 240,000
-        # a month are free, with its one CPU. The other services are far from it.
+        # Paid by the second it starts or answers: 180,000 a month are free, with
+        # its one CPU. The other services are far from it.
         "Free tier: sign-in" = {
           datasource = "stackdriver"
-          expr       = "sum by (service_name) (increase(run_googleapis_com:container_billable_instance_time{${local.run_service}, service_name=\"identity\"}[30d])) > 180000"
-          summary    = "The sign-in was up for more than 50 hours in 30 days. After 66 in a month, Google charges for it. Is something calling it all the time?"
+          expr       = "sum by (service_name) (increase(run_googleapis_com:container_billable_instance_time{${local.run_service}, service_name=\"identity\"}[30d])) > 135000"
+          summary    = "The sign-in was up for more than 37 hours in 30 days. After 50 in a month, Google charges for it. Is something calling it all the time?"
         }
       }
     }
