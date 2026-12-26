@@ -106,6 +106,8 @@ variable "apps" {
       databases = { kuma = "DATABASE_URL" }
       bucket    = true
     }
+    # The MCP gateway: it keeps nothing.
+    tis = {}
   }
   validation {
     condition     = alltrue([for app in keys(var.apps) : can(regex("^[a-z][a-z0-9-]{2,20}$", app))])

@@ -1,6 +1,8 @@
 import {
     CanActivate,
     ExecutionContext,
+    ForbiddenException,
+    HttpStatus,
     Inject,
     Injectable,
     Logger,
@@ -14,11 +16,15 @@ import {
 } from "@monsieurtis/ory";
 
 import {
-    ACCEPT_CLIENTS_KEY,
     REQUIRE_AUTH_KEY,
+    REQUIRE_ROLE_KEY,
+    REQUIRE_SCOPE_KEY,
     type AuthenticatedRequest,
 } from "./auth.decorators";
-import { ACCESS_TOKEN_VERIFIER, DEFAULT_CLIENT_IDS } from "./oidc.tokens";
+import { ACCESS_TOKEN_VERIFIER, APP_ID } from "./oidc.tokens";
+
+const forbidden = (code: string, message: string) =>
+    new ForbiddenException({ statusCode: HttpStatus.FORBIDDEN, code, message });
 
 const BEARER = /^Bearer\s+(\S+)$/i;
 
@@ -27,13 +33,13 @@ const BEARER = /^Bearer\s+(\S+)$/i;
  *
  *   no Authorization header  → anonymous (`request.user` unset), unless the
  *                               route has `@RequireAuth()` → 401
- *   valid bearer token       → `request.user = { sub, clientId, scopes }`,
- *                               if the route accepts that client (the API's
- *                               own, or the ones `@AcceptClients()` names);
- *                               401 otherwise
+ *   valid bearer token       → `request.user = { sub, clientId, scopes }`
  *   malformed/invalid token  → 401, even on public routes: the client must
  *                               refresh or drop its session rather than be
  *                               silently served anonymous data
+ *   user without access to the app (`appId` of the module), or
+ *   token without the scope of `@RequireScope()`, or user without the role of
+ *   `@RequireRole()`         → 403: signing in again as is changes nothing
  */
 @Injectable()
 export class OidcAuthGuard implements CanActivate {
@@ -43,8 +49,8 @@ export class OidcAuthGuard implements CanActivate {
         private readonly reflector: Reflector,
         @Inject(ACCESS_TOKEN_VERIFIER)
         private readonly verify: AccessTokenVerifier,
-        @Inject(DEFAULT_CLIENT_IDS)
-        private readonly defaultClientIds: readonly string[],
+        @Inject(APP_ID)
+        private readonly appId: string | null,
     ) {}
 
     async canActivate(context: ExecutionContext): Promise<boolean> {
@@ -77,23 +83,36 @@ export class OidcAuthGuard implements CanActivate {
             }
         }
 
-        const accepted =
-            this.reflector.getAllAndOverride<string[] | undefined>(
-                ACCEPT_CLIENTS_KEY,
-                [context.getHandler(), context.getClass()],
-            ) ?? this.defaultClientIds;
-        if (request.user && !accepted.includes(request.user.clientId)) {
-            throw new UnauthorizedException(
-                "This token is not valid for this endpoint",
+        const need = <T>(key: string) =>
+            this.reflector.getAllAndOverride<T | undefined>(key, [
+                context.getHandler(),
+                context.getClass(),
+            ]);
+        if (!request.user) {
+            if (need<boolean>(REQUIRE_AUTH_KEY)) {
+                throw new UnauthorizedException("Sign in required");
+            }
+            return true;
+        }
+        const roles = this.appId
+            ? request.user.apps.get(this.appId)
+            : undefined;
+        if (this.appId && !roles) {
+            throw forbidden(
+                "AppAccessRequired",
+                `Your account has no access to ${this.appId}`,
             );
         }
-
-        const required = this.reflector.getAllAndOverride<boolean | undefined>(
-            REQUIRE_AUTH_KEY,
-            [context.getHandler(), context.getClass()],
-        );
-        if (required && !request.user) {
-            throw new UnauthorizedException("Sign in required");
+        const scope = need<string>(REQUIRE_SCOPE_KEY);
+        if (scope && !request.user.scopes.includes(scope)) {
+            throw forbidden(
+                "InsufficientScope",
+                `This needs the permission ${scope}, which this sign-in didn't get`,
+            );
+        }
+        const role = need<string>(REQUIRE_ROLE_KEY);
+        if (role && !roles?.includes(role)) {
+            throw forbidden("RoleRequired", `This needs the role ${role}`);
         }
         return true;
     }

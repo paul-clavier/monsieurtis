@@ -27,6 +27,14 @@ run "plan" {
   }
 }
 
+run "refuses_an_admin_without_access" {
+  command = plan
+  variables {
+    user_groups = { cooks = { apps = ["kuma"], admin_of = ["linlin"] } }
+  }
+  expect_failures = [google_cloud_run_v2_job.setup]
+}
+
 run "refuses_a_group_for_an_unknown_app" {
   command = plan
   variables {

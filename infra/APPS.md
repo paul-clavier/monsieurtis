@@ -80,6 +80,14 @@ Each step is a pull request to `main`, then one from `main` to the branch that d
 - [ ] `infra/tests/plan.tftest.hcl`, and the root in the matrix of `tofu-ci.yml`
 - [ ] `.github/workflows/<app>-cd.yml`: copy that of the same app
 - [ ] protect the branch `app_<app>_main`, and let it use the `production` environment
+
+### 4. apps/tis, if its API is for the CLI and the AIs too (`app_tis_main`)
+
+- [ ] the spec at `/api/openapi.json`, and in `apps/<app>/interfaces/openapi.json`: see
+      `apps/tis/README.md`
+- [ ] its scopes (`<app>:read`, `<app>:write`) in `tis-mcp` and `tis-cli`, in infra/identity
+- [ ] the app in `var.apps` of `apps/tis/infra`, and in `apps/tis/cli/fern/sdk-config.yml`
+- [ ] the job `cli` in `.github/workflows/<app>-cd.yml`: copy that of `linlin`
 ```
 
 ## Later

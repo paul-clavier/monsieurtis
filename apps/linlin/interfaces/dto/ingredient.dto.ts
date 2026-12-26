@@ -36,10 +36,14 @@ const IngredientLabelFr = z
     .nullable();
 
 export const IngredientCreate = z.object({
-    name: IngredientSlug,
-    label: IngredientLabel,
-    labelFr: IngredientLabelFr.default(null),
-    defaultUnit: IngredientUnit.nullable().default(null),
+    name: IngredientSlug.describe("Unique name in the catalog, as a slug."),
+    label: IngredientLabel.describe("English name, as shown."),
+    labelFr: IngredientLabelFr.default(null).describe(
+        "French name. Without one, the English name is shown.",
+    ),
+    defaultUnit: IngredientUnit.nullable()
+        .default(null)
+        .describe("Unit suggested when the ingredient is added to a setup."),
     tagNames: z.array(TagName).default([]),
 });
 
@@ -56,6 +60,25 @@ export const IngredientFilters = z.object({
     search: z.string().min(1),
 });
 
+/** Body of `POST /ingredients/match`. */
+export const IngredientMatchBody = z.object({
+    names: z
+        .array(z.string().trim().min(1).max(200))
+        .min(1)
+        .max(100)
+        .describe(
+            "Ingredient names as a recipe writes them, in English or French.",
+        ),
+    limit: z
+        .number()
+        .int()
+        .min(1)
+        .max(10)
+        .default(5)
+        .describe("How many candidates to return for each name."),
+});
+
+export type IngredientMatchBodyDTO = z.infer<typeof IngredientMatchBody>;
 export type IngredientCreateDTO = z.infer<typeof IngredientCreate>;
 export type IngredientCreateInput = z.input<typeof IngredientCreate>;
 export type IngredientUpdateDTO = z.infer<typeof IngredientUpdate>;

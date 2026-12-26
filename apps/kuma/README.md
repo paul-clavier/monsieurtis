@@ -204,6 +204,13 @@ What to keep true when changing it:
   asking: they may hold private things, and a page or a webhook could want them. Those of
   the server are only seen from the server.
 
+A connector is an account at a provider, with the name the user gave it: there can be
+several of the same provider, for different profiles. Providers are in
+`shared/connector-providers.ts`, with only MCP servers that let any app register. Kuma
+shows whose account it is when the sign-in or a tool of the server says it
+(`readAccount` in `connectors/mcp.ts`). Two can't have the same name: their tools and their
+`@` are made of it. Logos are those of `simple-icons`.
+
 Apps sign in through the browser, one at a time. Google's need an OAuth client of
 one's own (a "Desktop app" client), asked for once, in Connectors. They answer without a sign-in
 until a tool is called, so Kuma signs in before connecting to them.

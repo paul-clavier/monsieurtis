@@ -43,18 +43,16 @@ export const S3_FORCE_PATH_STYLE = process.env.S3_FORCE_PATH_STYLE === "true";
 // stay relative to this prefix.
 export const S3_PHOTOS_PREFIX = process.env.S3_PHOTOS_PREFIX ?? "";
 
-// Auth — the API is a resource server for the `linlin` Hydra client (the
-// SPA, on every REST route) and `linlin-mcp` (MCP clients such as a claude.ai
-// connector or Claude Code, on `/api/mcp` only).
+// Auth — the API is a resource server for the site (`linlin`), the MCP gateway
+// (`tis-mcp`) and the `tis` CLI (`tis-cli`).
+export const APP_ID = "linlin";
 export const OIDC_ISSUER_URL =
     process.env.OIDC_ISSUER_URL ?? "https://oauth.monsieurtis.com";
-export const OIDC_CLIENT_ID = process.env.OIDC_CLIENT_ID ?? "linlin";
-export const OIDC_MCP_CLIENT_ID =
-    process.env.OIDC_MCP_CLIENT_ID ?? "linlin-mcp";
+export const OIDC_CLIENT_IDS = (
+    process.env.OIDC_CLIENT_IDS ?? "linlin,tis-mcp,tis-cli"
+).split(",");
 
-/** Public origin of the API, as MCP clients reach it. */
+/** Public origin of the API. */
 export const PUBLIC_URL = (
     process.env.PUBLIC_URL ?? "https://linlin.monsieurtis.com"
 ).replace(/\/+$/, "");
-/** Where setups are shown in the SPA. */
-export const CLIENT_SETUP_URL = (id: string) => `${PUBLIC_URL}/setups/${id}`;

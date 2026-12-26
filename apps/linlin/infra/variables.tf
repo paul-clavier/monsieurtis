@@ -25,3 +25,13 @@ variable "cloudflare_zone_id" {
   type        = string
 }
 
+
+variable "docs_domain" {
+  description = <<-EOT
+    The two TXT records that Fern's dashboard gives for docs-linlin.monsieurtis.com
+    (Settings → Domains). They aren't secret. Without them, the name points
+    nowhere: a name that points at Fern before it is ours there could be taken.
+  EOT
+  type        = object({ ownership = string, certificate = string })
+  default     = null
+}

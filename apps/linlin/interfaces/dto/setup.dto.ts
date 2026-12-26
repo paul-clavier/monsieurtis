@@ -17,7 +17,9 @@ export interface SetupIngredientDTO {
 }
 
 export const SetupIngredientCreate = z.object({
-    ingredientId: z.uuid("Pick an ingredient"),
+    ingredientId: z
+        .uuid("Pick an ingredient")
+        .describe("Id of an ingredient of the catalog."),
     quantity: z.number("Enter a quantity").positive("Must be more than zero"),
     unit: IngredientUnit,
 });
@@ -111,7 +113,7 @@ export const SetupRecipeBlock = z.object({
     subSetupId: z.uuid("Pick a setup"),
 });
 
-const SetupNewRecipeBlock = z.object({
+export const SetupNewRecipeBlock = z.object({
     kind: z.literal("newSetup"),
     get setup(): z.ZodType<SetupCreateDTO, SetupCreateInput> {
         return SetupCreate;
@@ -145,27 +147,54 @@ export const SetupCreate = z.object({
         .regex(
             /^[a-z0-9]+(-[a-z0-9]+)*$/,
             "Lowercase letters, digits and dashes",
-        ),
-    label: z.string().trim().min(1, "Give your setup a title"),
+        )
+        .describe("Unique name of the setup, as a slug."),
+    label: z
+        .string()
+        .trim()
+        .min(1, "Give your setup a title")
+        .describe("Title, as shown."),
     cookingDuration: z
         .number("Enter a duration")
         .int()
-        .min(0, "A duration cannot be negative"),
+        .min(0, "A duration cannot be negative")
+        .describe("Hands-on time, in minutes."),
     heatingDuration: z
         .number("Enter a duration")
         .int()
-        .min(0, "A duration cannot be negative"),
+        .min(0, "A duration cannot be negative")
+        .describe("Time on the heat (oven, stove…), in minutes."),
     // Optional, no default: a PATCH that leaves it out must keep it.
     restDuration: z
         .number("Enter a duration")
         .int()
         .min(0, "A duration cannot be negative")
-        .optional(),
-    capacity: z.number().int().min(1, "Serves at least one").nullable(),
-    isPublic: z.boolean().optional(),
-    isRoot: z.boolean().optional(),
-    sourceUrl: SourceUrl.nullable().optional(),
-    tagNames: z.array(TagName),
+        .optional()
+        .describe("Waiting time (resting, chilling…), in minutes."),
+    capacity: z
+        .number()
+        .int()
+        .min(1, "Serves at least one")
+        .nullable()
+        .describe("How many people it serves, if that makes sense."),
+    isPublic: z
+        .boolean()
+        .optional()
+        .describe(
+            "Readable by everyone, even signed out. Private by default. A new sub-setup takes the visibility of its parent.",
+        ),
+    isRoot: z
+        .boolean()
+        .optional()
+        .describe(
+            "A dish of its own, rather than a part only used in other setups. True by default, false for a new sub-setup.",
+        ),
+    sourceUrl: SourceUrl.nullable()
+        .optional()
+        .describe("Link to where the recipe comes from."),
+    tagNames: z
+        .array(TagName)
+        .describe("Tags of the setup. A new name creates the tag."),
     ingredients: SetupIngredients.default([]),
     get blocks(): z.ZodDefault<z.ZodType<SetupBlockDTO[], SetupBlockInput[]>> {
         return SetupBlocks.default([]);
@@ -177,7 +206,12 @@ export const SetupCreate = z.object({
  * sub-setups (at any depth) are private, publish them too instead of failing
  * with `SetupHasPrivateDescendants`. Only works if the viewer owns them all.
  */
-const PublishDescendants = z.boolean().default(false);
+const PublishDescendants = z
+    .boolean()
+    .default(false)
+    .describe(
+        "When the setup is public, also publish its private sub-setups instead of failing. You must own them all.",
+    );
 
 /** Body of `POST /setups`. */
 export const SetupCreateBody = SetupCreate.extend({

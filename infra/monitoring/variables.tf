@@ -51,3 +51,9 @@ variable "uptime_checks" {
     error_message = "More than 10 checks would leave the Grafana Cloud free tier (100k executions a month)."
   }
 }
+
+variable "uptime_api_url" {
+  description = "Address of the uptime checks' service, for the stack's region: Paris. The provider guesses one that doesn't exist. The others are at https://grafana.com/docs/grafana-cloud/testing/synthetic-monitoring/set-up/set-up-private-probes/"
+  type        = string
+  default     = "https://synthetic-monitoring-api-eu-west-8.aws-eu-west-3-0.grafana.net"
+}

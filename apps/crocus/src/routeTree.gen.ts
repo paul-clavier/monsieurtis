@@ -9,6 +9,7 @@
 // Additionally, you should also exclude this file from your linter and/or formatter to prevent it from being checked or modified.
 
 import { Route as rootRouteImport } from "./routes/__root";
+import { Route as TokenHookRouteImport } from "./routes/token-hook";
 import { Route as RegistrationRouteImport } from "./routes/registration";
 import { Route as RecoveryRouteImport } from "./routes/recovery";
 import { Route as LogoutRouteImport } from "./routes/logout";
@@ -18,6 +19,11 @@ import { Route as DeniedRouteImport } from "./routes/denied";
 import { Route as ConsentRouteImport } from "./routes/consent";
 import { Route as IndexRouteImport } from "./routes/index";
 
+const TokenHookRoute = TokenHookRouteImport.update({
+  id: "/token-hook",
+  path: "/token-hook",
+  getParentRoute: () => rootRouteImport,
+} as any);
 const RegistrationRoute = RegistrationRouteImport.update({
   id: "/registration",
   path: "/registration",
@@ -68,6 +74,7 @@ export interface FileRoutesByFullPath {
   "/logout": typeof LogoutRoute;
   "/recovery": typeof RecoveryRoute;
   "/registration": typeof RegistrationRoute;
+  "/token-hook": typeof TokenHookRoute;
 }
 export interface FileRoutesByTo {
   "/": typeof IndexRoute;
@@ -78,6 +85,7 @@ export interface FileRoutesByTo {
   "/logout": typeof LogoutRoute;
   "/recovery": typeof RecoveryRoute;
   "/registration": typeof RegistrationRoute;
+  "/token-hook": typeof TokenHookRoute;
 }
 export interface FileRoutesById {
   __root__: typeof rootRouteImport;
@@ -89,6 +97,7 @@ export interface FileRoutesById {
   "/logout": typeof LogoutRoute;
   "/recovery": typeof RecoveryRoute;
   "/registration": typeof RegistrationRoute;
+  "/token-hook": typeof TokenHookRoute;
 }
 export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath;
@@ -100,7 +109,8 @@ export interface FileRouteTypes {
     | "/login"
     | "/logout"
     | "/recovery"
-    | "/registration";
+    | "/registration"
+    | "/token-hook";
   fileRoutesByTo: FileRoutesByTo;
   to:
     | "/"
@@ -110,7 +120,8 @@ export interface FileRouteTypes {
     | "/login"
     | "/logout"
     | "/recovery"
-    | "/registration";
+    | "/registration"
+    | "/token-hook";
   id:
     | "__root__"
     | "/"
@@ -120,7 +131,8 @@ export interface FileRouteTypes {
     | "/login"
     | "/logout"
     | "/recovery"
-    | "/registration";
+    | "/registration"
+    | "/token-hook";
   fileRoutesById: FileRoutesById;
 }
 export interface RootRouteChildren {
@@ -132,10 +144,18 @@ export interface RootRouteChildren {
   LogoutRoute: typeof LogoutRoute;
   RecoveryRoute: typeof RecoveryRoute;
   RegistrationRoute: typeof RegistrationRoute;
+  TokenHookRoute: typeof TokenHookRoute;
 }
 
 declare module "@tanstack/react-router" {
   interface FileRoutesByPath {
+    "/token-hook": {
+      id: "/token-hook";
+      path: "/token-hook";
+      fullPath: "/token-hook";
+      preLoaderRoute: typeof TokenHookRouteImport;
+      parentRoute: typeof rootRouteImport;
+    };
     "/registration": {
       id: "/registration";
       path: "/registration";
@@ -204,6 +224,7 @@ const rootRouteChildren: RootRouteChildren = {
   LogoutRoute: LogoutRoute,
   RecoveryRoute: RecoveryRoute,
   RegistrationRoute: RegistrationRoute,
+  TokenHookRoute: TokenHookRoute,
 };
 export const routeTree = rootRouteImport
   ._addFileChildren(rootRouteChildren)
