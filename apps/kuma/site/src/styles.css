@@ -108,6 +108,21 @@ h1 {
     background: var(--ink);
 }
 
+.account,
+.failed {
+    margin: 1rem 0 0;
+}
+
+/* Where the gateway sends back a sign-in that went wrong. */
+.failed {
+    display: none;
+    font-weight: 600;
+}
+
+.failed:target {
+    display: block;
+}
+
 .or {
     margin: 2rem 0 0.5rem;
     font-weight: 500;

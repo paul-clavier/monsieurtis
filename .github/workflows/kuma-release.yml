@@ -1,9 +1,10 @@
 name: kuma-release
 
-# Builds the app for both kinds of Mac and releases it on GitHub, on a push to
-# app_kuma_main that has a new version in apps/kuma/package.json. Kuma's page
-# and its installer download from the repo's latest release: another app that
-# makes releases here has to pass `--latest=false`.
+# Builds the app for both kinds of Mac and puts it in Kuma's bucket, on a push
+# to app_kuma_main that has a new version in apps/kuma/package.json. The gateway
+# gives it from there, to people with access to Kuma: nothing here may leave the
+# app where anyone can take it. This repository is public, and so are its
+# releases and the artifacts of its workflows.
 on:
     push:
         branches:
@@ -18,12 +19,11 @@ concurrency:
     cancel-in-progress: false
 
 jobs:
-    # Runs what the build depends on, so it can't write anything here.
-    build:
+    version:
         if: github.ref == 'refs/heads/app_kuma_main'
-        runs-on: macos-latest
+        runs-on: ubuntu-latest
         outputs:
-            tag: ${{ steps.version.outputs.tag }}
+            version: ${{ steps.version.outputs.version }}
             new: ${{ steps.version.outputs.new }}
         steps:
             - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
@@ -31,58 +31,141 @@ jobs:
                   persist-credentials: false
 
             - id: version
-              env:
-                  GH_TOKEN: ${{ github.token }}
               run: |
                   version="$(jq -r .version apps/kuma/package.json)"
                   [[ "$version" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]
-                  tag="kuma-v$version"
-                  echo "tag=$tag" >> "$GITHUB_OUTPUT"
-                  if gh release view "$tag" >/dev/null 2>&1; then
-                    echo "::notice::$tag is released already: raise the version in apps/kuma/package.json to release again"
+                  echo "version=$version" >> "$GITHUB_OUTPUT"
+                  tags="$(git ls-remote --tags "$GITHUB_SERVER_URL/$GITHUB_REPOSITORY" "refs/tags/kuma-v$version")"
+                  if [ -n "$tags" ]; then
+                    echo "::notice::$version is released already: raise the version in apps/kuma/package.json to release again"
                   else
                     echo "new=true" >> "$GITHUB_OUTPUT"
                   fi
 
-            - if: steps.version.outputs.new
-              uses: ./.github/actions/setup-bun
+    # Runs what the build depends on, so it gets no secret and can't write
+    # anything here. What it made is encrypted for the job below.
+    build:
+        needs: [version]
+        if: needs.version.outputs.new
+        runs-on: macos-latest
+        timeout-minutes: 40
+        steps:
+            - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+              with:
+                  persist-credentials: false
 
-            - if: steps.version.outputs.new
-              run: bun run --filter kuma package arm64 x64
+            - uses: ./.github/actions/setup-bun
 
-            - if: steps.version.outputs.new
-              uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+            - run: bun run --filter kuma package arm64 x64
+
+            - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4
+              with:
+                  name: release-key
+                  path: key
+
+            - name: Encrypt it
+              run: |
+                  mkdir sealed
+                  openssl rand -hex 32 > password
+                  openssl pkeyutl -encrypt -pubin -inkey key/public.pem \
+                      -pkeyopt rsa_padding_mode:oaep -in password -out sealed/password
+                  tar -cf - -C apps/kuma/release Kuma-arm64.dmg Kuma-x64.dmg SHA256SUMS.txt |
+                      openssl enc -aes-256-ctr -pbkdf2 -md sha256 -pass file:password -out sealed/kuma
+                  rm password
+
+            - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
               with:
                   name: kuma
-                  path: |
-                      apps/kuma/release/*.dmg
-                      apps/kuma/release/SHA256SUMS.txt
+                  path: sealed
                   if-no-files-found: error
                   compression-level: 0
                   retention-days: 1
 
-    # Runs nothing but `gh`.
-    release:
-        needs: [build]
-        if: needs.build.outputs.new
+    # Next to the build, not after it: the key to read its artifact is made here,
+    # and never leaves this machine. Runs nothing of the repository.
+    publish:
+        needs: [version]
+        if: needs.version.outputs.new
         runs-on: ubuntu-latest
+        timeout-minutes: 50
         environment: production
         permissions:
+            actions: read
             contents: write
+            id-token: write
+        env:
+            GH_TOKEN: ${{ github.token }}
+            GH_REPO: ${{ github.repository }}
+            VERSION: ${{ needs.version.outputs.version }}
         steps:
+            - run: |
+                  mkdir key
+                  openssl genrsa -out "$RUNNER_TEMP/private.pem" 3072
+                  openssl pkey -in "$RUNNER_TEMP/private.pem" -pubout -out key/public.pem
+
+            - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+              with:
+                  name: release-key
+                  path: key/public.pem
+                  if-no-files-found: error
+                  retention-days: 1
+
+            - name: Wait for the build
+              run: |
+                  run="repos/$GH_REPO/actions/runs/$GITHUB_RUN_ID"
+                  while true; do
+                    build="$(gh api "$run/jobs" --jq '.jobs[] | select(.name == "build") | .conclusion // ""')" || build=""
+                    case "$build" in
+                      success) break ;;
+                      "") sleep 15 ;;
+                      *) echo "::error::The build ended with: $build"; exit 1 ;;
+                    esac
+                  done
+
             - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4
               with:
                   name: kuma
-                  path: release
+                  path: sealed
 
-            - env:
-                  GH_TOKEN: ${{ github.token }}
-                  GH_REPO: ${{ github.repository }}
-                  TAG: ${{ needs.build.outputs.tag }}
+            - name: Open it
               run: |
-                  (cd release && sha256sum --check SHA256SUMS.txt)
-                  gh release create "$TAG" release/*.dmg release/SHA256SUMS.txt \
-                      --target "$GITHUB_SHA" \
-                      --title "Kuma ${TAG#kuma-v}" \
-                      --notes "https://kuma.monsieurtis.com" \
-                      --latest
+                  mkdir release
+                  openssl pkeyutl -decrypt -inkey "$RUNNER_TEMP/private.pem" \
+                      -pkeyopt rsa_padding_mode:oaep -in sealed/password -out "$RUNNER_TEMP/password"
+                  openssl enc -d -aes-256-ctr -pbkdf2 -md sha256 -pass "file:$RUNNER_TEMP/password" -in sealed/kuma |
+                      tar -xf - -C release Kuma-arm64.dmg Kuma-x64.dmg SHA256SUMS.txt
+                  (cd release && sha256sum --check --strict SHA256SUMS.txt)
+                  sum() { awk -v name="$1" '$2 == name { print $1 }' release/SHA256SUMS.txt; }
+                  jq -n --arg version "$VERSION" \
+                      --arg arm64 "$(sum Kuma-arm64.dmg)" --arg x64 "$(sum Kuma-x64.dmg)" \
+                      '{$version, sha256: {$arm64, $x64}}' > latest.json
+                  jq -e '.sha256 | all(test("^[0-9a-f]{64}$"))' latest.json
+
+            - uses: google-github-actions/auth@9f7340860df7cdfaba9f643d21e26ff0024a5e77 # v3.1.0
+              with:
+                  workload_identity_provider: ${{ secrets.GOOGLE_WORKLOAD_IDENTITY_PROVIDER }}
+                  service_account: ${{ secrets.GOOGLE_DEPLOYER }}
+
+            - name: Put it in the bucket
+              env:
+                  AWS_ENDPOINT_URL_S3: https://${{ secrets.CLOUDFLARE_ACCOUNT_ID }}.r2.cloudflarestorage.com
+                  AWS_DEFAULT_REGION: auto
+                  # R2 doesn't know the newer ones.
+                  AWS_REQUEST_CHECKSUM_CALCULATION: when_required
+                  AWS_RESPONSE_CHECKSUM_VALIDATION: when_required
+              run: |
+                  secret() { gcloud secrets versions access latest --secret "kuma-$1"; }
+                  AWS_ACCESS_KEY_ID="$(secret S3_ACCESS_KEY_ID)"
+                  AWS_SECRET_ACCESS_KEY="$(secret S3_SECRET_ACCESS_KEY)"
+                  echo "::add-mask::$AWS_ACCESS_KEY_ID"
+                  echo "::add-mask::$AWS_SECRET_ACCESS_KEY"
+                  export AWS_ACCESS_KEY_ID AWS_SECRET_ACCESS_KEY
+                  for arch in arm64 x64; do
+                    aws s3 cp --no-progress "release/Kuma-$arch.dmg" "s3://kuma/releases/$VERSION/Kuma-$arch.dmg" \
+                        --content-type application/x-apple-diskimage
+                  done
+                  # Last: from here on, it is the version people get.
+                  aws s3 cp --no-progress latest.json s3://kuma/releases/latest.json --content-type application/json
+
+            - name: Mark the commit
+              run: gh api "repos/$GH_REPO/git/refs" -f "ref=refs/tags/kuma-v$VERSION" -f "sha=$GITHUB_SHA" --silent
