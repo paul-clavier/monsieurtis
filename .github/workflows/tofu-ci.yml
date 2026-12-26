@@ -30,6 +30,7 @@ jobs:
                     - infra/bootstrap
                     - infra/cloud
                     - infra/identity
+                    - infra/monitoring
                     - apps/kuma/infra
                     - apps/linlin/infra
                     - apps/sunny/infra

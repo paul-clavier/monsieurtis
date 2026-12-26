@@ -2,12 +2,13 @@
 
 What the other roots can't create for themselves, because they need it to run:
 
-| File          | Purpose                                                                    |
-| ------------- | -------------------------------------------------------------------------- |
-| `google.tf`   | The Google Cloud project, its APIs, and the budget that warns by email     |
-| `github.tf`   | How GitHub Actions gets into Google, without a stored key                  |
-| `registry.tf` | Where the images of the apps go                                            |
-| `state.tf`    | The R2 bucket with the state of every root, and the only key that opens it |
+| File            | Purpose                                                                    |
+| --------------- | -------------------------------------------------------------------------- |
+| `google.tf`     | The Google Cloud project, its APIs, and the budget that warns by email     |
+| `github.tf`     | How GitHub Actions gets into Google, without a stored key                  |
+| `monitoring.tf` | The account Grafana reads the metrics and logs with                        |
+| `registry.tf`   | Where the images of the apps go                                            |
+| `state.tf`      | The R2 bucket with the state of every root, and the only key that opens it |
 
 From scratch: [BOOTSTRAP.md](BOOTSTRAP.md).
 
