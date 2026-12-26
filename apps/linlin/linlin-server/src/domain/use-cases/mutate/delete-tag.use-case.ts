@@ -10,7 +10,7 @@ export interface DeleteTagPort {
     name: string;
 }
 
-/** Removes the tag everywhere it is used. Any signed-in user can. */
+/** Removes the tag everywhere it is used. For admins: see the controller. */
 @Injectable()
 export class DeleteTagUseCase implements UseCase<DeleteTagPort, void> {
     constructor(

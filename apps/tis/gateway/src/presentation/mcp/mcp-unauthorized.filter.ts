@@ -7,17 +7,15 @@ import {
 import type { Response } from "express";
 import { WWW_AUTHENTICATE } from "./mcp.metadata";
 
-/**
- * A 401 from the MCP endpoint (no token, or one the global guard rejected)
- * tells the client where to sign in, so it can run OAuth and retry.
- */
+/** Tells the client where to sign in, so that it does and tries again. */
 @Catch(UnauthorizedException)
 export class McpUnauthorizedFilter implements ExceptionFilter<UnauthorizedException> {
     catch(error: UnauthorizedException, host: ArgumentsHost) {
+        const statusCode = error.getStatus();
         host.switchToHttp()
             .getResponse<Response>()
-            .status(401)
+            .status(statusCode)
             .set("WWW-Authenticate", WWW_AUTHENTICATE)
-            .json({ statusCode: 401, message: error.message });
+            .json({ statusCode, message: error.message });
     }
 }

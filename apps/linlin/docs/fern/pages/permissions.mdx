@@ -1,0 +1,22 @@
+---
+title: Sign in and permissions
+---
+
+Everything else needs a MonsieurTis account. The API takes the access token of [oauth.monsieurtis.com](https://oauth.monsieurtis.com) (OAuth 2, with PKCE) as `Authorization: Bearer <token>`. The command line, the playground and MCP get it for you.
+
+A call goes through when three things are true: the token has the permission, your account has the role, and the setup or cook-up is yours.
+
+| Permission       | What for                                                          | Who              |
+| ---------------- | ----------------------------------------------------------------- | ---------------- |
+| `linlin:read`    | Read                                                              | Everyone         |
+| `linlin:write`   | Change your setups, photos and cook-ups. Add ingredients and tags | Users of Linlin  |
+| `linlin:catalog` | Change or delete the ingredients and tags that everyone shares    | Admins of Linlin |
+
+Otherwise the answer is a 401 (not signed in) or a 403, with a `code`:
+
+| Code                | Why                                   |
+| ------------------- | ------------------------------------- |
+| `AppAccessRequired` | Your account has no access to Linlin  |
+| `InsufficientScope` | The token doesn't have the permission |
+| `RoleRequired`      | Only for admins                       |
+| `SetupNotOwned`     | It belongs to someone else            |

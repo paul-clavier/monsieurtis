@@ -1,0 +1,39 @@
+# https://docs-linlin.monsieurtis.com. Published by linlin-cd, after each deploy.
+instances:
+    - url: monsieurtis-linlin.docs.buildwithfern.com
+      custom-domain: docs-linlin.monsieurtis.com
+
+title: Linlin API
+favicon: favicon.png
+
+colors:
+    accent-primary:
+        light: "#7a3f17"
+        dark: "#e0a679"
+    background:
+        light: "#fdfcf9"
+        dark: "#1b1916"
+
+navbar-links:
+    - type: secondary
+      text: Playground
+      url: https://openapi-linlin.monsieurtis.com
+    - type: primary
+      text: Open Linlin
+      url: https://linlin.monsieurtis.com
+
+navigation:
+    - section: Start here
+      contents:
+          - page: Welcome
+            path: pages/welcome.mdx
+          - page: Sign in and permissions
+            path: pages/permissions.mdx
+          - page: Command line
+            path: pages/cli.mdx
+          - page: Claude and other AI (MCP)
+            path: pages/mcp.mdx
+    - api: API reference
+      # Ours is behind the MonsieurTis sign-in: openapi-linlin.monsieurtis.com.
+      playground:
+          hidden: true

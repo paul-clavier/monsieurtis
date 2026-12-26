@@ -1,0 +1,4271 @@
+{
+    "openapi": "3.1.0",
+    "paths": {
+        "/api/ingredients/match": {
+            "post": {
+                "description": "For each name, the ingredient with the same name if there is one, and the closest ones. Changes nothing.",
+                "operationId": "ingredients_match",
+                "parameters": [],
+                "requestBody": {
+                    "required": true,
+                    "content": {
+                        "application/json": {
+                            "schema": {
+                                "$ref": "#/components/schemas/IngredientMatchRequest"
+                            }
+                        }
+                    }
+                },
+                "responses": {
+                    "200": {
+                        "description": "Done.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "type": "array",
+                                    "items": {
+                                        "$ref": "#/components/schemas/IngredientMatch"
+                                    }
+                                }
+                            }
+                        }
+                    },
+                    "400": {
+                        "description": "The request isn't valid.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/Error"
+                                }
+                            }
+                        }
+                    },
+                    "401": {
+                        "description": "You're not signed in, or your session has expired.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/Error"
+                                }
+                            }
+                        }
+                    },
+                    "403": {
+                        "description": "The sign-in needs `linlin:read`.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/Error"
+                                }
+                            }
+                        }
+                    }
+                },
+                "summary": "Find ingredients by the names a recipe gives them",
+                "tags": [
+                    "ingredients"
+                ],
+                "x-fern-sdk-group-name": "ingredients",
+                "x-fern-sdk-method-name": "match",
+                "security": [
+                    {
+                        "MonsieurTis": [
+                            "linlin:read"
+                        ]
+                    }
+                ]
+            }
+        },
+        "/api/ingredients": {
+            "get": {
+                "operationId": "ingredients_list",
+                "parameters": [
+                    {
+                        "name": "filters[search]",
+                        "required": false,
+                        "in": "query",
+                        "description": "Part of a name, in English or French.",
+                        "schema": {
+                            "type": "string",
+                            "minLength": 1
+                        },
+                        "x-fern-parameter-name": "search"
+                    },
+                    {
+                        "name": "include",
+                        "required": false,
+                        "in": "query",
+                        "description": "What to return along with it.",
+                        "schema": {
+                            "type": "array",
+                            "items": {
+                                "type": "string",
+                                "enum": [
+                                    "tags",
+                                    "setupCount"
+                                ]
+                            }
+                        },
+                        "style": "form",
+                        "explode": false
+                    },
+                    {
+                        "name": "sort",
+                        "required": false,
+                        "in": "query",
+                        "description": "Order of the results.",
+                        "schema": {
+                            "type": "string",
+                            "enum": [
+                                "name:ASC",
+                                "name:DESC",
+                                "label:ASC",
+                                "label:DESC"
+                            ]
+                        }
+                    },
+                    {
+                        "name": "pagination[page]",
+                        "required": false,
+                        "in": "query",
+                        "description": "Page to return, from 1. Goes with the page size: without both, everything is returned.",
+                        "schema": {
+                            "type": "integer",
+                            "minimum": 1
+                        },
+                        "x-fern-parameter-name": "page"
+                    },
+                    {
+                        "name": "pagination[pageSize]",
+                        "required": false,
+                        "in": "query",
+                        "description": "Results per page.",
+                        "schema": {
+                            "type": "integer",
+                            "minimum": 1,
+                            "maximum": 500
+                        },
+                        "x-fern-parameter-name": "pageSize"
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "Done.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "oneOf": [
+                                        {
+                                            "type": "array",
+                                            "items": {
+                                                "$ref": "#/components/schemas/Ingredient"
+                                            }
+                                        },
+                                        {
+                                            "$ref": "#/components/schemas/IngredientPage"
+                                        }
+                                    ]
+                                }
+                            }
+                        }
+                    },
+                    "400": {
+                        "description": "The request isn't valid.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/Error"
+                                }
+                            }
+                        }
+                    },
+                    "401": {
+                        "description": "Your session has expired.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/Error"
+                                }
+                            }
+                        }
+                    },
+                    "403": {
+                        "description": "The sign-in needs `linlin:read`.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/Error"
+                                }
+                            }
+                        }
+                    }
+                },
+                "summary": "List ingredients",
+                "tags": [
+                    "ingredients"
+                ],
+                "x-fern-sdk-group-name": "ingredients",
+                "x-fern-sdk-method-name": "list",
+                "security": [
+                    {
+                        "MonsieurTis": [
+                            "linlin:read"
+                        ]
+                    },
+                    {}
+                ]
+            },
+            "post": {
+                "description": "Everyone sees it. Look for it with `match` first, to avoid duplicates.",
+                "operationId": "ingredients_create",
+                "parameters": [],
+                "requestBody": {
+                    "required": true,
+                    "content": {
+                        "application/json": {
+                            "schema": {
+                                "$ref": "#/components/schemas/IngredientCreate"
+                            }
+                        }
+                    }
+                },
+                "responses": {
+                    "201": {
+                        "description": "Done.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/Id"
+                                }
+                            }
+                        }
+                    },
+                    "400": {
+                        "description": "The request isn't valid.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/Error"
+                                }
+                            }
+                        }
+                    },
+                    "401": {
+                        "description": "You're not signed in, or your session has expired.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/Error"
+                                }
+                            }
+                        }
+                    },
+                    "403": {
+                        "description": "The sign-in needs `linlin:write`.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/Error"
+                                }
+                            }
+                        }
+                    },
+                    "409": {
+                        "description": "It clashes with something that exists.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/Error"
+                                }
+                            }
+                        }
+                    }
+                },
+                "summary": "Add an ingredient to the catalog",
+                "tags": [
+                    "ingredients"
+                ],
+                "x-fern-sdk-group-name": "ingredients",
+                "x-fern-sdk-method-name": "create",
+                "security": [
+                    {
+                        "MonsieurTis": [
+                            "linlin:write"
+                        ]
+                    }
+                ]
+            }
+        },
+        "/api/ingredients/{id}": {
+            "get": {
+                "operationId": "ingredients_get",
+                "parameters": [
+                    {
+                        "name": "id",
+                        "required": true,
+                        "in": "path",
+                        "description": "Id of the ingredient.",
+                        "schema": {
+                            "type": "string",
+                            "format": "uuid"
+                        }
+                    },
+                    {
+                        "name": "include",
+                        "required": false,
+                        "in": "query",
+                        "description": "What to return along with it.",
+                        "schema": {
+                            "type": "array",
+                            "items": {
+                                "type": "string",
+                                "enum": [
+                                    "tags",
+                                    "setupCount"
+                                ]
+                            }
+                        },
+                        "style": "form",
+                        "explode": false
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "Done.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/Ingredient"
+                                }
+                            }
+                        }
+                    },
+                    "400": {
+                        "description": "The request isn't valid.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/Error"
+                                }
+                            }
+                        }
+                    },
+                    "401": {
+                        "description": "Your session has expired.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/Error"
+                                }
+                            }
+                        }
+                    },
+                    "403": {
+                        "description": "The sign-in needs `linlin:read`.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/Error"
+                                }
+                            }
+                        }
+                    },
+                    "404": {
+                        "description": "It doesn't exist, or you can't see it.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/Error"
+                                }
+                            }
+                        }
+                    }
+                },
+                "summary": "Get an ingredient",
+                "tags": [
+                    "ingredients"
+                ],
+                "x-fern-sdk-group-name": "ingredients",
+                "x-fern-sdk-method-name": "get",
+                "security": [
+                    {
+                        "MonsieurTis": [
+                            "linlin:read"
+                        ]
+                    },
+                    {}
+                ]
+            },
+            "patch": {
+                "description": "For everyone, in every setup that uses it. What you leave out doesn't change.",
+                "operationId": "ingredients_update",
+                "parameters": [
+                    {
+                        "name": "id",
+                        "required": true,
+                        "in": "path",
+                        "description": "Id of the ingredient.",
+                        "schema": {
+                            "type": "string",
+                            "format": "uuid"
+                        }
+                    }
+                ],
+                "requestBody": {
+                    "required": true,
+                    "content": {
+                        "application/json": {
+                            "schema": {
+                                "$ref": "#/components/schemas/IngredientUpdate"
+                            }
+                        }
+                    }
+                },
+                "responses": {
+                    "200": {
+                        "description": "Done.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/Id"
+                                }
+                            }
+                        }
+                    },
+                    "400": {
+                        "description": "The request isn't valid.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/Error"
+                                }
+                            }
+                        }
+                    },
+                    "401": {
+                        "description": "You're not signed in, or your session has expired.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/Error"
+                                }
+                            }
+                        }
+                    },
+                    "403": {
+                        "description": "The sign-in needs `linlin:catalog`, and only admins of Linlin can do this.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/Error"
+                                }
+                            }
+                        }
+                    },
+                    "404": {
+                        "description": "It doesn't exist, or you can't see it.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/Error"
+                                }
+                            }
+                        }
+                    },
+                    "409": {
+                        "description": "It clashes with something that exists.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/Error"
+                                }
+                            }
+                        }
+                    }
+                },
+                "summary": "Update an ingredient",
+                "tags": [
+                    "ingredients"
+                ],
+                "x-fern-sdk-group-name": "ingredients",
+                "x-fern-sdk-method-name": "update",
+                "security": [
+                    {
+                        "MonsieurTis": [
+                            "linlin:catalog"
+                        ]
+                    }
+                ]
+            },
+            "delete": {
+                "description": "Only when no setup uses it.",
+                "operationId": "ingredients_delete",
+                "parameters": [
+                    {
+                        "name": "id",
+                        "required": true,
+                        "in": "path",
+                        "description": "Id of the ingredient.",
+                        "schema": {
+                            "type": "string",
+                            "format": "uuid"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "Done.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/Id"
+                                }
+                            }
+                        }
+                    },
+                    "400": {
+                        "description": "The request isn't valid.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/Error"
+                                }
+                            }
+                        }
+                    },
+                    "401": {
+                        "description": "You're not signed in, or your session has expired.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/Error"
+                                }
+                            }
+                        }
+                    },
+                    "403": {
+                        "description": "The sign-in needs `linlin:catalog`, and only admins of Linlin can do this.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/Error"
+                                }
+                            }
+                        }
+                    },
+                    "404": {
+                        "description": "It doesn't exist, or you can't see it.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/Error"
+                                }
+                            }
+                        }
+                    },
+                    "409": {
+                        "description": "It clashes with something that exists.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/Error"
+                                }
+                            }
+                        }
+                    }
+                },
+                "summary": "Delete an ingredient",
+                "tags": [
+                    "ingredients"
+                ],
+                "x-fern-sdk-group-name": "ingredients",
+                "x-fern-sdk-method-name": "delete",
+                "security": [
+                    {
+                        "MonsieurTis": [
+                            "linlin:catalog"
+                        ]
+                    }
+                ]
+            }
+        },
+        "/api/setups": {
+            "get": {
+                "description": "The public setups, and your own when you're signed in.",
+                "operationId": "setups_list",
+                "parameters": [
+                    {
+                        "name": "filters[search]",
+                        "required": false,
+                        "in": "query",
+                        "description": "Words to look for.",
+                        "schema": {
+                            "type": "string",
+                            "minLength": 1
+                        },
+                        "x-fern-parameter-name": "search"
+                    },
+                    {
+                        "name": "filters[tagsAll]",
+                        "required": false,
+                        "in": "query",
+                        "description": "Has all these tags, or tags below them.",
+                        "schema": {
+                            "type": "array",
+                            "items": {
+                                "type": "string"
+                            }
+                        },
+                        "style": "form",
+                        "explode": false,
+                        "x-fern-parameter-name": "tagsAll"
+                    },
+                    {
+                        "name": "filters[tagsAny]",
+                        "required": false,
+                        "in": "query",
+                        "description": "Has one of these tags, or a tag below one.",
+                        "schema": {
+                            "type": "array",
+                            "items": {
+                                "type": "string"
+                            }
+                        },
+                        "style": "form",
+                        "explode": false,
+                        "x-fern-parameter-name": "tagsAny"
+                    },
+                    {
+                        "name": "filters[root]",
+                        "required": false,
+                        "in": "query",
+                        "description": "`true`: dishes only. `false`: only the parts made for other setups.",
+                        "schema": {
+                            "type": "string",
+                            "enum": [
+                                "true",
+                                "false"
+                            ]
+                        },
+                        "x-fern-parameter-name": "root"
+                    },
+                    {
+                        "name": "filters[visibility]",
+                        "required": false,
+                        "in": "query",
+                        "description": "`public`: the public ones. `private`: your private ones.",
+                        "schema": {
+                            "type": "string",
+                            "enum": [
+                                "public",
+                                "private"
+                            ]
+                        },
+                        "x-fern-parameter-name": "visibility"
+                    },
+                    {
+                        "name": "include",
+                        "required": false,
+                        "in": "query",
+                        "description": "What to return along with it.",
+                        "schema": {
+                            "type": "array",
+                            "items": {
+                                "type": "string",
+                                "enum": [
+                                    "ingredients",
+                                    "blocks",
+                                    "subSetups",
+                                    "parentSetups",
+                                    "tags",
+                                    "photos"
+                                ]
+                            }
+                        },
+                        "style": "form",
+                        "explode": false
+                    },
+                    {
+                        "name": "sort",
+                        "required": false,
+                        "in": "query",
+                        "description": "Order of the results.",
+                        "schema": {
+                            "type": "string",
+                            "enum": [
+                                "name:ASC",
+                                "name:DESC",
+                                "label:ASC",
+                                "label:DESC",
+                                "cookingDuration:ASC",
+                                "cookingDuration:DESC",
+                                "heatingDuration:ASC",
+                                "heatingDuration:DESC",
+                                "restDuration:ASC",
+                                "restDuration:DESC",
+                                "capacity:ASC",
+                                "capacity:DESC"
+                            ]
+                        }
+                    },
+                    {
+                        "name": "pagination[page]",
+                        "required": false,
+                        "in": "query",
+                        "description": "Page to return, from 1. Goes with the page size: without both, everything is returned.",
+                        "schema": {
+                            "type": "integer",
+                            "minimum": 1
+                        },
+                        "x-fern-parameter-name": "page"
+                    },
+                    {
+                        "name": "pagination[pageSize]",
+                        "required": false,
+                        "in": "query",
+                        "description": "Results per page.",
+                        "schema": {
+                            "type": "integer",
+                            "minimum": 1,
+                            "maximum": 500
+                        },
+                        "x-fern-parameter-name": "pageSize"
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "Done.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "oneOf": [
+                                        {
+                                            "type": "array",
+                                            "items": {
+                                                "$ref": "#/components/schemas/SetupDetail"
+                                            }
+                                        },
+                                        {
+                                            "$ref": "#/components/schemas/SetupPage"
+                                        }
+                                    ]
+                                }
+                            }
+                        }
+                    },
+                    "400": {
+                        "description": "The request isn't valid.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/Error"
+                                }
+                            }
+                        }
+                    },
+                    "401": {
+                        "description": "Your session has expired.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/Error"
+                                }
+                            }
+                        }
+                    },
+                    "403": {
+                        "description": "The sign-in needs `linlin:read`.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/Error"
+                                }
+                            }
+                        }
+                    }
+                },
+                "summary": "List setups",
+                "tags": [
+                    "setups"
+                ],
+                "x-fern-sdk-group-name": "setups",
+                "x-fern-sdk-method-name": "list",
+                "security": [
+                    {
+                        "MonsieurTis": [
+                            "linlin:read"
+                        ]
+                    },
+                    {}
+                ]
+            },
+            "post": {
+                "description": "You own it, and it is private unless `isPublic` is set. Ingredients are given by the id they have in the catalog.",
+                "operationId": "setups_create",
+                "parameters": [],
+                "requestBody": {
+                    "required": true,
+                    "content": {
+                        "application/json": {
+                            "schema": {
+                                "$ref": "#/components/schemas/SetupCreate"
+                            }
+                        }
+                    }
+                },
+                "responses": {
+                    "201": {
+                        "description": "Done.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/Id"
+                                }
+                            }
+                        }
+                    },
+                    "400": {
+                        "description": "The request isn't valid.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/Error"
+                                }
+                            }
+                        }
+                    },
+                    "401": {
+                        "description": "You're not signed in, or your session has expired.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/Error"
+                                }
+                            }
+                        }
+                    },
+                    "403": {
+                        "description": "The sign-in needs `linlin:write`.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/Error"
+                                }
+                            }
+                        }
+                    },
+                    "404": {
+                        "description": "It doesn't exist, or you can't see it.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/Error"
+                                }
+                            }
+                        }
+                    },
+                    "409": {
+                        "description": "It clashes with something that exists.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/Error"
+                                }
+                            }
+                        }
+                    },
+                    "422": {
+                        "description": "Understood, but not possible: `code` says why.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/Error"
+                                }
+                            }
+                        }
+                    }
+                },
+                "summary": "Create a setup",
+                "tags": [
+                    "setups"
+                ],
+                "x-fern-sdk-group-name": "setups",
+                "x-fern-sdk-method-name": "create",
+                "security": [
+                    {
+                        "MonsieurTis": [
+                            "linlin:write"
+                        ]
+                    }
+                ]
+            }
+        },
+        "/api/setups/{id}": {
+            "get": {
+                "operationId": "setups_get",
+                "parameters": [
+                    {
+                        "name": "id",
+                        "required": true,
+                        "in": "path",
+                        "description": "Id of the setup.",
+                        "schema": {
+                            "type": "string",
+                            "format": "uuid"
+                        }
+                    },
+                    {
+                        "name": "include",
+                        "required": false,
+                        "in": "query",
+                        "description": "What to return along with it.",
+                        "schema": {
+                            "type": "array",
+                            "items": {
+                                "type": "string",
+                                "enum": [
+                                    "ingredients",
+                                    "blocks",
+                                    "subSetups",
+                                    "parentSetups",
+                                    "tags",
+                                    "photos"
+                                ]
+                            }
+                        },
+                        "style": "form",
+                        "explode": false
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "Done.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/SetupDetail"
+                                }
+                            }
+                        }
+                    },
+                    "400": {
+                        "description": "The request isn't valid.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/Error"
+                                }
+                            }
+                        }
+                    },
+                    "401": {
+                        "description": "Your session has expired.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/Error"
+                                }
+                            }
+                        }
+                    },
+                    "403": {
+                        "description": "The sign-in needs `linlin:read`.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/Error"
+                                }
+                            }
+                        }
+                    },
+                    "404": {
+                        "description": "It doesn't exist, or you can't see it.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/Error"
+                                }
+                            }
+                        }
+                    }
+                },
+                "summary": "Get a setup",
+                "tags": [
+                    "setups"
+                ],
+                "x-fern-sdk-group-name": "setups",
+                "x-fern-sdk-method-name": "get",
+                "security": [
+                    {
+                        "MonsieurTis": [
+                            "linlin:read"
+                        ]
+                    },
+                    {}
+                ]
+            },
+            "patch": {
+                "description": "What you leave out doesn't change. `tagNames`, `ingredients` and `blocks` replace the whole list.",
+                "operationId": "setups_update",
+                "parameters": [
+                    {
+                        "name": "id",
+                        "required": true,
+                        "in": "path",
+                        "description": "Id of the setup.",
+                        "schema": {
+                            "type": "string",
+                            "format": "uuid"
+                        }
+                    }
+                ],
+                "requestBody": {
+                    "required": true,
+                    "content": {
+                        "application/json": {
+                            "schema": {
+                                "$ref": "#/components/schemas/SetupUpdate"
+                            }
+                        }
+                    }
+                },
+                "responses": {
+                    "200": {
+                        "description": "Done.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/Id"
+                                }
+                            }
+                        }
+                    },
+                    "400": {
+                        "description": "The request isn't valid.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/Error"
+                                }
+                            }
+                        }
+                    },
+                    "401": {
+                        "description": "You're not signed in, or your session has expired.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/Error"
+                                }
+                            }
+                        }
+                    },
+                    "403": {
+                        "description": "It isn't yours to change. The sign-in needs `linlin:write`.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/Error"
+                                }
+                            }
+                        }
+                    },
+                    "404": {
+                        "description": "It doesn't exist, or you can't see it.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/Error"
+                                }
+                            }
+                        }
+                    },
+                    "409": {
+                        "description": "It clashes with something that exists.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/Error"
+                                }
+                            }
+                        }
+                    },
+                    "422": {
+                        "description": "Understood, but not possible: `code` says why.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/Error"
+                                }
+                            }
+                        }
+                    }
+                },
+                "summary": "Update one of your setups",
+                "tags": [
+                    "setups"
+                ],
+                "x-fern-sdk-group-name": "setups",
+                "x-fern-sdk-method-name": "update",
+                "security": [
+                    {
+                        "MonsieurTis": [
+                            "linlin:write"
+                        ]
+                    }
+                ]
+            },
+            "delete": {
+                "operationId": "setups_delete",
+                "parameters": [
+                    {
+                        "name": "id",
+                        "required": true,
+                        "in": "path",
+                        "description": "Id of the setup.",
+                        "schema": {
+                            "type": "string",
+                            "format": "uuid"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "Done.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/Id"
+                                }
+                            }
+                        }
+                    },
+                    "400": {
+                        "description": "The request isn't valid.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/Error"
+                                }
+                            }
+                        }
+                    },
+                    "401": {
+                        "description": "You're not signed in, or your session has expired.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/Error"
+                                }
+                            }
+                        }
+                    },
+                    "403": {
+                        "description": "It isn't yours to change. The sign-in needs `linlin:write`.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/Error"
+                                }
+                            }
+                        }
+                    },
+                    "404": {
+                        "description": "It doesn't exist, or you can't see it.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/Error"
+                                }
+                            }
+                        }
+                    }
+                },
+                "summary": "Delete one of your setups",
+                "tags": [
+                    "setups"
+                ],
+                "x-fern-sdk-group-name": "setups",
+                "x-fern-sdk-method-name": "delete",
+                "x-mcp": false,
+                "security": [
+                    {
+                        "MonsieurTis": [
+                            "linlin:write"
+                        ]
+                    }
+                ]
+            }
+        },
+        "/api/setups/{id}/descendants": {
+            "get": {
+                "description": "Every setup used in it, and in those in turn, each once, with their ingredients and write-up.",
+                "operationId": "setups_descendants",
+                "parameters": [
+                    {
+                        "name": "id",
+                        "required": true,
+                        "in": "path",
+                        "description": "Id of the setup.",
+                        "schema": {
+                            "type": "string",
+                            "format": "uuid"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "Done.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "type": "array",
+                                    "items": {
+                                        "$ref": "#/components/schemas/SetupDetail"
+                                    }
+                                }
+                            }
+                        }
+                    },
+                    "400": {
+                        "description": "The request isn't valid.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/Error"
+                                }
+                            }
+                        }
+                    },
+                    "401": {
+                        "description": "Your session has expired.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/Error"
+                                }
+                            }
+                        }
+                    },
+                    "403": {
+                        "description": "The sign-in needs `linlin:read`.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/Error"
+                                }
+                            }
+                        }
+                    },
+                    "404": {
+                        "description": "It doesn't exist, or you can't see it.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/Error"
+                                }
+                            }
+                        }
+                    }
+                },
+                "summary": "Get the setups a setup is made of",
+                "tags": [
+                    "setups"
+                ],
+                "x-fern-sdk-group-name": "setups",
+                "x-fern-sdk-method-name": "descendants",
+                "security": [
+                    {
+                        "MonsieurTis": [
+                            "linlin:read"
+                        ]
+                    },
+                    {}
+                ]
+            }
+        },
+        "/api/setups/{setupId}/photos": {
+            "post": {
+                "operationId": "photos_upload",
+                "parameters": [
+                    {
+                        "name": "setupId",
+                        "required": true,
+                        "in": "path",
+                        "description": "Id of the setup.",
+                        "schema": {
+                            "type": "string",
+                            "format": "uuid"
+                        }
+                    }
+                ],
+                "requestBody": {
+                    "required": true,
+                    "content": {
+                        "multipart/form-data": {
+                            "schema": {
+                                "type": "object",
+                                "required": [
+                                    "file"
+                                ],
+                                "properties": {
+                                    "file": {
+                                        "type": "string",
+                                        "format": "binary",
+                                        "description": "JPEG, PNG, WebP, GIF or AVIF, 10 MB at most."
+                                    }
+                                }
+                            }
+                        }
+                    }
+                },
+                "responses": {
+                    "201": {
+                        "description": "Done.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/SetupPhoto"
+                                }
+                            }
+                        }
+                    },
+                    "400": {
+                        "description": "The request isn't valid.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/Error"
+                                }
+                            }
+                        }
+                    },
+                    "401": {
+                        "description": "You're not signed in, or your session has expired.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/Error"
+                                }
+                            }
+                        }
+                    },
+                    "403": {
+                        "description": "It isn't yours to change. The sign-in needs `linlin:write`.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/Error"
+                                }
+                            }
+                        }
+                    },
+                    "404": {
+                        "description": "It doesn't exist, or you can't see it.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/Error"
+                                }
+                            }
+                        }
+                    },
+                    "422": {
+                        "description": "Understood, but not possible: `code` says why.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/Error"
+                                }
+                            }
+                        }
+                    }
+                },
+                "summary": "Add a photo to one of your setups",
+                "tags": [
+                    "photos"
+                ],
+                "x-fern-sdk-group-name": "photos",
+                "x-fern-sdk-method-name": "upload",
+                "security": [
+                    {
+                        "MonsieurTis": [
+                            "linlin:write"
+                        ]
+                    }
+                ]
+            }
+        },
+        "/api/setups/{setupId}/photos/from-url": {
+            "post": {
+                "description": "Linlin downloads the photo and keeps its own copy.",
+                "operationId": "photos_add_from_url",
+                "parameters": [
+                    {
+                        "name": "setupId",
+                        "required": true,
+                        "in": "path",
+                        "description": "Id of the setup.",
+                        "schema": {
+                            "type": "string",
+                            "format": "uuid"
+                        }
+                    }
+                ],
+                "requestBody": {
+                    "required": true,
+                    "content": {
+                        "application/json": {
+                            "schema": {
+                                "$ref": "#/components/schemas/SetupPhotoFromUrl"
+                            }
+                        }
+                    }
+                },
+                "responses": {
+                    "201": {
+                        "description": "Done.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/SetupPhoto"
+                                }
+                            }
+                        }
+                    },
+                    "400": {
+                        "description": "The request isn't valid.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/Error"
+                                }
+                            }
+                        }
+                    },
+                    "401": {
+                        "description": "You're not signed in, or your session has expired.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/Error"
+                                }
+                            }
+                        }
+                    },
+                    "403": {
+                        "description": "It isn't yours to change. The sign-in needs `linlin:write`.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/Error"
+                                }
+                            }
+                        }
+                    },
+                    "404": {
+                        "description": "It doesn't exist, or you can't see it.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/Error"
+                                }
+                            }
+                        }
+                    },
+                    "422": {
+                        "description": "Understood, but not possible: `code` says why.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/Error"
+                                }
+                            }
+                        }
+                    }
+                },
+                "summary": "Add a photo from the web to one of your setups",
+                "tags": [
+                    "photos"
+                ],
+                "x-fern-sdk-group-name": "photos",
+                "x-fern-sdk-method-name": "add_from_url",
+                "security": [
+                    {
+                        "MonsieurTis": [
+                            "linlin:write"
+                        ]
+                    }
+                ]
+            }
+        },
+        "/api/photos/{id}/file": {
+            "get": {
+                "operationId": "photos_download",
+                "parameters": [
+                    {
+                        "name": "id",
+                        "required": true,
+                        "in": "path",
+                        "description": "Id of the photo.",
+                        "schema": {
+                            "type": "string",
+                            "format": "uuid"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "The photo.",
+                        "content": {
+                            "image/*": {
+                                "schema": {
+                                    "type": "string",
+                                    "format": "binary"
+                                }
+                            }
+                        }
+                    },
+                    "400": {
+                        "description": "The request isn't valid.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/Error"
+                                }
+                            }
+                        }
+                    },
+                    "401": {
+                        "description": "Your session has expired.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/Error"
+                                }
+                            }
+                        }
+                    },
+                    "403": {
+                        "description": "The sign-in needs `linlin:read`.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/Error"
+                                }
+                            }
+                        }
+                    },
+                    "404": {
+                        "description": "It doesn't exist, or you can't see it.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/Error"
+                                }
+                            }
+                        }
+                    }
+                },
+                "summary": "Download a photo",
+                "tags": [
+                    "photos"
+                ],
+                "x-fern-sdk-group-name": "photos",
+                "x-fern-sdk-method-name": "download",
+                "security": [
+                    {
+                        "MonsieurTis": [
+                            "linlin:read"
+                        ]
+                    },
+                    {}
+                ]
+            }
+        },
+        "/api/photos/{id}": {
+            "delete": {
+                "operationId": "photos_delete",
+                "parameters": [
+                    {
+                        "name": "id",
+                        "required": true,
+                        "in": "path",
+                        "description": "Id of the photo.",
+                        "schema": {
+                            "type": "string",
+                            "format": "uuid"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "Done.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/Id"
+                                }
+                            }
+                        }
+                    },
+                    "400": {
+                        "description": "The request isn't valid.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/Error"
+                                }
+                            }
+                        }
+                    },
+                    "401": {
+                        "description": "You're not signed in, or your session has expired.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/Error"
+                                }
+                            }
+                        }
+                    },
+                    "403": {
+                        "description": "It isn't yours to change. The sign-in needs `linlin:write`.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/Error"
+                                }
+                            }
+                        }
+                    },
+                    "404": {
+                        "description": "It doesn't exist, or you can't see it.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/Error"
+                                }
+                            }
+                        }
+                    }
+                },
+                "summary": "Delete a photo of one of your setups",
+                "tags": [
+                    "photos"
+                ],
+                "x-fern-sdk-group-name": "photos",
+                "x-fern-sdk-method-name": "delete",
+                "x-mcp": false,
+                "security": [
+                    {
+                        "MonsieurTis": [
+                            "linlin:write"
+                        ]
+                    }
+                ]
+            }
+        },
+        "/api/tags": {
+            "get": {
+                "operationId": "tags_list",
+                "parameters": [
+                    {
+                        "name": "scope",
+                        "required": false,
+                        "in": "query",
+                        "description": "`used`: tags of the setups you can read. `all`: every tag.",
+                        "schema": {
+                            "type": "string",
+                            "enum": [
+                                "used",
+                                "all"
+                            ],
+                            "default": "used"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "Done.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/TagCatalog"
+                                }
+                            }
+                        }
+                    },
+                    "400": {
+                        "description": "The request isn't valid.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/Error"
+                                }
+                            }
+                        }
+                    },
+                    "401": {
+                        "description": "Your session has expired.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/Error"
+                                }
+                            }
+                        }
+                    },
+                    "403": {
+                        "description": "The sign-in needs `linlin:read`.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/Error"
+                                }
+                            }
+                        }
+                    }
+                },
+                "summary": "List tags",
+                "tags": [
+                    "tags"
+                ],
+                "x-fern-sdk-group-name": "tags",
+                "x-fern-sdk-method-name": "list",
+                "security": [
+                    {
+                        "MonsieurTis": [
+                            "linlin:read"
+                        ]
+                    },
+                    {}
+                ]
+            },
+            "post": {
+                "operationId": "tags_create",
+                "parameters": [],
+                "requestBody": {
+                    "required": true,
+                    "content": {
+                        "application/json": {
+                            "schema": {
+                                "$ref": "#/components/schemas/TagCreate"
+                            }
+                        }
+                    }
+                },
+                "responses": {
+                    "201": {
+                        "description": "Done.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/Tag"
+                                }
+                            }
+                        }
+                    },
+                    "400": {
+                        "description": "The request isn't valid.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/Error"
+                                }
+                            }
+                        }
+                    },
+                    "401": {
+                        "description": "You're not signed in, or your session has expired.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/Error"
+                                }
+                            }
+                        }
+                    },
+                    "403": {
+                        "description": "The sign-in needs `linlin:write`.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/Error"
+                                }
+                            }
+                        }
+                    },
+                    "404": {
+                        "description": "It doesn't exist, or you can't see it.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/Error"
+                                }
+                            }
+                        }
+                    },
+                    "409": {
+                        "description": "It clashes with something that exists.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/Error"
+                                }
+                            }
+                        }
+                    }
+                },
+                "summary": "Create a tag",
+                "tags": [
+                    "tags"
+                ],
+                "x-fern-sdk-group-name": "tags",
+                "x-fern-sdk-method-name": "create",
+                "security": [
+                    {
+                        "MonsieurTis": [
+                            "linlin:write"
+                        ]
+                    }
+                ]
+            }
+        },
+        "/api/tags/usage": {
+            "get": {
+                "operationId": "tags_usage",
+                "parameters": [],
+                "responses": {
+                    "200": {
+                        "description": "Done.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/TagUsageCatalog"
+                                }
+                            }
+                        }
+                    },
+                    "400": {
+                        "description": "The request isn't valid.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/Error"
+                                }
+                            }
+                        }
+                    },
+                    "401": {
+                        "description": "You're not signed in, or your session has expired.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/Error"
+                                }
+                            }
+                        }
+                    },
+                    "403": {
+                        "description": "The sign-in needs `linlin:read`.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/Error"
+                                }
+                            }
+                        }
+                    }
+                },
+                "summary": "List tags with how much they are used",
+                "tags": [
+                    "tags"
+                ],
+                "x-fern-sdk-group-name": "tags",
+                "x-fern-sdk-method-name": "usage",
+                "security": [
+                    {
+                        "MonsieurTis": [
+                            "linlin:read"
+                        ]
+                    }
+                ]
+            }
+        },
+        "/api/tags/{name}": {
+            "patch": {
+                "description": "For everyone: the setups and ingredients that have it follow.",
+                "operationId": "tags_update",
+                "parameters": [
+                    {
+                        "name": "name",
+                        "required": true,
+                        "in": "path",
+                        "description": "Name of the tag.",
+                        "schema": {
+                            "type": "string"
+                        }
+                    }
+                ],
+                "requestBody": {
+                    "required": true,
+                    "content": {
+                        "application/json": {
+                            "schema": {
+                                "$ref": "#/components/schemas/TagUpdate"
+                            }
+                        }
+                    }
+                },
+                "responses": {
+                    "200": {
+                        "description": "Done.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/Tag"
+                                }
+                            }
+                        }
+                    },
+                    "400": {
+                        "description": "The request isn't valid.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/Error"
+                                }
+                            }
+                        }
+                    },
+                    "401": {
+                        "description": "You're not signed in, or your session has expired.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/Error"
+                                }
+                            }
+                        }
+                    },
+                    "403": {
+                        "description": "The sign-in needs `linlin:catalog`, and only admins of Linlin can do this.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/Error"
+                                }
+                            }
+                        }
+                    },
+                    "404": {
+                        "description": "It doesn't exist, or you can't see it.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/Error"
+                                }
+                            }
+                        }
+                    },
+                    "409": {
+                        "description": "It clashes with something that exists.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/Error"
+                                }
+                            }
+                        }
+                    }
+                },
+                "summary": "Rename or move a tag",
+                "tags": [
+                    "tags"
+                ],
+                "x-fern-sdk-group-name": "tags",
+                "x-fern-sdk-method-name": "update",
+                "security": [
+                    {
+                        "MonsieurTis": [
+                            "linlin:catalog"
+                        ]
+                    }
+                ]
+            },
+            "delete": {
+                "description": "For everyone.",
+                "operationId": "tags_delete",
+                "parameters": [
+                    {
+                        "name": "name",
+                        "required": true,
+                        "in": "path",
+                        "description": "Name of the tag.",
+                        "schema": {
+                            "type": "string"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "Done.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/TagName"
+                                }
+                            }
+                        }
+                    },
+                    "400": {
+                        "description": "The request isn't valid.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/Error"
+                                }
+                            }
+                        }
+                    },
+                    "401": {
+                        "description": "You're not signed in, or your session has expired.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/Error"
+                                }
+                            }
+                        }
+                    },
+                    "403": {
+                        "description": "The sign-in needs `linlin:catalog`, and only admins of Linlin can do this.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/Error"
+                                }
+                            }
+                        }
+                    },
+                    "404": {
+                        "description": "It doesn't exist, or you can't see it.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/Error"
+                                }
+                            }
+                        }
+                    }
+                },
+                "summary": "Delete a tag",
+                "tags": [
+                    "tags"
+                ],
+                "x-fern-sdk-group-name": "tags",
+                "x-fern-sdk-method-name": "delete",
+                "security": [
+                    {
+                        "MonsieurTis": [
+                            "linlin:catalog"
+                        ]
+                    }
+                ]
+            }
+        },
+        "/api/tag-groups/{id}": {
+            "patch": {
+                "operationId": "tags_update_group",
+                "parameters": [
+                    {
+                        "name": "id",
+                        "required": true,
+                        "in": "path",
+                        "description": "Id of the group.",
+                        "schema": {
+                            "type": "string",
+                            "format": "uuid"
+                        }
+                    }
+                ],
+                "requestBody": {
+                    "required": true,
+                    "content": {
+                        "application/json": {
+                            "schema": {
+                                "$ref": "#/components/schemas/TagGroupUpdate"
+                            }
+                        }
+                    }
+                },
+                "responses": {
+                    "200": {
+                        "description": "Done.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/TagGroup"
+                                }
+                            }
+                        }
+                    },
+                    "400": {
+                        "description": "The request isn't valid.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/Error"
+                                }
+                            }
+                        }
+                    },
+                    "401": {
+                        "description": "You're not signed in, or your session has expired.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/Error"
+                                }
+                            }
+                        }
+                    },
+                    "403": {
+                        "description": "The sign-in needs `linlin:catalog`, and only admins of Linlin can do this.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/Error"
+                                }
+                            }
+                        }
+                    },
+                    "404": {
+                        "description": "It doesn't exist, or you can't see it.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/Error"
+                                }
+                            }
+                        }
+                    },
+                    "409": {
+                        "description": "It clashes with something that exists.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/Error"
+                                }
+                            }
+                        }
+                    }
+                },
+                "summary": "Rename or move a group of tags",
+                "tags": [
+                    "tags"
+                ],
+                "x-fern-sdk-group-name": "tags",
+                "x-fern-sdk-method-name": "update_group",
+                "security": [
+                    {
+                        "MonsieurTis": [
+                            "linlin:catalog"
+                        ]
+                    }
+                ]
+            }
+        },
+        "/api/tambouilles": {
+            "get": {
+                "description": "The latest first.",
+                "operationId": "cook_ups_list",
+                "parameters": [],
+                "responses": {
+                    "200": {
+                        "description": "Done.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "type": "array",
+                                    "items": {
+                                        "$ref": "#/components/schemas/CookUp"
+                                    }
+                                }
+                            }
+                        }
+                    },
+                    "400": {
+                        "description": "The request isn't valid.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/Error"
+                                }
+                            }
+                        }
+                    },
+                    "401": {
+                        "description": "You're not signed in, or your session has expired.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/Error"
+                                }
+                            }
+                        }
+                    },
+                    "403": {
+                        "description": "The sign-in needs `linlin:read`.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/Error"
+                                }
+                            }
+                        }
+                    }
+                },
+                "summary": "List your cook-ups",
+                "tags": [
+                    "cook-ups"
+                ],
+                "x-fern-sdk-group-name": "cook-ups",
+                "x-fern-sdk-method-name": "list",
+                "security": [
+                    {
+                        "MonsieurTis": [
+                            "linlin:read"
+                        ]
+                    }
+                ]
+            },
+            "post": {
+                "operationId": "cook_ups_create",
+                "parameters": [],
+                "requestBody": {
+                    "required": true,
+                    "content": {
+                        "application/json": {
+                            "schema": {
+                                "$ref": "#/components/schemas/CookUpCreate"
+                            }
+                        }
+                    }
+                },
+                "responses": {
+                    "201": {
+                        "description": "Done.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/Id"
+                                }
+                            }
+                        }
+                    },
+                    "400": {
+                        "description": "The request isn't valid.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/Error"
+                                }
+                            }
+                        }
+                    },
+                    "401": {
+                        "description": "You're not signed in, or your session has expired.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/Error"
+                                }
+                            }
+                        }
+                    },
+                    "403": {
+                        "description": "The sign-in needs `linlin:write`.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/Error"
+                                }
+                            }
+                        }
+                    },
+                    "404": {
+                        "description": "It doesn't exist, or you can't see it.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/Error"
+                                }
+                            }
+                        }
+                    }
+                },
+                "summary": "Plan a cook-up",
+                "tags": [
+                    "cook-ups"
+                ],
+                "x-fern-sdk-group-name": "cook-ups",
+                "x-fern-sdk-method-name": "create",
+                "security": [
+                    {
+                        "MonsieurTis": [
+                            "linlin:write"
+                        ]
+                    }
+                ]
+            }
+        },
+        "/api/tambouilles/{id}": {
+            "get": {
+                "description": "With what to buy, what to check in the cupboard, and the setups to make in order.",
+                "operationId": "cook_ups_get",
+                "parameters": [
+                    {
+                        "name": "id",
+                        "required": true,
+                        "in": "path",
+                        "description": "Id of the cook-up.",
+                        "schema": {
+                            "type": "string",
+                            "format": "uuid"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "Done.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/CookUpDetail"
+                                }
+                            }
+                        }
+                    },
+                    "400": {
+                        "description": "The request isn't valid.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/Error"
+                                }
+                            }
+                        }
+                    },
+                    "401": {
+                        "description": "You're not signed in, or your session has expired.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/Error"
+                                }
+                            }
+                        }
+                    },
+                    "403": {
+                        "description": "The sign-in needs `linlin:read`.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/Error"
+                                }
+                            }
+                        }
+                    },
+                    "404": {
+                        "description": "It doesn't exist, or you can't see it.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/Error"
+                                }
+                            }
+                        }
+                    }
+                },
+                "summary": "Get a cook-up and its plan",
+                "tags": [
+                    "cook-ups"
+                ],
+                "x-fern-sdk-group-name": "cook-ups",
+                "x-fern-sdk-method-name": "get",
+                "security": [
+                    {
+                        "MonsieurTis": [
+                            "linlin:read"
+                        ]
+                    }
+                ]
+            },
+            "patch": {
+                "description": "What you leave out doesn't change. `setupIds` replaces the whole list.",
+                "operationId": "cook_ups_update",
+                "parameters": [
+                    {
+                        "name": "id",
+                        "required": true,
+                        "in": "path",
+                        "description": "Id of the cook-up.",
+                        "schema": {
+                            "type": "string",
+                            "format": "uuid"
+                        }
+                    }
+                ],
+                "requestBody": {
+                    "required": true,
+                    "content": {
+                        "application/json": {
+                            "schema": {
+                                "$ref": "#/components/schemas/CookUpUpdate"
+                            }
+                        }
+                    }
+                },
+                "responses": {
+                    "200": {
+                        "description": "Done.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/Id"
+                                }
+                            }
+                        }
+                    },
+                    "400": {
+                        "description": "The request isn't valid.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/Error"
+                                }
+                            }
+                        }
+                    },
+                    "401": {
+                        "description": "You're not signed in, or your session has expired.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/Error"
+                                }
+                            }
+                        }
+                    },
+                    "403": {
+                        "description": "The sign-in needs `linlin:write`.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/Error"
+                                }
+                            }
+                        }
+                    },
+                    "404": {
+                        "description": "It doesn't exist, or you can't see it.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/Error"
+                                }
+                            }
+                        }
+                    }
+                },
+                "summary": "Update a cook-up",
+                "tags": [
+                    "cook-ups"
+                ],
+                "x-fern-sdk-group-name": "cook-ups",
+                "x-fern-sdk-method-name": "update",
+                "security": [
+                    {
+                        "MonsieurTis": [
+                            "linlin:write"
+                        ]
+                    }
+                ]
+            },
+            "delete": {
+                "operationId": "cook_ups_delete",
+                "parameters": [
+                    {
+                        "name": "id",
+                        "required": true,
+                        "in": "path",
+                        "description": "Id of the cook-up.",
+                        "schema": {
+                            "type": "string",
+                            "format": "uuid"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "Done.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/Id"
+                                }
+                            }
+                        }
+                    },
+                    "400": {
+                        "description": "The request isn't valid.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/Error"
+                                }
+                            }
+                        }
+                    },
+                    "401": {
+                        "description": "You're not signed in, or your session has expired.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/Error"
+                                }
+                            }
+                        }
+                    },
+                    "403": {
+                        "description": "The sign-in needs `linlin:write`.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/Error"
+                                }
+                            }
+                        }
+                    },
+                    "404": {
+                        "description": "It doesn't exist, or you can't see it.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/Error"
+                                }
+                            }
+                        }
+                    }
+                },
+                "summary": "Delete a cook-up",
+                "tags": [
+                    "cook-ups"
+                ],
+                "x-fern-sdk-group-name": "cook-ups",
+                "x-fern-sdk-method-name": "delete",
+                "x-mcp": false,
+                "security": [
+                    {
+                        "MonsieurTis": [
+                            "linlin:write"
+                        ]
+                    }
+                ]
+            }
+        }
+    },
+    "info": {
+        "title": "Linlin",
+        "description": "Cooking setups: recipes with their ingredients, their write-up, and the setups they are made of.\n\nPublic setups, ingredients and tags can be read without signing in. The rest needs a MonsieurTis account.",
+        "version": "1.0.0",
+        "contact": {}
+    },
+    "tags": [
+        {
+            "name": "setups",
+            "description": "Recipes, and the parts recipes are made of."
+        },
+        {
+            "name": "photos",
+            "description": "Photos of setups."
+        },
+        {
+            "name": "ingredients",
+            "description": "The ingredient catalog, shared by everyone."
+        },
+        {
+            "name": "tags",
+            "description": "The tags of setups and ingredients, shared by everyone."
+        },
+        {
+            "name": "cook-ups",
+            "description": "Setups picked for a day of cooking, with what to buy and in which order to cook. Only you see yours."
+        }
+    ],
+    "servers": [
+        {
+            "url": "https://linlin.monsieurtis.com"
+        }
+    ],
+    "components": {
+        "securitySchemes": {
+            "MonsieurTis": {
+                "type": "oauth2",
+                "flows": {
+                    "authorizationCode": {
+                        "authorizationUrl": "https://oauth.monsieurtis.com/oauth2/auth",
+                        "tokenUrl": "https://oauth.monsieurtis.com/oauth2/token",
+                        "scopes": {
+                            "openid": "Know who you are",
+                            "offline_access": "Stay signed in",
+                            "linlin:read": "See your setups and cook-ups",
+                            "linlin:write": "Change your setups, photos and cook-ups, add ingredients and tags",
+                            "linlin:catalog": "Change or delete the ingredients and tags that everyone shares (admins only)"
+                        }
+                    }
+                },
+                "description": "Sign in with MonsieurTis."
+            }
+        },
+        "schemas": {
+            "IngredientUnit": {
+                "type": "string",
+                "enum": [
+                    "g",
+                    "kg",
+                    "ml",
+                    "cl",
+                    "l",
+                    "tsp",
+                    "tbsp",
+                    "cup",
+                    "pinch",
+                    "piece",
+                    "clove",
+                    "slice",
+                    "bunch",
+                    "sprig",
+                    "can"
+                ]
+            },
+            "IngredientCreate": {
+                "type": "object",
+                "properties": {
+                    "name": {
+                        "type": "string",
+                        "minLength": 1,
+                        "pattern": "^[a-z0-9]+(-[a-z0-9]+)*$",
+                        "description": "Unique name in the catalog, as a slug."
+                    },
+                    "label": {
+                        "type": "string",
+                        "minLength": 1,
+                        "description": "English name, as shown."
+                    },
+                    "labelFr": {
+                        "description": "French name. Without one, the English name is shown.",
+                        "anyOf": [
+                            {
+                                "type": "string"
+                            },
+                            {
+                                "type": "null"
+                            }
+                        ]
+                    },
+                    "defaultUnit": {
+                        "default": null,
+                        "description": "Unit suggested when the ingredient is added to a setup.",
+                        "anyOf": [
+                            {
+                                "$ref": "#/components/schemas/IngredientUnit"
+                            },
+                            {
+                                "type": "null"
+                            }
+                        ]
+                    },
+                    "tagNames": {
+                        "default": [],
+                        "type": "array",
+                        "items": {
+                            "type": "string",
+                            "minLength": 1,
+                            "maxLength": 40,
+                            "pattern": "^[^,]+$"
+                        }
+                    }
+                },
+                "required": [
+                    "name",
+                    "label"
+                ]
+            },
+            "IngredientUpdate": {
+                "type": "object",
+                "properties": {
+                    "name": {
+                        "type": "string",
+                        "minLength": 1,
+                        "pattern": "^[a-z0-9]+(-[a-z0-9]+)*$"
+                    },
+                    "label": {
+                        "type": "string",
+                        "minLength": 1
+                    },
+                    "labelFr": {
+                        "anyOf": [
+                            {
+                                "type": "string"
+                            },
+                            {
+                                "type": "null"
+                            }
+                        ]
+                    },
+                    "defaultUnit": {
+                        "anyOf": [
+                            {
+                                "$ref": "#/components/schemas/IngredientUnit"
+                            },
+                            {
+                                "type": "null"
+                            }
+                        ]
+                    },
+                    "tagNames": {
+                        "type": "array",
+                        "items": {
+                            "type": "string",
+                            "minLength": 1,
+                            "maxLength": 40,
+                            "pattern": "^[^,]+$"
+                        }
+                    }
+                }
+            },
+            "IngredientMatchRequest": {
+                "type": "object",
+                "properties": {
+                    "names": {
+                        "minItems": 1,
+                        "maxItems": 100,
+                        "type": "array",
+                        "items": {
+                            "type": "string",
+                            "minLength": 1,
+                            "maxLength": 200
+                        },
+                        "description": "Ingredient names as a recipe writes them, in English or French."
+                    },
+                    "limit": {
+                        "default": 5,
+                        "description": "How many candidates to return for each name.",
+                        "type": "integer",
+                        "minimum": 1,
+                        "maximum": 10
+                    }
+                },
+                "required": [
+                    "names"
+                ]
+            },
+            "SetupIngredientCreate": {
+                "type": "object",
+                "properties": {
+                    "ingredientId": {
+                        "type": "string",
+                        "format": "uuid",
+                        "description": "Id of an ingredient of the catalog."
+                    },
+                    "quantity": {
+                        "type": "number",
+                        "exclusiveMinimum": 0
+                    },
+                    "unit": {
+                        "$ref": "#/components/schemas/IngredientUnit"
+                    }
+                },
+                "required": [
+                    "ingredientId",
+                    "quantity",
+                    "unit"
+                ]
+            },
+            "SetupTextBlockCreate": {
+                "type": "object",
+                "properties": {
+                    "kind": {
+                        "type": "string",
+                        "const": "text"
+                    },
+                    "title": {
+                        "type": "string"
+                    },
+                    "body": {
+                        "type": "string"
+                    }
+                },
+                "required": [
+                    "kind",
+                    "title",
+                    "body"
+                ]
+            },
+            "SetupRecipeBlockCreate": {
+                "type": "object",
+                "properties": {
+                    "kind": {
+                        "type": "string",
+                        "const": "setup"
+                    },
+                    "subSetupId": {
+                        "type": "string",
+                        "format": "uuid"
+                    }
+                },
+                "required": [
+                    "kind",
+                    "subSetupId"
+                ]
+            },
+            "SetupNewRecipeBlockCreate": {
+                "type": "object",
+                "properties": {
+                    "kind": {
+                        "type": "string",
+                        "const": "newSetup"
+                    },
+                    "setup": {
+                        "$ref": "#/components/schemas/SubSetupCreate"
+                    }
+                },
+                "required": [
+                    "kind",
+                    "setup"
+                ]
+            },
+            "SubSetupCreate": {
+                "type": "object",
+                "properties": {
+                    "name": {
+                        "type": "string",
+                        "minLength": 1,
+                        "pattern": "^[a-z0-9]+(-[a-z0-9]+)*$",
+                        "description": "Unique name of the setup, as a slug."
+                    },
+                    "label": {
+                        "type": "string",
+                        "minLength": 1,
+                        "description": "Title, as shown."
+                    },
+                    "cookingDuration": {
+                        "type": "integer",
+                        "minimum": 0,
+                        "description": "Hands-on time, in minutes."
+                    },
+                    "heatingDuration": {
+                        "type": "integer",
+                        "minimum": 0,
+                        "description": "Time on the heat (oven, stove…), in minutes."
+                    },
+                    "restDuration": {
+                        "description": "Waiting time (resting, chilling…), in minutes.",
+                        "type": "integer",
+                        "minimum": 0
+                    },
+                    "capacity": {
+                        "anyOf": [
+                            {
+                                "type": "integer",
+                                "minimum": 1
+                            },
+                            {
+                                "type": "null"
+                            }
+                        ],
+                        "description": "How many people it serves, if that makes sense."
+                    },
+                    "isPublic": {
+                        "description": "Readable by everyone, even signed out. Private by default. A new sub-setup takes the visibility of its parent.",
+                        "type": "boolean"
+                    },
+                    "isRoot": {
+                        "description": "A dish of its own, rather than a part only used in other setups. True by default, false for a new sub-setup.",
+                        "type": "boolean"
+                    },
+                    "sourceUrl": {
+                        "description": "Link to where the recipe comes from.",
+                        "anyOf": [
+                            {
+                                "type": "string",
+                                "maxLength": 2000,
+                                "format": "uri"
+                            },
+                            {
+                                "type": "null"
+                            }
+                        ]
+                    },
+                    "tagNames": {
+                        "type": "array",
+                        "items": {
+                            "type": "string",
+                            "minLength": 1,
+                            "maxLength": 40,
+                            "pattern": "^[^,]+$"
+                        },
+                        "description": "Tags of the setup. A new name creates the tag."
+                    },
+                    "ingredients": {
+                        "default": [],
+                        "type": "array",
+                        "items": {
+                            "$ref": "#/components/schemas/SetupIngredientCreate"
+                        }
+                    },
+                    "blocks": {
+                        "default": [],
+                        "type": "array",
+                        "items": {
+                            "oneOf": [
+                                {
+                                    "$ref": "#/components/schemas/SetupTextBlockCreate"
+                                },
+                                {
+                                    "$ref": "#/components/schemas/SetupRecipeBlockCreate"
+                                },
+                                {
+                                    "$ref": "#/components/schemas/SetupNewRecipeBlockCreate"
+                                }
+                            ]
+                        }
+                    }
+                },
+                "required": [
+                    "name",
+                    "label",
+                    "cookingDuration",
+                    "heatingDuration",
+                    "capacity",
+                    "tagNames"
+                ]
+            },
+            "SetupCreate": {
+                "type": "object",
+                "properties": {
+                    "name": {
+                        "type": "string",
+                        "minLength": 1,
+                        "pattern": "^[a-z0-9]+(-[a-z0-9]+)*$",
+                        "description": "Unique name of the setup, as a slug."
+                    },
+                    "label": {
+                        "type": "string",
+                        "minLength": 1,
+                        "description": "Title, as shown."
+                    },
+                    "cookingDuration": {
+                        "type": "integer",
+                        "minimum": 0,
+                        "description": "Hands-on time, in minutes."
+                    },
+                    "heatingDuration": {
+                        "type": "integer",
+                        "minimum": 0,
+                        "description": "Time on the heat (oven, stove…), in minutes."
+                    },
+                    "restDuration": {
+                        "description": "Waiting time (resting, chilling…), in minutes.",
+                        "type": "integer",
+                        "minimum": 0
+                    },
+                    "capacity": {
+                        "anyOf": [
+                            {
+                                "type": "integer",
+                                "minimum": 1
+                            },
+                            {
+                                "type": "null"
+                            }
+                        ],
+                        "description": "How many people it serves, if that makes sense."
+                    },
+                    "isPublic": {
+                        "description": "Readable by everyone, even signed out. Private by default. A new sub-setup takes the visibility of its parent.",
+                        "type": "boolean"
+                    },
+                    "isRoot": {
+                        "description": "A dish of its own, rather than a part only used in other setups. True by default, false for a new sub-setup.",
+                        "type": "boolean"
+                    },
+                    "sourceUrl": {
+                        "description": "Link to where the recipe comes from.",
+                        "anyOf": [
+                            {
+                                "type": "string",
+                                "maxLength": 2000,
+                                "format": "uri"
+                            },
+                            {
+                                "type": "null"
+                            }
+                        ]
+                    },
+                    "tagNames": {
+                        "type": "array",
+                        "items": {
+                            "type": "string",
+                            "minLength": 1,
+                            "maxLength": 40,
+                            "pattern": "^[^,]+$"
+                        },
+                        "description": "Tags of the setup. A new name creates the tag."
+                    },
+                    "ingredients": {
+                        "default": [],
+                        "type": "array",
+                        "items": {
+                            "$ref": "#/components/schemas/SetupIngredientCreate"
+                        }
+                    },
+                    "blocks": {
+                        "default": [],
+                        "type": "array",
+                        "items": {
+                            "oneOf": [
+                                {
+                                    "$ref": "#/components/schemas/SetupTextBlockCreate"
+                                },
+                                {
+                                    "$ref": "#/components/schemas/SetupRecipeBlockCreate"
+                                },
+                                {
+                                    "$ref": "#/components/schemas/SetupNewRecipeBlockCreate"
+                                }
+                            ]
+                        }
+                    },
+                    "publishDescendants": {
+                        "default": false,
+                        "description": "When the setup is public, also publish its private sub-setups instead of failing. You must own them all.",
+                        "type": "boolean"
+                    }
+                },
+                "required": [
+                    "name",
+                    "label",
+                    "cookingDuration",
+                    "heatingDuration",
+                    "capacity",
+                    "tagNames"
+                ]
+            },
+            "SetupUpdate": {
+                "type": "object",
+                "properties": {
+                    "name": {
+                        "type": "string",
+                        "minLength": 1,
+                        "pattern": "^[a-z0-9]+(-[a-z0-9]+)*$",
+                        "description": "Unique name of the setup, as a slug."
+                    },
+                    "label": {
+                        "type": "string",
+                        "minLength": 1,
+                        "description": "Title, as shown."
+                    },
+                    "cookingDuration": {
+                        "type": "integer",
+                        "minimum": 0,
+                        "description": "Hands-on time, in minutes."
+                    },
+                    "heatingDuration": {
+                        "type": "integer",
+                        "minimum": 0,
+                        "description": "Time on the heat (oven, stove…), in minutes."
+                    },
+                    "restDuration": {
+                        "description": "Waiting time (resting, chilling…), in minutes.",
+                        "type": "integer",
+                        "minimum": 0
+                    },
+                    "capacity": {
+                        "anyOf": [
+                            {
+                                "type": "integer",
+                                "minimum": 1
+                            },
+                            {
+                                "type": "null"
+                            }
+                        ],
+                        "description": "How many people it serves, if that makes sense."
+                    },
+                    "isPublic": {
+                        "description": "Readable by everyone, even signed out. Private by default. A new sub-setup takes the visibility of its parent.",
+                        "type": "boolean"
+                    },
+                    "isRoot": {
+                        "description": "A dish of its own, rather than a part only used in other setups. True by default, false for a new sub-setup.",
+                        "type": "boolean"
+                    },
+                    "sourceUrl": {
+                        "description": "Link to where the recipe comes from.",
+                        "anyOf": [
+                            {
+                                "type": "string",
+                                "maxLength": 2000,
+                                "format": "uri"
+                            },
+                            {
+                                "type": "null"
+                            }
+                        ]
+                    },
+                    "tagNames": {
+                        "type": "array",
+                        "items": {
+                            "type": "string",
+                            "minLength": 1,
+                            "maxLength": 40,
+                            "pattern": "^[^,]+$"
+                        },
+                        "description": "Tags of the setup. A new name creates the tag."
+                    },
+                    "ingredients": {
+                        "type": "array",
+                        "items": {
+                            "$ref": "#/components/schemas/SetupIngredientCreate"
+                        }
+                    },
+                    "blocks": {
+                        "type": "array",
+                        "items": {
+                            "oneOf": [
+                                {
+                                    "$ref": "#/components/schemas/SetupTextBlockCreate"
+                                },
+                                {
+                                    "$ref": "#/components/schemas/SetupRecipeBlockCreate"
+                                }
+                            ]
+                        }
+                    },
+                    "publishDescendants": {
+                        "default": false,
+                        "description": "When the setup is public, also publish its private sub-setups instead of failing. You must own them all.",
+                        "type": "boolean"
+                    }
+                }
+            },
+            "SetupPhotoFromUrl": {
+                "type": "object",
+                "properties": {
+                    "url": {
+                        "type": "string",
+                        "maxLength": 2000,
+                        "format": "uri",
+                        "description": "Public https link to the photo: JPEG, PNG, WebP, GIF or AVIF, 10 MB at most."
+                    }
+                },
+                "required": [
+                    "url"
+                ]
+            },
+            "TagCreate": {
+                "type": "object",
+                "properties": {
+                    "name": {
+                        "type": "string",
+                        "minLength": 1,
+                        "maxLength": 40,
+                        "pattern": "^[^,]+$"
+                    },
+                    "parentName": {
+                        "default": null,
+                        "description": "Tag to put it under. None: at the top level.",
+                        "anyOf": [
+                            {
+                                "type": "string",
+                                "minLength": 1,
+                                "maxLength": 40,
+                                "pattern": "^[^,]+$"
+                            },
+                            {
+                                "type": "null"
+                            }
+                        ]
+                    },
+                    "groupName": {
+                        "default": null,
+                        "description": "Group to show it in. A new name creates the group.",
+                        "anyOf": [
+                            {
+                                "type": "string",
+                                "minLength": 1,
+                                "maxLength": 40
+                            },
+                            {
+                                "type": "null"
+                            }
+                        ]
+                    }
+                },
+                "required": [
+                    "name"
+                ]
+            },
+            "TagUpdate": {
+                "type": "object",
+                "properties": {
+                    "name": {
+                        "type": "string",
+                        "minLength": 1,
+                        "maxLength": 40,
+                        "pattern": "^[^,]+$"
+                    },
+                    "parentName": {
+                        "anyOf": [
+                            {
+                                "type": "string",
+                                "minLength": 1,
+                                "maxLength": 40,
+                                "pattern": "^[^,]+$"
+                            },
+                            {
+                                "type": "null"
+                            }
+                        ]
+                    },
+                    "groupName": {
+                        "anyOf": [
+                            {
+                                "type": "string",
+                                "minLength": 1,
+                                "maxLength": 40
+                            },
+                            {
+                                "type": "null"
+                            }
+                        ]
+                    }
+                }
+            },
+            "TagGroupUpdate": {
+                "type": "object",
+                "properties": {
+                    "name": {
+                        "type": "string",
+                        "minLength": 1,
+                        "maxLength": 40
+                    },
+                    "position": {
+                        "type": "integer",
+                        "minimum": 0
+                    }
+                }
+            },
+            "CookUpCreate": {
+                "type": "object",
+                "properties": {
+                    "name": {
+                        "type": "string",
+                        "minLength": 1,
+                        "maxLength": 80
+                    },
+                    "date": {
+                        "type": "string",
+                        "format": "date",
+                        "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))$"
+                    },
+                    "setupIds": {
+                        "minItems": 1,
+                        "type": "array",
+                        "items": {
+                            "type": "string",
+                            "format": "uuid"
+                        }
+                    }
+                },
+                "required": [
+                    "name",
+                    "date",
+                    "setupIds"
+                ]
+            },
+            "CookUpUpdate": {
+                "type": "object",
+                "properties": {
+                    "name": {
+                        "type": "string",
+                        "minLength": 1,
+                        "maxLength": 80
+                    },
+                    "date": {
+                        "type": "string",
+                        "format": "date",
+                        "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))$"
+                    },
+                    "setupIds": {
+                        "minItems": 1,
+                        "type": "array",
+                        "items": {
+                            "type": "string",
+                            "format": "uuid"
+                        }
+                    }
+                }
+            },
+            "Error": {
+                "type": "object",
+                "properties": {
+                    "statusCode": {
+                        "type": "integer"
+                    },
+                    "message": {
+                        "type": "string"
+                    },
+                    "code": {
+                        "description": "What went wrong, for a program: `SetupNotFound`…",
+                        "type": "string"
+                    },
+                    "error": {
+                        "description": "Name of the HTTP status.",
+                        "type": "string"
+                    },
+                    "details": {
+                        "type": "object",
+                        "properties": {},
+                        "additionalProperties": {}
+                    },
+                    "errors": {
+                        "description": "What is wrong with the body, field by field.",
+                        "type": "array",
+                        "items": {
+                            "type": "object",
+                            "properties": {},
+                            "additionalProperties": {}
+                        }
+                    }
+                },
+                "required": [
+                    "statusCode",
+                    "message"
+                ]
+            },
+            "Id": {
+                "type": "object",
+                "properties": {
+                    "id": {
+                        "type": "string",
+                        "format": "uuid"
+                    }
+                },
+                "required": [
+                    "id"
+                ]
+            },
+            "TagName": {
+                "type": "object",
+                "properties": {
+                    "name": {
+                        "type": "string"
+                    }
+                },
+                "required": [
+                    "name"
+                ]
+            },
+            "Tag": {
+                "type": "object",
+                "properties": {
+                    "name": {
+                        "type": "string"
+                    },
+                    "parentName": {
+                        "anyOf": [
+                            {
+                                "type": "string"
+                            },
+                            {
+                                "type": "null"
+                            }
+                        ],
+                        "description": "Tag it is under, `null` at the top level."
+                    },
+                    "groupId": {
+                        "anyOf": [
+                            {
+                                "type": "string",
+                                "format": "uuid"
+                            },
+                            {
+                                "type": "null"
+                            }
+                        ]
+                    }
+                },
+                "required": [
+                    "name",
+                    "parentName",
+                    "groupId"
+                ]
+            },
+            "TagGroup": {
+                "type": "object",
+                "properties": {
+                    "id": {
+                        "type": "string",
+                        "format": "uuid"
+                    },
+                    "name": {
+                        "type": "string"
+                    },
+                    "parentName": {
+                        "anyOf": [
+                            {
+                                "type": "string"
+                            },
+                            {
+                                "type": "null"
+                            }
+                        ],
+                        "description": "Tag whose children it groups, `null` at the top level."
+                    },
+                    "position": {
+                        "type": "integer",
+                        "description": "Order among its siblings, from 0."
+                    }
+                },
+                "required": [
+                    "id",
+                    "name",
+                    "parentName",
+                    "position"
+                ]
+            },
+            "TagWithUsage": {
+                "type": "object",
+                "properties": {
+                    "name": {
+                        "type": "string"
+                    },
+                    "parentName": {
+                        "anyOf": [
+                            {
+                                "type": "string"
+                            },
+                            {
+                                "type": "null"
+                            }
+                        ],
+                        "description": "Tag it is under, `null` at the top level."
+                    },
+                    "groupId": {
+                        "anyOf": [
+                            {
+                                "type": "string",
+                                "format": "uuid"
+                            },
+                            {
+                                "type": "null"
+                            }
+                        ]
+                    },
+                    "setupCount": {
+                        "type": "integer",
+                        "description": "Setups you can read with this tag, or one below it."
+                    },
+                    "ingredientCount": {
+                        "type": "integer",
+                        "description": "Ingredients with this tag, or one below it."
+                    }
+                },
+                "required": [
+                    "name",
+                    "parentName",
+                    "groupId",
+                    "setupCount",
+                    "ingredientCount"
+                ]
+            },
+            "TagCatalog": {
+                "type": "object",
+                "properties": {
+                    "tags": {
+                        "type": "array",
+                        "items": {
+                            "$ref": "#/components/schemas/Tag"
+                        }
+                    },
+                    "groups": {
+                        "type": "array",
+                        "items": {
+                            "$ref": "#/components/schemas/TagGroup"
+                        }
+                    }
+                },
+                "required": [
+                    "tags",
+                    "groups"
+                ]
+            },
+            "TagUsageCatalog": {
+                "type": "object",
+                "properties": {
+                    "tags": {
+                        "type": "array",
+                        "items": {
+                            "$ref": "#/components/schemas/TagWithUsage"
+                        }
+                    },
+                    "groups": {
+                        "type": "array",
+                        "items": {
+                            "$ref": "#/components/schemas/TagGroup"
+                        }
+                    }
+                },
+                "required": [
+                    "tags",
+                    "groups"
+                ]
+            },
+            "Ingredient": {
+                "type": "object",
+                "properties": {
+                    "id": {
+                        "type": "string",
+                        "format": "uuid"
+                    },
+                    "name": {
+                        "type": "string",
+                        "description": "Unique name in the catalog, as a slug."
+                    },
+                    "label": {
+                        "type": "string",
+                        "description": "English name."
+                    },
+                    "labelFr": {
+                        "anyOf": [
+                            {
+                                "type": "string"
+                            },
+                            {
+                                "type": "null"
+                            }
+                        ],
+                        "description": "French name."
+                    },
+                    "defaultUnit": {
+                        "anyOf": [
+                            {
+                                "type": "string"
+                            },
+                            {
+                                "type": "null"
+                            }
+                        ]
+                    },
+                    "tags": {
+                        "description": "Only when `include` has `tags`.",
+                        "type": "array",
+                        "items": {
+                            "$ref": "#/components/schemas/Tag"
+                        }
+                    },
+                    "setupCount": {
+                        "description": "Only when `include` has `setupCount`.",
+                        "type": "integer"
+                    }
+                },
+                "required": [
+                    "id",
+                    "name",
+                    "label",
+                    "labelFr",
+                    "defaultUnit"
+                ]
+            },
+            "IngredientPage": {
+                "type": "object",
+                "properties": {
+                    "items": {
+                        "type": "array",
+                        "items": {
+                            "$ref": "#/components/schemas/Ingredient"
+                        }
+                    },
+                    "total": {
+                        "type": "integer",
+                        "description": "Number of results on all pages."
+                    },
+                    "page": {
+                        "type": "integer"
+                    },
+                    "pageSize": {
+                        "type": "integer"
+                    }
+                },
+                "required": [
+                    "items",
+                    "total",
+                    "page",
+                    "pageSize"
+                ]
+            },
+            "IngredientMatch": {
+                "type": "object",
+                "properties": {
+                    "name": {
+                        "type": "string",
+                        "description": "The name that was asked for."
+                    },
+                    "match": {
+                        "anyOf": [
+                            {
+                                "$ref": "#/components/schemas/Ingredient"
+                            },
+                            {
+                                "type": "null"
+                            }
+                        ],
+                        "description": "The ingredient with the same name, if there is one."
+                    },
+                    "candidates": {
+                        "type": "array",
+                        "items": {
+                            "$ref": "#/components/schemas/Ingredient"
+                        },
+                        "description": "Ingredients that may be it, best first."
+                    }
+                },
+                "required": [
+                    "name",
+                    "match",
+                    "candidates"
+                ]
+            },
+            "SetupPhoto": {
+                "type": "object",
+                "properties": {
+                    "id": {
+                        "type": "string",
+                        "format": "uuid"
+                    },
+                    "setupId": {
+                        "type": "string",
+                        "format": "uuid"
+                    },
+                    "key": {
+                        "type": "string"
+                    },
+                    "contentType": {
+                        "type": "string"
+                    }
+                },
+                "required": [
+                    "id",
+                    "setupId",
+                    "key",
+                    "contentType"
+                ]
+            },
+            "Setup": {
+                "type": "object",
+                "properties": {
+                    "id": {
+                        "type": "string",
+                        "format": "uuid"
+                    },
+                    "name": {
+                        "type": "string",
+                        "description": "Unique name, as a slug."
+                    },
+                    "label": {
+                        "type": "string",
+                        "description": "Title, as shown."
+                    },
+                    "cookingDuration": {
+                        "type": "integer",
+                        "description": "Hands-on time, in minutes."
+                    },
+                    "heatingDuration": {
+                        "type": "integer",
+                        "description": "Time on the heat (oven, stove…), in minutes."
+                    },
+                    "restDuration": {
+                        "type": "integer",
+                        "description": "Waiting time (resting, chilling…), in minutes."
+                    },
+                    "capacity": {
+                        "anyOf": [
+                            {
+                                "type": "integer"
+                            },
+                            {
+                                "type": "null"
+                            }
+                        ],
+                        "description": "How many it serves."
+                    },
+                    "ownerId": {
+                        "type": "string",
+                        "description": "Id of its author."
+                    },
+                    "isPublic": {
+                        "type": "boolean"
+                    },
+                    "isRoot": {
+                        "type": "boolean",
+                        "description": "A dish of its own, rather than a part of other setups."
+                    },
+                    "sourceUrl": {
+                        "anyOf": [
+                            {
+                                "type": "string"
+                            },
+                            {
+                                "type": "null"
+                            }
+                        ]
+                    }
+                },
+                "required": [
+                    "id",
+                    "name",
+                    "label",
+                    "cookingDuration",
+                    "heatingDuration",
+                    "restDuration",
+                    "capacity",
+                    "ownerId",
+                    "isPublic",
+                    "isRoot",
+                    "sourceUrl"
+                ]
+            },
+            "SetupIngredient": {
+                "type": "object",
+                "properties": {
+                    "setupId": {
+                        "type": "string",
+                        "format": "uuid"
+                    },
+                    "ingredientId": {
+                        "type": "string",
+                        "format": "uuid"
+                    },
+                    "quantity": {
+                        "type": "number"
+                    },
+                    "unit": {
+                        "type": "string"
+                    },
+                    "position": {
+                        "type": "integer",
+                        "description": "Order in the list, from 0."
+                    },
+                    "ingredient": {
+                        "$ref": "#/components/schemas/Ingredient"
+                    }
+                },
+                "required": [
+                    "setupId",
+                    "ingredientId",
+                    "quantity",
+                    "unit",
+                    "position",
+                    "ingredient"
+                ]
+            },
+            "SetupTextBlock": {
+                "type": "object",
+                "properties": {
+                    "id": {
+                        "type": "string",
+                        "format": "uuid"
+                    },
+                    "setupId": {
+                        "type": "string",
+                        "format": "uuid"
+                    },
+                    "position": {
+                        "type": "integer",
+                        "description": "Order in the write-up, from 0."
+                    },
+                    "kind": {
+                        "type": "string",
+                        "const": "text"
+                    },
+                    "title": {
+                        "type": "string",
+                        "description": "Empty for no heading."
+                    },
+                    "body": {
+                        "type": "string"
+                    }
+                },
+                "required": [
+                    "id",
+                    "setupId",
+                    "position",
+                    "kind",
+                    "title",
+                    "body"
+                ]
+            },
+            "SetupRecipeBlock": {
+                "type": "object",
+                "properties": {
+                    "id": {
+                        "type": "string",
+                        "format": "uuid"
+                    },
+                    "setupId": {
+                        "type": "string",
+                        "format": "uuid"
+                    },
+                    "position": {
+                        "type": "integer",
+                        "description": "Order in the write-up, from 0."
+                    },
+                    "kind": {
+                        "type": "string",
+                        "const": "setup"
+                    },
+                    "subSetupId": {
+                        "type": "string",
+                        "format": "uuid"
+                    },
+                    "subSetup": {
+                        "$ref": "#/components/schemas/Setup"
+                    }
+                },
+                "required": [
+                    "id",
+                    "setupId",
+                    "position",
+                    "kind",
+                    "subSetupId",
+                    "subSetup"
+                ]
+            },
+            "SetupWithPhotos": {
+                "type": "object",
+                "properties": {
+                    "id": {
+                        "type": "string",
+                        "format": "uuid"
+                    },
+                    "name": {
+                        "type": "string",
+                        "description": "Unique name, as a slug."
+                    },
+                    "label": {
+                        "type": "string",
+                        "description": "Title, as shown."
+                    },
+                    "cookingDuration": {
+                        "type": "integer",
+                        "description": "Hands-on time, in minutes."
+                    },
+                    "heatingDuration": {
+                        "type": "integer",
+                        "description": "Time on the heat (oven, stove…), in minutes."
+                    },
+                    "restDuration": {
+                        "type": "integer",
+                        "description": "Waiting time (resting, chilling…), in minutes."
+                    },
+                    "capacity": {
+                        "anyOf": [
+                            {
+                                "type": "integer"
+                            },
+                            {
+                                "type": "null"
+                            }
+                        ],
+                        "description": "How many it serves."
+                    },
+                    "ownerId": {
+                        "type": "string",
+                        "description": "Id of its author."
+                    },
+                    "isPublic": {
+                        "type": "boolean"
+                    },
+                    "isRoot": {
+                        "type": "boolean",
+                        "description": "A dish of its own, rather than a part of other setups."
+                    },
+                    "sourceUrl": {
+                        "anyOf": [
+                            {
+                                "type": "string"
+                            },
+                            {
+                                "type": "null"
+                            }
+                        ]
+                    },
+                    "photos": {
+                        "type": "array",
+                        "items": {
+                            "$ref": "#/components/schemas/SetupPhoto"
+                        }
+                    }
+                },
+                "required": [
+                    "id",
+                    "name",
+                    "label",
+                    "cookingDuration",
+                    "heatingDuration",
+                    "restDuration",
+                    "capacity",
+                    "ownerId",
+                    "isPublic",
+                    "isRoot",
+                    "sourceUrl",
+                    "photos"
+                ]
+            },
+            "SetupDetail": {
+                "type": "object",
+                "properties": {
+                    "id": {
+                        "type": "string",
+                        "format": "uuid"
+                    },
+                    "name": {
+                        "type": "string",
+                        "description": "Unique name, as a slug."
+                    },
+                    "label": {
+                        "type": "string",
+                        "description": "Title, as shown."
+                    },
+                    "cookingDuration": {
+                        "type": "integer",
+                        "description": "Hands-on time, in minutes."
+                    },
+                    "heatingDuration": {
+                        "type": "integer",
+                        "description": "Time on the heat (oven, stove…), in minutes."
+                    },
+                    "restDuration": {
+                        "type": "integer",
+                        "description": "Waiting time (resting, chilling…), in minutes."
+                    },
+                    "capacity": {
+                        "anyOf": [
+                            {
+                                "type": "integer"
+                            },
+                            {
+                                "type": "null"
+                            }
+                        ],
+                        "description": "How many it serves."
+                    },
+                    "ownerId": {
+                        "type": "string",
+                        "description": "Id of its author."
+                    },
+                    "isPublic": {
+                        "type": "boolean"
+                    },
+                    "isRoot": {
+                        "type": "boolean",
+                        "description": "A dish of its own, rather than a part of other setups."
+                    },
+                    "sourceUrl": {
+                        "anyOf": [
+                            {
+                                "type": "string"
+                            },
+                            {
+                                "type": "null"
+                            }
+                        ]
+                    },
+                    "ingredients": {
+                        "type": "array",
+                        "items": {
+                            "$ref": "#/components/schemas/SetupIngredient"
+                        }
+                    },
+                    "blocks": {
+                        "description": "The write-up, in reading order.",
+                        "type": "array",
+                        "items": {
+                            "oneOf": [
+                                {
+                                    "$ref": "#/components/schemas/SetupTextBlock"
+                                },
+                                {
+                                    "$ref": "#/components/schemas/SetupRecipeBlock"
+                                }
+                            ]
+                        }
+                    },
+                    "subSetups": {
+                        "type": "array",
+                        "items": {
+                            "$ref": "#/components/schemas/Setup"
+                        }
+                    },
+                    "parentSetups": {
+                        "type": "array",
+                        "items": {
+                            "$ref": "#/components/schemas/SetupWithPhotos"
+                        }
+                    },
+                    "tags": {
+                        "type": "array",
+                        "items": {
+                            "$ref": "#/components/schemas/Tag"
+                        }
+                    },
+                    "photos": {
+                        "type": "array",
+                        "items": {
+                            "$ref": "#/components/schemas/SetupPhoto"
+                        }
+                    }
+                },
+                "required": [
+                    "id",
+                    "name",
+                    "label",
+                    "cookingDuration",
+                    "heatingDuration",
+                    "restDuration",
+                    "capacity",
+                    "ownerId",
+                    "isPublic",
+                    "isRoot",
+                    "sourceUrl"
+                ]
+            },
+            "SetupPage": {
+                "type": "object",
+                "properties": {
+                    "items": {
+                        "type": "array",
+                        "items": {
+                            "$ref": "#/components/schemas/SetupDetail"
+                        }
+                    },
+                    "total": {
+                        "type": "integer",
+                        "description": "Number of results on all pages."
+                    },
+                    "page": {
+                        "type": "integer"
+                    },
+                    "pageSize": {
+                        "type": "integer"
+                    }
+                },
+                "required": [
+                    "items",
+                    "total",
+                    "page",
+                    "pageSize"
+                ]
+            },
+            "CookUp": {
+                "type": "object",
+                "properties": {
+                    "id": {
+                        "type": "string",
+                        "format": "uuid"
+                    },
+                    "ownerId": {
+                        "type": "string"
+                    },
+                    "name": {
+                        "type": "string"
+                    },
+                    "date": {
+                        "type": "string",
+                        "description": "Day of the cook-up, `YYYY-MM-DD`."
+                    },
+                    "setups": {
+                        "type": "array",
+                        "items": {
+                            "$ref": "#/components/schemas/Setup"
+                        },
+                        "description": "In the order they were picked."
+                    }
+                },
+                "required": [
+                    "id",
+                    "ownerId",
+                    "name",
+                    "date",
+                    "setups"
+                ]
+            },
+            "CookUpListItem": {
+                "type": "object",
+                "properties": {
+                    "ingredient": {
+                        "$ref": "#/components/schemas/Ingredient"
+                    },
+                    "amounts": {
+                        "type": "array",
+                        "items": {
+                            "type": "object",
+                            "properties": {
+                                "quantity": {
+                                    "type": "number"
+                                },
+                                "unit": {
+                                    "type": "string"
+                                }
+                            },
+                            "required": [
+                                "quantity",
+                                "unit"
+                            ]
+                        },
+                        "description": "One per unit that can't be converted into another."
+                    }
+                },
+                "required": [
+                    "ingredient",
+                    "amounts"
+                ]
+            },
+            "CookUpStep": {
+                "type": "object",
+                "properties": {
+                    "setup": {
+                        "$ref": "#/components/schemas/Setup"
+                    },
+                    "batches": {
+                        "type": "number",
+                        "description": "How many times to make it."
+                    },
+                    "ingredients": {
+                        "type": "array",
+                        "items": {
+                            "$ref": "#/components/schemas/SetupIngredient"
+                        },
+                        "description": "For all the batches."
+                    },
+                    "textBlocks": {
+                        "type": "array",
+                        "items": {
+                            "$ref": "#/components/schemas/SetupTextBlock"
+                        }
+                    },
+                    "subSetups": {
+                        "type": "array",
+                        "items": {
+                            "$ref": "#/components/schemas/Setup"
+                        },
+                        "description": "Setups it uses, made in earlier steps."
+                    },
+                    "usedIn": {
+                        "type": "array",
+                        "items": {
+                            "$ref": "#/components/schemas/Setup"
+                        }
+                    },
+                    "picked": {
+                        "type": "boolean",
+                        "description": "Picked for the cook-up, rather than needed by another."
+                    }
+                },
+                "required": [
+                    "setup",
+                    "batches",
+                    "ingredients",
+                    "textBlocks",
+                    "subSetups",
+                    "usedIn",
+                    "picked"
+                ]
+            },
+            "CookUpPlan": {
+                "type": "object",
+                "properties": {
+                    "shopping": {
+                        "type": "array",
+                        "items": {
+                            "$ref": "#/components/schemas/CookUpListItem"
+                        },
+                        "description": "What to buy."
+                    },
+                    "pantry": {
+                        "type": "array",
+                        "items": {
+                            "$ref": "#/components/schemas/CookUpListItem"
+                        },
+                        "description": "Spices, salt, oil…: check that you have them."
+                    },
+                    "cooking": {
+                        "type": "array",
+                        "items": {
+                            "$ref": "#/components/schemas/CookUpStep"
+                        },
+                        "description": "What to make, in order: sub-setups come first."
+                    }
+                },
+                "required": [
+                    "shopping",
+                    "pantry",
+                    "cooking"
+                ]
+            },
+            "CookUpDetail": {
+                "type": "object",
+                "properties": {
+                    "id": {
+                        "type": "string",
+                        "format": "uuid"
+                    },
+                    "ownerId": {
+                        "type": "string"
+                    },
+                    "name": {
+                        "type": "string"
+                    },
+                    "date": {
+                        "type": "string",
+                        "description": "Day of the cook-up, `YYYY-MM-DD`."
+                    },
+                    "setups": {
+                        "type": "array",
+                        "items": {
+                            "$ref": "#/components/schemas/Setup"
+                        },
+                        "description": "In the order they were picked."
+                    },
+                    "plan": {
+                        "$ref": "#/components/schemas/CookUpPlan"
+                    }
+                },
+                "required": [
+                    "id",
+                    "ownerId",
+                    "name",
+                    "date",
+                    "setups",
+                    "plan"
+                ]
+            }
+        }
+    },
+    "x-mcp-instructions": "Linlin keeps cooking setups (recipes): a title, timings, ingredients from a shared catalog, and a write-up in blocks.\nTo save a recipe as a setup:\n1. linlin_ingredients_match with every ingredient name, to find the catalog ids. Use a match as is; check candidates; linlin_ingredients_create for what is missing.\n2. linlin_tags_list with scope \"all\", to reuse existing tags (new tag names are created).\n3. linlin_setups_create. It is private unless isPublic. Its page is https://linlin.monsieurtis.com/setups/{id}.\n4. linlin_photos_add_from_url, if the recipe has a photo online."
+}

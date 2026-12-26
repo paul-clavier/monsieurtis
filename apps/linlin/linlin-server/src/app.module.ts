@@ -1,11 +1,7 @@
 import { OidcModule } from "@monsieurtis/ory-nest";
 import { Module } from "@nestjs/common";
 import { APP_FILTER } from "@nestjs/core";
-import {
-    OIDC_CLIENT_ID,
-    OIDC_ISSUER_URL,
-    OIDC_MCP_CLIENT_ID,
-} from "./app.constants";
+import { APP_ID, OIDC_CLIENT_IDS, OIDC_ISSUER_URL } from "./app.constants";
 import { AppController } from "./app.controller";
 import { AppService } from "./app.service";
 import { IngredientApiModule } from "./presentation/api/ingredient/ingredient.module";
@@ -15,16 +11,16 @@ import { SetupApiModule } from "./presentation/api/setup/setup.module";
 import { TagApiModule } from "./presentation/api/tag/tag.module";
 import { TambouilleApiModule } from "./presentation/api/tambouille/tambouille.module";
 import { DomainExceptionFilter } from "./presentation/errors/domain-exception.filter";
-import { McpModule } from "./presentation/mcp/mcp.module";
+import { OpenApiController } from "./presentation/openapi/openapi.controller";
 
 @Module({
     imports: [
         // Global guard: validates `Authorization: Bearer` access tokens.
         OidcModule.forRoot({
             issuerUrl: OIDC_ISSUER_URL,
-            clientId: OIDC_CLIENT_ID,
-            // Accepted on `/api/mcp` only (`@AcceptClients`).
-            routeClientIds: [OIDC_MCP_CLIENT_ID],
+            // What each may do is in its scopes: see `@Permission()`.
+            clientId: OIDC_CLIENT_IDS,
+            appId: APP_ID,
         }),
         IngredientApiModule,
         SetupApiModule,
@@ -32,9 +28,8 @@ import { McpModule } from "./presentation/mcp/mcp.module";
         SetupViewApiModule,
         TagApiModule,
         TambouilleApiModule,
-        McpModule,
     ],
-    controllers: [AppController],
+    controllers: [AppController, OpenApiController],
     providers: [
         AppService,
         { provide: APP_FILTER, useClass: DomainExceptionFilter },

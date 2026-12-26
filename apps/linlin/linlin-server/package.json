@@ -7,6 +7,7 @@
         "build": "nest build",
         "prisma:generate": "prisma generate --schema src/infrastructure/prisma/schema.prisma",
         "prisma:validate": "prisma validate --schema src/infrastructure/prisma/schema.prisma",
+        "openapi": "bun src/openapi.ts",
         "start": "nest start --exec bun",
         "start:dev": "nest start --watch --exec bun",
         "start:debug": "nest start --debug --watch --exec bun",
@@ -20,7 +21,6 @@
     },
     "dependencies": {
         "@aws-sdk/client-s3": "catalog:storage",
-        "@modelcontextprotocol/sdk": "catalog:mcp",
         "@monsieurtis/core": "workspace:*",
         "@monsieurtis/linlin-interfaces": "workspace:*",
         "@monsieurtis/nest-rest-crud": "workspace:*",

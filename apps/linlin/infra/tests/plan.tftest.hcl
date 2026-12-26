@@ -20,3 +20,24 @@ run "plan" {
     error_message = "Not the address that Cloud Run gives."
   }
 }
+
+run "no_docs_address_before_it_is_ours" {
+  command = plan
+
+  assert {
+    condition     = length(cloudflare_dns_record.docs) == 0
+    error_message = "docs-linlin points at Fern without its verification records."
+  }
+}
+
+run "docs_address" {
+  command = plan
+  variables {
+    docs_domain = { ownership = "a", certificate = "b" }
+  }
+
+  assert {
+    condition     = length(cloudflare_dns_record.docs) == 3
+    error_message = "The address and its two verification records."
+  }
+}

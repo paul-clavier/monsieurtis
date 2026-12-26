@@ -246,6 +246,25 @@ export class ConnectorHub {
         ];
     }
 
+    /** Its tools and its `@` are made of its name: each has its own. */
+    checkName(name: string, id?: string) {
+        if (!name.trim()) throw new Error("Give it a name");
+        const mention = mentionOf({ id: "", name });
+        const same = this.list().find(
+            (c) => c.id !== id && mentionOf(c) === mention,
+        );
+        if (same)
+            throw new Error(
+                `You already have a connector named ${same.name}: choose another name`,
+            );
+    }
+
+    rename(id: string, name: string) {
+        this.checkName(name, id);
+        this.store.renameConnector(id, name.trim());
+        this.changed("connectors");
+    }
+
     async remove(id: string) {
         await this.mcp.remove(id);
         this.cli.remove(id);

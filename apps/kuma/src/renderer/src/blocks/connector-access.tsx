@@ -36,6 +36,7 @@ import { cn } from "@monsieurtis/ui/lib/utils";
 import { ChevronRightIcon, PlusIcon } from "lucide-react";
 import type { ReactNode } from "react";
 import { useState } from "react";
+import { ConnectorMark } from "./connector-mark";
 import { RowDelete } from "./rows";
 
 const MODES: [ToolMode, string][] = [
@@ -123,11 +124,12 @@ export const ConnectorAccess = ({
             <div className="flex min-h-12 items-center gap-3 px-4 hover:bg-accent/50">
                 <CollapsibleTrigger className="group flex min-w-0 flex-1 items-center gap-2 self-stretch rounded-sm text-left text-sm outline-none focus-visible:ring-2 focus-visible:ring-ring">
                     <Chevron />
+                    <ConnectorMark connector={connector} />
                     <span className="shrink-0 font-medium">
                         {connector.name}
                     </span>
                     <span className="flex-1 truncate text-xs text-muted-foreground">
-                        {connector.kind ? connector.detail : ""}
+                        {connector.account}
                     </span>
                     {grant.enabled && (
                         <span className="shrink-0 text-xs text-muted-foreground">

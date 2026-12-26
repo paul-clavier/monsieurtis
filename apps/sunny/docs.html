@@ -1,0 +1,98 @@
+<!doctype html>
+<html lang="en">
+    <head>
+        <meta charset="UTF-8" />
+        <meta name="viewport" content="width=device-width, initial-scale=1" />
+        <meta name="theme-color" content="#ffffff" />
+        <meta
+            name="description"
+            content="Use the apps of Monsieurtis from a terminal, from Claude, or from your own code."
+        />
+        <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
+        <title>Docs · Monsieurtis</title>
+        <link rel="stylesheet" href="/src/docs.css" />
+    </head>
+    <body>
+        <header>
+            <a class="home" href="/">Monsieurtis</a>
+            <nav class="tabs" aria-label="Pages">
+                <a href="/">Apps</a>
+                <a href="/docs" aria-current="page">Docs</a>
+            </nav>
+        </header>
+
+        <main>
+            <h1>Docs</h1>
+            <p class="lead">
+                Use the apps from a terminal, from Claude, or from your own
+                code, with the same account and the same rights as on the site.
+            </p>
+
+            <section aria-labelledby="cli">
+                <h2 id="cli">Command line</h2>
+                <p>
+                    <code>tis</code> works on macOS and Linux. Install it, then
+                    sign in with your MonsieurTis account:
+                </p>
+                <pre><code>curl -fsSL https://monsieurtis.com/install.sh | sh</code></pre>
+                <pre><code>tis login</code></pre>
+                <p>
+                    Each app has its commands. Add <code>--help</code> to any of
+                    them.
+                </p>
+                <pre><code>tis linlin setups list --search "tarte"</code></pre>
+                <p>To update it, install it again.</p>
+            </section>
+
+            <section aria-labelledby="mcp">
+                <h2 id="mcp">Claude, and other AI</h2>
+                <p>
+                    One MCP server for every app your account has access to. It
+                    can read, create and update, but not delete.
+                </p>
+                <h3>claude.ai</h3>
+                <p>
+                    Settings → Connectors → Add custom connector. The address:
+                </p>
+                <pre><code>https://mcp.monsieurtis.com/mcp</code></pre>
+                <p>
+                    Under Advanced settings, the OAuth client ID, with no
+                    secret:
+                </p>
+                <pre><code>tis-mcp</code></pre>
+                <h3>Claude Code</h3>
+                <pre><code>claude mcp add --transport http --client-id tis-mcp --callback-port 54217 monsieurtis https://mcp.monsieurtis.com/mcp</code></pre>
+                <p>Then type <code>/mcp</code> to sign in.</p>
+            </section>
+
+            <section aria-labelledby="api">
+                <h2 id="api">API</h2>
+                <ul>
+                    <li>
+                        <a href="https://openapi-linlin.monsieurtis.com"
+                            >LinLin playground</a
+                        >
+                        <span
+                            >Try every call from your browser, signed in as
+                            you.</span
+                        >
+                    </li>
+                    <li>
+                        <a href="https://docs-linlin.monsieurtis.com"
+                            >LinLin reference</a
+                        >
+                        <span>Every call, its fields and its errors.</span>
+                    </li>
+                    <li>
+                        <a
+                            href="https://openapi-linlin.monsieurtis.com/openapi.json"
+                            >LinLin OpenAPI spec</a
+                        >
+                        <span>For the tools that read one.</span>
+                    </li>
+                </ul>
+            </section>
+        </main>
+        <script type="module" src="/src/docs.ts"></script>
+    </body>
+</html>

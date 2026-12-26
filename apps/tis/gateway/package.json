@@ -1,0 +1,39 @@
+{
+    "name": "tis-gateway",
+    "version": "0.0.1",
+    "private": true,
+    "scripts": {
+        "build": "nest build",
+        "start": "nest start --exec bun",
+        "start:dev": "nest start --watch --exec bun",
+        "start:prod": "bun dist/main.js",
+        "typecheck": "tsc --noEmit",
+        "lint": "eslint .",
+        "test": "vitest run --passWithNoTests",
+        "format": "prettier --write . --ignore-path ../../../.gitignore --ignore-path ../../../.prettierignore && eslint --fix .",
+        "check": "prettier --check . --ignore-path ../../../.gitignore --ignore-path ../../../.prettierignore"
+    },
+    "dependencies": {
+        "@modelcontextprotocol/sdk": "catalog:mcp",
+        "@monsieurtis/ory": "workspace:*",
+        "@monsieurtis/ory-nest": "workspace:*",
+        "@nestjs/common": "catalog:nest",
+        "@nestjs/core": "catalog:nest",
+        "@nestjs/platform-express": "catalog:nest",
+        "reflect-metadata": "catalog:nest",
+        "rxjs": "catalog:nest"
+    },
+    "devDependencies": {
+        "@monsieurtis/eslint-config": "workspace:*",
+        "@monsieurtis/linlin-interfaces": "workspace:*",
+        "@monsieurtis/tsconfig": "workspace:*",
+        "@nestjs/cli": "catalog:nest",
+        "@swc/cli": "catalog:nest",
+        "@swc/core": "catalog:nest",
+        "@types/express": "catalog:nest",
+        "@types/node": "catalog:tooling",
+        "eslint": "catalog:tooling",
+        "prettier": "catalog:tooling",
+        "vitest": "catalog:build"
+    }
+}

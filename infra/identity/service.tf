@@ -31,7 +31,7 @@ locals {
       image   = local.identity_image
       command = ["hydra", "serve", "all", "--config", "/config/hydra.yaml"]
       cpu     = "0.25"
-      env     = {}
+      env     = { OAUTH2_TOKEN_HOOK_AUTH_CONFIG_VALUE = random_password.token_hook.result }
       secrets = { DSN = "HYDRA_DSN", SECRETS_SYSTEM = "SECRETS_SYSTEM" }
     }
     keto = {
@@ -53,6 +53,7 @@ locals {
         HYDRA_ADMIN_URL     = "http://127.0.0.1:4445"
         KETO_READ_URL       = "http://127.0.0.1:4466"
         PUBLIC_AUTH_ORIGIN  = "https://${local.login_host}"
+        TOKEN_HOOK_SECRET   = random_password.token_hook.result
       }
       secrets = {}
     }

@@ -2,7 +2,8 @@
 import type { CommandGroup } from "./command";
 import { linlin } from "./commands/linlin";
 import { repo } from "./commands/repo";
-import { error, paint } from "./utils/log";
+import { paint } from "./utils/log";
+import { runPublicCli } from "./utils/public-cli";
 
 const GROUPS: CommandGroup[] = [repo, linlin];
 
@@ -25,6 +26,11 @@ const usage = (group?: CommandGroup): string => {
         ...GROUPS.map(
             (g) => `  ${g.name.padEnd(width)}  ${paint("dim", g.description)}`,
         ),
+        "",
+        paint(
+            "dim",
+            "Anything else goes to the public CLI: tis login, tis linlin setups --help",
+        ),
     ].join("\n");
 };
 
@@ -40,11 +46,7 @@ const main = async (argv: string[]): Promise<number> => {
     }
 
     const group = GROUPS.find((g) => g.name === groupName);
-    if (!group) {
-        error(`unknown group "${groupName}"\n`);
-        console.log(usage());
-        return 1;
-    }
+    if (!group) return runPublicCli(argv);
 
     if (isHelp(commandName)) {
         console.log(usage(group));
@@ -52,11 +54,7 @@ const main = async (argv: string[]): Promise<number> => {
     }
 
     const command = group.commands.find((c) => c.name === commandName);
-    if (!command) {
-        error(`unknown command "${group.name} ${commandName}"\n`);
-        console.log(usage(group));
-        return 1;
-    }
+    if (!command) return runPublicCli(argv);
 
     return command.run(rest);
 };

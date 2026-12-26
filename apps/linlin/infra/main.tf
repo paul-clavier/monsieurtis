@@ -11,7 +11,6 @@ module "server" {
     ENV                 = "production"
     CLIENT_HOST         = "linlin.monsieurtis.com"
     OIDC_ISSUER_URL     = "https://oauth.monsieurtis.com"
-    OIDC_CLIENT_ID      = "linlin"
     S3_ENDPOINT         = "https://${var.cloudflare_account_id}.r2.cloudflarestorage.com"
     S3_REGION           = "auto"
     S3_BUCKET           = "linlin"
@@ -31,13 +30,24 @@ module "edge" {
   single_page_app = true
   routes = [{
     origin = module.server.url
-    paths = [
-      "/api",
-      "/api/*",
-      # Where an MCP client finds how to sign in (RFC 9728).
-      "/.well-known/oauth-protected-resource",
-      "/.well-known/oauth-protected-resource/*",
-    ]
+    paths  = ["/api", "/api/*"]
+  }]
+  cloudflare_account_id = var.cloudflare_account_id
+  cloudflare_zone_id    = var.cloudflare_zone_id
+}
+
+# The Swagger playground. The API answers on its address too, so that its calls
+# stay on one origin.
+module "playground" {
+  source = "../../../infra/modules/edge"
+
+  name            = "linlin-playground"
+  hostnames       = ["openapi-linlin.monsieurtis.com"]
+  site_directory  = "${path.module}/../linlin-playground/dist"
+  single_page_app = true
+  routes = [{
+    origin = module.server.url
+    paths  = ["/api", "/api/*"]
   }]
   cloudflare_account_id = var.cloudflare_account_id
   cloudflare_zone_id    = var.cloudflare_zone_id

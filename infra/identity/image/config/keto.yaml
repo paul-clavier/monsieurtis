@@ -2,7 +2,7 @@
 # The DSN comes from an env var (service.tf).
 #
 # Namespaces define the universe of object types we can write tuples about:
-#   - app          : "this user can access app X"
+#   - app          : "this user can access app X", "is an admin of app X"
 #   - team         : "this user is a member of team X"
 #   - crocus-admin : "this user can administer the SSO console"
 #

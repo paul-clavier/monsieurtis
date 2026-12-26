@@ -1,0 +1,21 @@
+---
+title: Command line
+---
+
+`tis` is the command line of all the apps of MonsieurTis, for macOS and Linux.
+
+```bash
+curl -fsSL https://monsieurtis.com/install.sh | sh
+tis login
+```
+
+Linlin's commands are under `tis linlin`:
+
+```bash
+tis linlin setups list --search "tarte"
+tis linlin setups get --id <id> --include ingredients
+tis linlin cook-ups list --format json
+tis linlin photos upload --setup-id <id> --file photo.jpg
+```
+
+Add `--help` to any command for its options.
