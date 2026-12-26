@@ -19,9 +19,6 @@ export const paths = {
     skills: join(root, "skills"),
     tools: join(root, "tools"),
     bin: join(root, "bin"),
-    /** Chromium, and the profile it keeps the user's sign-ins in. */
-    browsers: join(root, "browsers"),
-    browserProfile: join(root, "browser-profile"),
     runtime: join(root, "runtime"),
     /** What a program needs as a file for a moment. Emptied at each start. */
     passing: join(root, "runtime", "passing"),

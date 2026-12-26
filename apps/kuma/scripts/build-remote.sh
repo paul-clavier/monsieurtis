@@ -4,7 +4,7 @@ set -e
 cd "$(dirname "$0")/.."
 out=${1:-dist/remote}
 # Only the app on a computer uses these two.
-local="--external playwright-core --external @earendil-works/pi-coding-agent"
+local="--external @earendil-works/pi-coding-agent"
 rm -rf "$out"
 mkdir -p "$out"
 bun build src/server/index.ts --target=node $local --outfile="$out/server.mjs"

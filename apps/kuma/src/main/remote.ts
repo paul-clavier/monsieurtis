@@ -12,6 +12,7 @@ import type {
     Topic,
     Trigger,
 } from "#shared/types";
+import type { RemoteUsage } from "#shared/usage";
 import { basename } from "node:path";
 import WebSocket from "ws";
 import type { ServerAccess } from "./modal";
@@ -64,6 +65,7 @@ export class Remote {
             push: (message: PushMessage) => void;
             deploy: (earlier: ServerAccess | null) => Promise<ServerAccess>;
             delete: () => Promise<void>;
+            usage: () => Promise<RemoteUsage>;
             /** The MonsieurTis account, for triggers. */
             account: () => Promise<{ user: string; token: string } | null>;
             gateway: string;
@@ -421,6 +423,8 @@ export class Remote {
             ...api,
             deployRemote: () => this.deploy(),
             deleteRemote: () => this.delete(),
+            getRemoteUsage: async () =>
+                this.access() ? this.options.usage() : null,
             signOut: async () => {
                 // First: it takes the account to say it.
                 const told = await this.unlink().then(

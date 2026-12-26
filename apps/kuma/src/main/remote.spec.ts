@@ -50,6 +50,7 @@ const setUp = async (account: { user: string; token: string } | null) => {
     const remote = new Remote({
         store,
         gateway,
+        usage: vi.fn(),
         account: () => Promise.resolve(account),
         setup: vi.fn(),
         changed: vi.fn(),

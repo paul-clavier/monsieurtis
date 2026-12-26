@@ -100,7 +100,8 @@ variable "apps" {
       databases = { linlin = "DATABASE_URL" }
       bucket    = true
     }
-    # The bucket is only for its backups.
+    # The bucket is for its backups, and the sessions of its users (`users/`),
+    # encrypted by their Kuma.
     kuma = {
       databases = { kuma = "DATABASE_URL" }
       bucket    = true

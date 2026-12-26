@@ -28,6 +28,7 @@ import {
 import { createRequire } from "node:module";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
+import { setTimeout } from "node:timers/promises";
 import { makeIcon } from "./icon";
 
 const ARCHS = ["arm64", "x64"] as const;
@@ -39,6 +40,27 @@ const release = join(root, "release");
 
 const run = (program: string, args: string[], cwd = root) =>
     execFileSync(program, args, { cwd, stdio: "inherit" });
+
+// macOS sometimes refuses for a moment, while it still reads the new files.
+const makeImage = async (folder: string, dmg: string, tries = 5) => {
+    try {
+        run("hdiutil", [
+            "create",
+            "-volname",
+            "Kuma",
+            "-srcfolder",
+            folder,
+            "-format",
+            "UDZO",
+            "-ov",
+            dmg,
+        ]);
+    } catch (error) {
+        if (tries === 1) throw error;
+        await setTimeout(10_000);
+        await makeImage(folder, dmg, tries - 1);
+    }
+};
 
 const readJson = <T>(file: string) =>
     JSON.parse(readFileSync(file, "utf8")) as T;
@@ -200,18 +222,7 @@ const pack = async (work: string, arch: Arch) => {
     renameSync(app, join(image, "Kuma.app"));
     symlinkSync("/Applications", join(image, "Applications"));
     const dmg = join(release, `Kuma-${arch}.dmg`);
-    run("hdiutil", [
-        "create",
-        "-quiet",
-        "-volname",
-        "Kuma",
-        "-srcfolder",
-        image,
-        "-format",
-        "UDZO",
-        "-ov",
-        dmg,
-    ]);
+    await makeImage(image, dmg);
 };
 
 checkEnv();

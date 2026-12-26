@@ -117,3 +117,4 @@ before the app's first deploy.
 - [ ] you can sign in to Linlin
 - [ ] `https://kuma.monsieurtis.com/webhooks/x` answers with an error of the gateway, not with
       the site
+- [ ] `https://kuma.monsieurtis.com/sessions` answers 401

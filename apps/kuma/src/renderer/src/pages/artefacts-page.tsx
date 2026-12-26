@@ -7,6 +7,7 @@ import {
 import type { Deletion } from "#/blocks/confirm-delete";
 import { ConfirmDelete } from "#/blocks/confirm-delete";
 import { Mark, Row, Rows } from "#/blocks/rows";
+import { Scripts } from "#/blocks/scripts";
 import { useNavigation } from "#/hooks/navigation";
 import { Page, PageHeader } from "#/layouts/page";
 import { timeAgo } from "#/utils/format";
@@ -29,6 +30,12 @@ import {
     EmptyTitle,
 } from "@monsieurtis/ui/components/empty";
 import { Input } from "@monsieurtis/ui/components/input";
+import {
+    Tabs,
+    TabsContent,
+    TabsList,
+    TabsTrigger,
+} from "@monsieurtis/ui/components/tabs";
 import { cn } from "@monsieurtis/ui/lib/utils";
 import {
     ArrowLeftIcon,
@@ -36,16 +43,24 @@ import {
     EllipsisIcon,
     FileCode2Icon,
     FolderPlusIcon,
+    PlusIcon,
 } from "lucide-react";
 import type { DragEvent, ReactNode } from "react";
 import { useState } from "react";
 
 const DRAG_TYPE = "application/x-kuma-artefact";
 
-export const ArtefactsPage = ({ id }: { id?: string }) => {
+export const ArtefactsPage = ({
+    id,
+    tab,
+}: {
+    id?: string;
+    tab?: "scripts";
+}) => {
     const { go } = useNavigation();
     const { data: artefacts } = useApi("listArtefacts");
     const { data: groups = [] } = useApi("listArtefactGroups");
+    const [adding, setAdding] = useState(false);
     const [renaming, setRenaming] = useState<string | null>(null);
     const [deletion, setDeletion] = useState<Deletion | null>(null);
     const open = artefacts?.find((a) => a.id === id);
@@ -132,60 +147,95 @@ export const ArtefactsPage = ({ id }: { id?: string }) => {
     const grouped = new Set(groups.flatMap((g) => g.artefactIds));
 
     return (
-        <Page
-            title="Artefacts"
-            actions={
-                <Button
-                    size="sm"
-                    variant="outline"
-                    onClick={() => void newGroup()}
-                >
-                    <FolderPlusIcon /> New group
-                </Button>
+        <Tabs
+            value={tab ?? "apps"}
+            onValueChange={(next) =>
+                go(
+                    next === "scripts"
+                        ? { page: "artefacts", tab: "scripts" }
+                        : { page: "artefacts" },
+                )
             }
+            className="h-full"
         >
-            {artefacts?.length === 0 && (
-                <Empty>
-                    <EmptyHeader>
-                        <EmptyMedia variant="icon">
-                            <FileCode2Icon />
-                        </EmptyMedia>
-                        <EmptyTitle>No artefacts yet</EmptyTitle>
-                    </EmptyHeader>
-                </Empty>
-            )}
-            {groups.map((group) => (
-                <GroupSection
-                    key={group.id}
-                    group={group}
-                    renaming={renaming === group.id}
-                    setRenaming={setRenaming}
-                    onDelete={setDeletion}
-                >
-                    <Rows empty="Empty">
-                        {rows(
-                            (artefacts ?? []).filter((a) =>
-                                group.artefactIds.includes(a.id),
-                            ),
-                            group,
+            <Page
+                title="Artefacts"
+                actions={
+                    <>
+                        <TabsList variant="line" className="no-drag mr-2 h-8">
+                            <TabsTrigger value="apps">Apps</TabsTrigger>
+                            <TabsTrigger value="scripts">Scripts</TabsTrigger>
+                        </TabsList>
+                        {tab ? (
+                            <Button
+                                size="sm"
+                                variant="outline"
+                                onClick={() => setAdding(true)}
+                            >
+                                <PlusIcon /> New script
+                            </Button>
+                        ) : (
+                            <Button
+                                size="sm"
+                                variant="outline"
+                                onClick={() => void newGroup()}
+                            >
+                                <FolderPlusIcon /> New group
+                            </Button>
                         )}
-                    </Rows>
-                </GroupSection>
-            ))}
-            {/* Dropping here takes it out of its group. */}
-            <DropArea groupId={null}>
-                <Rows>
-                    {rows(
-                        (artefacts ?? []).filter((a) => !grouped.has(a.id)),
-                        null,
+                    </>
+                }
+            >
+                <TabsContent value="scripts" className="flex flex-col gap-4">
+                    <Scripts adding={adding} onAdded={() => setAdding(false)} />
+                </TabsContent>
+                <TabsContent value="apps" className="flex flex-col gap-10">
+                    {artefacts?.length === 0 && (
+                        <Empty>
+                            <EmptyHeader>
+                                <EmptyMedia variant="icon">
+                                    <FileCode2Icon />
+                                </EmptyMedia>
+                                <EmptyTitle>No apps yet</EmptyTitle>
+                            </EmptyHeader>
+                        </Empty>
                     )}
-                </Rows>
-            </DropArea>
-            <ConfirmDelete
-                deletion={deletion}
-                onClose={() => setDeletion(null)}
-            />
-        </Page>
+                    {groups.map((group) => (
+                        <GroupSection
+                            key={group.id}
+                            group={group}
+                            renaming={renaming === group.id}
+                            setRenaming={setRenaming}
+                            onDelete={setDeletion}
+                        >
+                            <Rows empty="Empty">
+                                {rows(
+                                    (artefacts ?? []).filter((a) =>
+                                        group.artefactIds.includes(a.id),
+                                    ),
+                                    group,
+                                )}
+                            </Rows>
+                        </GroupSection>
+                    ))}
+                    {/* Dropping here takes it out of its group. */}
+                    <DropArea groupId={null}>
+                        <Rows>
+                            {rows(
+                                (artefacts ?? []).filter(
+                                    (a) => !grouped.has(a.id),
+                                ),
+                                null,
+                            )}
+                        </Rows>
+                    </DropArea>
+                </TabsContent>
+                <ConfirmDelete
+                    deletion={deletion}
+                    onClose={() => setDeletion(null)}
+                />
+            </Page>
+        </Tabs>
     );
 };
 

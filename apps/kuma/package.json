@@ -1,7 +1,7 @@
 {
     "name": "kuma",
     "productName": "Kuma",
-    "version": "0.1.1",
+    "version": "0.2.0",
     "private": true,
     "type": "module",
     "description": "Kuma: a desktop app to run daily-life agents locally, on Pi.",
@@ -32,7 +32,6 @@
         "@modelcontextprotocol/sdk": "catalog:mcp",
         "croner": "catalog:build",
         "node-pty": "1.1.0",
-        "playwright-core": "1.66.1",
         "ws": "^8.21.0",
         "zod": "catalog:zod"
     },

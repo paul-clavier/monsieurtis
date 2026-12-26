@@ -48,6 +48,7 @@ const TOPICS: Record<Topic, ApiMethod[]> = {
     triggers: ["listTriggers"],
     memories: ["listMemories"],
     localTools: ["listLocalTools"],
+    usage: ["getUsage", "getRemoteUsage"],
 };
 
 export const invalidate = (topics: Topic[]) => {

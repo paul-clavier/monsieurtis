@@ -13,14 +13,15 @@ import { useEffect, useRef, useState } from "react";
 import { toast } from "sonner";
 import { Attachments } from "./attachments";
 import { PlanBadge } from "./chatgpt";
+import { useMentions } from "./mentions";
 import { MESSAGE_BOX, MESSAGE_TEXT } from "./message-box";
 import { isUsable, ModelSelect, ProfileSelect } from "./profile-select";
+import { UsageRing } from "./usage";
 
 const draftKey = (id: string) => `draft:${id}`;
 
 export const Composer = ({ session }: { session: Session }) => {
     const { data: state } = useApi("getState");
-    const { data: skills = [] } = useApi("listSkills");
     const [text, setText] = useState(
         () => localStorage.getItem(draftKey(session.id)) ?? "",
     );
@@ -66,36 +67,16 @@ export const Composer = ({ session }: { session: Session }) => {
         field.current?.focus();
     };
 
-    const typedSkill = /^\/([a-z0-9-]*)$/.exec(text)?.[1];
-    const suggestions =
-        typedSkill === undefined
-            ? []
-            : skills.filter((s) => s.name.startsWith(typedSkill)).slice(0, 6);
-    const pick = (name: string) => {
-        setText(`/${name} `);
-        field.current?.focus();
-    };
+    const mentions = useMentions({
+        profileId: session.profileId,
+        text,
+        setText,
+        field,
+    });
 
     return (
         <div className="relative">
-            {suggestions.length > 0 && (
-                <div className="absolute bottom-full mb-2 w-full rounded-xl border bg-popover p-1 shadow-lg">
-                    {suggestions.map((skill) => (
-                        <button
-                            key={skill.name}
-                            className="flex w-full gap-2 rounded-lg px-3 py-1.5 text-left text-sm outline-none hover:bg-accent focus-visible:bg-accent"
-                            onClick={() => pick(skill.name)}
-                        >
-                            <span className="shrink-0 font-medium">
-                                /{skill.name}
-                            </span>
-                            <span className="truncate text-muted-foreground">
-                                {skill.description}
-                            </span>
-                        </button>
-                    ))}
-                </div>
-            )}
+            {mentions.list}
             <InputGroup className={MESSAGE_BOX} {...attachments.handlers}>
                 {files.length > 0 && (
                     <InputGroupAddon align="block-start" className="p-0">
@@ -109,16 +90,16 @@ export const Composer = ({ session }: { session: Session }) => {
                     ref={field}
                     autoFocus
                     aria-label="Message"
-                    placeholder="Message"
+                    placeholder={["Message", mentions.hint]
+                        .filter(Boolean)
+                        .join(": ")}
                     className={cn(MESSAGE_TEXT, "max-h-60 min-h-14")}
                     value={text}
                     onChange={(e) => setText(e.target.value)}
+                    onSelect={mentions.onSelect}
                     onKeyDown={(e) => {
                         if (e.nativeEvent.isComposing) return;
-                        if (e.key === "Tab" && suggestions[0]) {
-                            e.preventDefault();
-                            pick(suggestions[0].name);
-                        }
+                        if (mentions.onKeyDown(e)) return;
                         if (e.key === "Enter" && !e.shiftKey) {
                             e.preventDefault();
                             if (ready) void send();
@@ -150,6 +131,7 @@ export const Composer = ({ session }: { session: Session }) => {
                             void act("updateSession", session.id, { model })
                         }
                     />
+                    <UsageRing model={session.model} remote={session.remote} />
                     {busy && (
                         <Button
                             size="icon-sm"

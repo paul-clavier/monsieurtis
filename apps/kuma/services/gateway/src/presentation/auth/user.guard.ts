@@ -1,4 +1,5 @@
 import { OIDC_CLIENT_ID, OIDC_ISSUER_URL } from "@/app.constants";
+import { isUuid } from "@/domain/session-copy/session-copy.entity";
 import {
     createAccessTokenVerifier,
     InvalidAccessTokenError,
@@ -38,7 +39,9 @@ export class UserGuard implements CanActivate {
         if (scheme?.toLowerCase() !== "bearer" || !token)
             throw new UnauthorizedException();
         try {
-            request.userId = (await this.verify(token)).sub;
+            const { sub } = await this.verify(token);
+            if (!isUuid(sub)) throw new UnauthorizedException();
+            request.userId = sub;
             return true;
         } catch (error) {
             if (error instanceof InvalidAccessTokenError)
