@@ -100,7 +100,7 @@ variable "apps" {
       databases = { linlin = "DATABASE_URL" }
       bucket    = true
     }
-    # The bucket is only for its backups.
+    # The bucket is for its backups, and the versions of the app (`releases/`).
     kuma = {
       databases = { kuma = "DATABASE_URL" }
       bucket    = true
