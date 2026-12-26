@@ -22,21 +22,21 @@ locals {
   servers = {
     kratos = {
       image   = local.identity_image
-      command = ["kratos", "serve", "all", "--config", "/config/kratos.yaml", "--watch-courier"]
+      command = ["/serve.sh", "kratos", "serve", "all", "--config", "/config/kratos.yaml", "--watch-courier"]
       cpu     = "0.25"
       env     = {}
       secrets = merge({ DSN = "KRATOS_DSN" }, local.kratos_secrets)
     }
     hydra = {
       image   = local.identity_image
-      command = ["hydra", "serve", "all", "--config", "/config/hydra.yaml"]
+      command = ["/serve.sh", "hydra", "serve", "all", "--config", "/config/hydra.yaml"]
       cpu     = "0.25"
       env     = { OAUTH2_TOKEN_HOOK_AUTH_CONFIG_VALUE = random_password.token_hook.result }
       secrets = { DSN = "HYDRA_DSN", SECRETS_SYSTEM = "SECRETS_SYSTEM" }
     }
     keto = {
       image   = local.identity_image
-      command = ["keto", "serve", "all", "--config", "/config/keto.yaml"]
+      command = ["/serve.sh", "keto", "serve", "all", "--config", "/config/keto.yaml"]
       cpu     = "0.1"
       env     = {}
       secrets = { DSN = "KETO_DSN" }
@@ -91,11 +91,11 @@ resource "google_cloud_run_v2_service" "identity" {
         value = random_password.edge.result
       }
 
-      # Not idle between two calls: Kratos sends its emails after it answered.
-      # An instance is then paid until it stops, 15 minutes after the last call.
+      # Paid while it answers, and paused between two calls. Kratos sends its
+      # emails after it answered: Crocus waits for them (see the Caddyfile).
       resources {
         limits            = { cpu = "0.15", memory = "128Mi" }
-        cpu_idle          = false
+        cpu_idle          = true
         startup_cpu_boost = true
       }
 
@@ -116,7 +116,7 @@ resource "google_cloud_run_v2_service" "identity" {
 
         resources {
           limits            = { cpu = containers.value.cpu, memory = "128Mi" }
-          cpu_idle          = false
+          cpu_idle          = true
           startup_cpu_boost = true
         }
 
@@ -147,8 +147,8 @@ resource "google_cloud_run_v2_service" "identity" {
   depends_on = [google_cloud_run_v2_job.setup]
 }
 
-# Only these paths wake the service, as each call keeps it up, and paid, for 15
-# minutes. Crawlers try hundreds of others all day long.
+# Only these paths wake the service: each start takes seconds, and is paid.
+# Crawlers try hundreds of others all day long.
 locals {
   crocus = "${path.module}/../../apps/crocus"
 

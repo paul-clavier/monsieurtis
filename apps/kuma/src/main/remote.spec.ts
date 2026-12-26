@@ -34,13 +34,25 @@ const setUp = async (
     updates = true,
 ) => {
     const told: string[] = [];
+    let secret: string | null = null;
+    let reachable = true;
+    const chatgpt = {
+        signIn: vi.fn(),
+        cancel: vi.fn(),
+        state: () => ({
+            status: secret ? ("ready" as const) : ("none" as const),
+            error: null,
+        }),
+        secret: () => secret,
+        handedOver: () => (secret = null),
+    };
     let status = 204;
     const gateway = await serve(({ method, url, headers }) => {
         told.push(`${method} ${url} ${headers.authorization}`);
         return { status };
     });
     const url = await serve((request) => ({
-        status: 200,
+        status: request.url === "/chatgpt" && !reachable ? 500 : 200,
         body:
             request.url === "/api/getState"
                 ? { version: server.version, linkToken: "link" }
@@ -73,12 +85,24 @@ const setUp = async (
         push: vi.fn(),
         deploy,
         updates,
+        chatgpt,
         delete: vi.fn(),
     });
     closing.push(() => remote.close());
     const signOut = vi.fn();
     const api = remote.join({ signOut } as never);
-    return { told, remote, api, signOut, deploy, fail: () => (status = 500) };
+    return {
+        told,
+        remote,
+        api,
+        signOut,
+        deploy,
+        chatgpt,
+        /** The browser came back. */
+        signedIn: () => (secret = "tokens"),
+        reach: (can: boolean) => (reachable = can),
+        fail: () => (status = 500),
+    };
 };
 
 it("links its server to the account once, and unlinks it", async () => {
@@ -178,4 +202,26 @@ it("says why an update failed, and doesn't try again by itself", async () => {
     );
     await remote.connect();
     expect(deploy).toHaveBeenCalledOnce();
+});
+
+it("hands a ChatGPT sign-in over, and keeps it until the server has it", async () => {
+    const { remote, chatgpt, signedIn, reach } = await setUp(null);
+    await expect(remote.connectChatGpt()).rejects.toThrow("isn't ready");
+    await remote.connect();
+    await remote.connectChatGpt();
+    expect(chatgpt.signIn).toHaveBeenCalledOnce();
+
+    reach(false);
+    signedIn();
+    await expect(remote.handOver()).rejects.toThrow();
+    expect(chatgpt.secret()).toBe("tokens");
+    expect(remote.state().chatgpt.status).toBe("waiting");
+
+    reach(true);
+    await remote.connect();
+    await vi.waitFor(() => expect(chatgpt.secret()).toBeNull());
+    expect(remote.state().chatgpt.status).toBe("ready");
+
+    await remote.disconnectChatGpt();
+    expect(remote.state().chatgpt.status).toBe("none");
 });
