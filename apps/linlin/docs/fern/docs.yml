@@ -16,23 +16,23 @@ colors:
 
 navbar-links:
     - type: secondary
-      text: Playground
-      url: https://openapi-linlin.monsieurtis.com
+      text: All docs
+      url: https://monsieurtis.com/docs
     - type: primary
       text: Open Linlin
       url: https://linlin.monsieurtis.com
 
 navigation:
-    - section: Start here
-      contents:
-          - page: Welcome
-            path: pages/welcome.mdx
-          - page: Sign in and permissions
-            path: pages/permissions.mdx
-          - page: Command line
-            path: pages/cli.mdx
-          - page: Claude and other AI (MCP)
-            path: pages/mcp.mdx
+    # The docs of every app start with these four, in this order.
+    - page: Overview
+      path: pages/overview.mdx
+    - page: API
+      path: pages/api.mdx
+    - page: CLI
+      path: pages/cli.mdx
+    - page: MCP
+      path: pages/mcp.mdx
+    # Then what Fern makes from the spec.
     - api: API reference
       # Ours is behind the MonsieurTis sign-in: openapi-linlin.monsieurtis.com.
       playground:

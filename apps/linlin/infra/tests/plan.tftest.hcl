@@ -23,6 +23,9 @@ run "plan" {
 
 run "no_docs_address_before_it_is_ours" {
   command = plan
+  variables {
+    docs_domain = null
+  }
 
   assert {
     condition     = length(cloudflare_dns_record.docs) == 0

@@ -1,8 +1,23 @@
 ---
-title: Sign in and permissions
+title: API
 ---
 
-Everything else needs a MonsieurTis account. The API takes the access token of [oauth.monsieurtis.com](https://oauth.monsieurtis.com) (OAuth 2, with PKCE) as `Authorization: Bearer <token>`. The command line, the playground and MCP get it for you.
+- [Playground](https://openapi-linlin.monsieurtis.com): try every call from your browser, signed in as you. The calls are real.
+- [OpenAPI spec](https://openapi-linlin.monsieurtis.com/openapi.json): for the tools that read one.
+
+The address of the API is `https://linlin.monsieurtis.com/api`. Each call is described in the API reference, in the menu.
+
+## Sign in
+
+Public setups, ingredients and tags can be read without an account:
+
+```bash
+curl "https://linlin.monsieurtis.com/api/tags"
+```
+
+Everything else needs a MonsieurTis account. The API takes the access token of [oauth.monsieurtis.com](https://oauth.monsieurtis.com) (OAuth 2, with PKCE) as `Authorization: Bearer <token>`. The playground, the CLI and MCP get it for you.
+
+## Permissions
 
 A call goes through when three things are true: the token has the permission, your account has the role, and the setup or cook-up is yours.
 

@@ -27,10 +27,24 @@ mock_provider "grafana" {
 
 variables {
   grafana_cloud_access_policy_token = "token"
+  image_tag                         = "abc"
 }
 
 run "plan" {
   command = plan
+}
+
+run "neon_and_modal_are_optional" {
+  command = plan
+  variables {
+    neon_usage_keys    = { kuma = "napi_1", linlin = "" }
+    modal_token_id     = "ak-1"
+    modal_token_secret = "as-1"
+  }
+  assert {
+    condition     = length(google_secret_manager_secret.usage) == 4
+    error_message = "The job gets the keys that exist."
+  }
 }
 
 run "refuses_a_check_that_wakes_the_sign_in" {

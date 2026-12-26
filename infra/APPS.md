@@ -87,7 +87,9 @@ Each step is a pull request to `main`, then one from `main` to the branch that d
       `apps/tis/README.md`
 - [ ] its scopes (`<app>:read`, `<app>:write`) in `tis-mcp` and `tis-cli`, in infra/identity
 - [ ] the app in `var.apps` of `apps/tis/infra`, and in `apps/tis/cli/fern/sdk-config.yml`
-- [ ] the job `cli` in `.github/workflows/<app>-cd.yml`: copy that of `linlin`
+- [ ] its docs: copy `apps/linlin/docs`. The menu starts with Overview, API (with the playground
+      and the spec), CLI and MCP, for every app. Add it to `apps/sunny/docs.html`
+- [ ] the jobs `cli` and `docs` in `.github/workflows/<app>-cd.yml`: copy those of `linlin`
 ```
 
 ## Later

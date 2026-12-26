@@ -30,6 +30,27 @@ locals {
         }
       }
     }
+    # The numbers come every 6 hours: usage.tf.
+    usage = {
+      every = 3600
+      rules = {
+        "Free plan almost used" = {
+          datasource = "prometheus"
+          expr       = "last_over_time(provider_free_used[13h]) > 0.75"
+          summary    = "{{ $labels.provider }}, {{ $labels.name }}: more than 75% of this month's free {{ $labels.resource }} is used. Past 100%, Neon stops the database until next month, and Modal bills."
+        }
+        "Something is billed" = {
+          datasource = "prometheus"
+          expr       = "last_over_time(provider_cost{kind=\"billed\"}[13h]) > 1"
+          summary    = "{{ $labels.provider }} bills more than 1 {{ $labels.currency }} this month. All of this should be free."
+        }
+        "Usage can't be read" = {
+          datasource = "prometheus"
+          expr       = "absent_over_time({__name__=~\"provider_cost|provider_free_used\"}[13h])"
+          summary    = "No usage of the providers for 13 hours. Look at the job `usage`."
+        }
+      }
+    }
     google = {
       every = 900
       rules = {
