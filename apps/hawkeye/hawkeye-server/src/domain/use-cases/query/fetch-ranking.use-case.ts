@@ -109,10 +109,15 @@ export function rankPlayers(
 
 function toSplits(results: CountedResult[]): PointsSplit[] {
     const splits = new Map<string, PointsSplit>();
-    for (const { category, surface, points } of results) {
+    for (const { name: tournament, category, surface, points } of results) {
         if (!points) continue;
-        const key = `${category} ${surface}`;
-        const split = splits.get(key) ?? { category, surface, points: 0 };
+        const key = `${tournament} ${category} ${surface}`;
+        const split = splits.get(key) ?? {
+            tournament,
+            category,
+            surface,
+            points: 0,
+        };
         split.points += points;
         splits.set(key, split);
     }
