@@ -14,7 +14,14 @@ import {
     type Point,
     type Random,
 } from "./ink";
-import { cake, courthouse, mountain, tree, type Drawing } from "./terrain";
+import {
+    cake,
+    courthouse,
+    hawkeye,
+    mountain,
+    tree,
+    type Drawing,
+} from "./terrain";
 
 interface Standing {
     draw: Drawing;
@@ -117,6 +124,32 @@ const ISLANDS: Record<string, (s: number, next: Random) => Land> = {
             })),
         ],
     }),
+    // A tennis court with rounded corners.
+    hawkeye: (s, next) => ({
+        shores: [
+            ring(
+                [0, s * 0.2],
+                [s * 0.44, s * 0.19],
+                0,
+                (a) =>
+                    (Math.abs(Math.cos(a)) ** 3.4 +
+                        Math.abs(Math.sin(a)) ** 3.4) **
+                    (-1 / 3.4),
+                160,
+            ),
+        ],
+        standing: [
+            { draw: hawkeye, at: [0, s * 0.27], size: s * 0.74 },
+            ...[
+                [-0.35, 0.1, 0.095],
+                [0.355, 0.1, 0.095],
+            ].map(([x = 0, y = 0, size = 0]) => ({
+                draw: tree,
+                at: [x * s, y * s] as const,
+                size: size * s * (0.95 + next() * 0.1),
+            })),
+        ],
+    }),
     // The app's paw, and nothing else.
     kuma: (s) => ({
         solid: true,
@@ -171,24 +204,23 @@ const mainland = (w: number, h: number, next: Random): Land[] => {
           ]
         : [
               [
-                  [1.2, 0.24],
-                  [0.9, 0.26],
-                  [0.86, 0.31],
-                  [0.76, 0.33],
-                  [0.79, 0.39],
-                  [0.9, 0.42],
-                  [0.92, 0.47],
-                  [1.2, 0.49],
+                  [1.2, 0.19],
+                  [0.9, 0.205],
+                  [0.86, 0.245],
+                  [0.76, 0.26],
+                  [0.79, 0.305],
+                  [0.9, 0.33],
+                  [0.92, 0.37],
+                  [1.2, 0.385],
               ],
               [
-                  [-0.2, 0.68],
-                  [0.08, 0.69],
-                  [0.13, 0.74],
-                  [0.09, 0.8],
-                  [0.16, 0.86],
-                  [0.12, 0.93],
-                  [0.2, 1.2],
-                  [-0.2, 1.2],
+                  [-0.2, 0.51],
+                  [0.08, 0.52],
+                  [0.13, 0.56],
+                  [0.09, 0.6],
+                  [0.16, 0.65],
+                  [0.1, 0.7],
+                  [-0.2, 0.72],
               ],
           ];
     const unit = Math.min(w, h) / 900;

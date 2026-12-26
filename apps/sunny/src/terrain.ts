@@ -471,3 +471,142 @@ export const courthouse: Drawing = (pen, [x, y], size) => {
         paint(step, PAPER, line);
     }
 };
+
+/** Hawkeye's landmark: a tennis ball with the eye of a hawk, behind the net. */
+export const hawkeye: Drawing = (pen, [x, y], size) => {
+    const line = size * 0.014 + 1;
+    const at = (dx: number, dy: number): Point => [
+        x + dx * size,
+        y - dy * size,
+    ];
+
+    // The lines of the court, around the net.
+    pen.lineWidth = line;
+    pen.beginPath();
+    pen.moveTo(...at(-0.4, 0.13));
+    pen.lineTo(...at(-0.46, -0.1));
+    pen.lineTo(...at(0.46, -0.1));
+    pen.lineTo(...at(0.4, 0.13));
+    pen.moveTo(...at(0, 0));
+    pen.lineTo(...at(0, -0.1));
+    pen.stroke();
+
+    // The ball, with its shade on the east side.
+    const r = size * 0.36;
+    const [cx, cy] = at(0, 0.44);
+    const ball = new Path2D();
+    ball.arc(cx, cy, r, 0, Math.PI * 2);
+    pen.fillStyle = PAPER;
+    pen.fill(ball);
+    pen.save();
+    pen.clip(ball);
+    pen.fillStyle = INK;
+    pen.beginPath();
+    pen.rect(cx - r * 2, cy - r * 2, r * 4, r * 4);
+    pen.arc(cx - r * 0.13, cy - r * 0.08, r * 0.98, 0, Math.PI * 2);
+    pen.fill("evenodd");
+    // The seam: one curve above the eye, one under it.
+    for (const side of [-1, 1]) {
+        const seam = new Path2D();
+        seam.arc(cx, cy + side * r * 1.42, r * 0.92, 0, Math.PI * 2);
+        pen.strokeStyle = INK;
+        pen.lineWidth = line * 4.4;
+        pen.stroke(seam);
+        pen.strokeStyle = PAPER;
+        pen.lineWidth = line * 2;
+        pen.stroke(seam);
+    }
+    pen.restore();
+    pen.strokeStyle = INK;
+    pen.lineWidth = line * 1.7;
+    pen.stroke(ball);
+
+    // The eye, under a brow that frowns.
+    const eye = new Path2D();
+    eye.moveTo(cx - r * 0.72, cy - r * 0.2);
+    eye.quadraticCurveTo(cx, cy - r * 0.34, cx + r * 0.7, cy + r * 0.16);
+    eye.quadraticCurveTo(
+        cx - r * 0.2,
+        cy + r * 0.72,
+        cx - r * 0.72,
+        cy - r * 0.2,
+    );
+    pen.fillStyle = PAPER;
+    pen.fill(eye);
+    pen.save();
+    pen.clip(eye);
+    const [ix, iy] = [cx - r * 0.08, cy + r * 0.04];
+    pen.lineWidth = line;
+    pen.beginPath();
+    pen.arc(ix, iy, r * 0.29, 0, Math.PI * 2);
+    pen.stroke();
+    pen.fillStyle = INK;
+    pen.beginPath();
+    pen.arc(ix, iy, r * 0.2, 0, Math.PI * 2);
+    pen.fill();
+    pen.fillStyle = PAPER;
+    pen.beginPath();
+    pen.arc(ix - r * 0.07, iy - r * 0.05, r * 0.06, 0, Math.PI * 2);
+    pen.fill();
+    pen.restore();
+    pen.lineWidth = line * 1.3;
+    pen.stroke(eye);
+    pen.fillStyle = INK;
+    pen.beginPath();
+    pen.moveTo(cx - r * 0.88, cy - r * 0.42);
+    pen.quadraticCurveTo(
+        cx + r * 0.1,
+        cy - r * 0.52,
+        cx + r * 0.78,
+        cy + r * 0.2,
+    );
+    pen.quadraticCurveTo(cx, cy - r * 0.24, cx - r * 0.88, cy - r * 0.42);
+    pen.fill();
+    pen.stroke();
+
+    // The net, that sags in the middle.
+    const [half, tall, sag] = [0.45, 0.15, 0.025];
+    const top = (dx: number) => tall - sag * (1 - (dx / half) ** 2);
+    const net = new Path2D();
+    net.moveTo(...at(-half, 0));
+    net.lineTo(...at(-half, tall));
+    net.quadraticCurveTo(...at(0, tall - sag * 2), ...at(half, tall));
+    net.lineTo(...at(half, 0));
+    net.closePath();
+    pen.fillStyle = PAPER;
+    pen.fill(net);
+    pen.lineWidth = line * 0.6;
+    pen.beginPath();
+    for (let i = 1; i < 18; i++) {
+        const dx = -half + (i / 18) * half * 2;
+        pen.moveTo(...at(dx, 0));
+        pen.lineTo(...at(dx, top(dx)));
+    }
+    for (const dy of [0.035, 0.07]) {
+        pen.moveTo(...at(-half, dy));
+        pen.lineTo(...at(half, dy));
+    }
+    pen.stroke();
+    pen.lineWidth = line;
+    pen.stroke(net);
+    // Its white band, between two black posts.
+    for (const [color, width] of [
+        [INK, 4.4],
+        [PAPER, 2.4],
+    ] as const) {
+        pen.strokeStyle = color;
+        pen.lineWidth = line * width;
+        pen.beginPath();
+        pen.moveTo(...at(-half, tall));
+        pen.quadraticCurveTo(...at(0, tall - sag * 2), ...at(half, tall));
+        pen.stroke();
+    }
+    pen.strokeStyle = INK;
+    pen.lineWidth = line * 3;
+    pen.beginPath();
+    for (const side of [-half, half]) {
+        pen.moveTo(...at(side, -0.01));
+        pen.lineTo(...at(side, tall + 0.025));
+    }
+    pen.stroke();
+};

@@ -1,25 +1,28 @@
 # Plans with made up providers: no account, no secret.
-mock_provider "google" {}
+mock_provider "google" {
+  mock_data "google_project" {
+    defaults = { number = "123456789" }
+  }
+}
+mock_provider "cloudflare" {}
 
 variables {
   image_tag             = "abc"
   cloudflare_account_id = "account"
+  cloudflare_zone_id    = "zone"
 }
 
 run "plan" {
   command = plan
 
   assert {
-    condition     = module.migrate.runs_on_deploy == "wait"
-    error_message = "The deploy must wait for the migration."
+    condition     = module.server.url == "https://hawkeye-server-123456789.europe-west1.run.app"
+    error_message = "Not the address that Cloud Run gives."
   }
+
   assert {
     condition     = module.refresh.runs_on_deploy == null && module.import.runs_on_deploy == "start"
     error_message = "A deploy starts the whole import, and nothing else."
-  }
-  assert {
-    condition     = module.migrate.schedule == null
-    error_message = "A migration is for a deploy only."
   }
   # Neon gives 100 hours a month, and stays up 5 minutes after each run.
   assert {

@@ -6,12 +6,27 @@ on:
         branches:
             - app_ennies_main
     workflow_dispatch:
+    # The Assemblée publishes each night: the site is built again with it.
+    schedule:
+        - cron: "0 5 * * *"
 
 permissions:
     contents: read
 
 jobs:
+    # A schedule runs on main, which can't deploy: it asks for a run on the branch that can.
+    refresh:
+        if: github.event_name == 'schedule'
+        runs-on: ubuntu-latest
+        permissions:
+            actions: write
+        steps:
+            - run: gh workflow run ennies-cd.yml --ref app_ennies_main --repo "$GITHUB_REPOSITORY"
+              env:
+                  GH_TOKEN: ${{ github.token }}
+
     deploy:
+        if: github.event_name != 'schedule'
         runs-on: ubuntu-latest
         environment: production
         permissions:
@@ -31,6 +46,18 @@ jobs:
             - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
 
             - uses: ./.github/actions/setup-bun
+
+            # The texts of the bills don't change once they are printed.
+            - uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830 # v4
+              with:
+                  path: |
+                      apps/ennies/.cache/texts
+                      apps/ennies/.cache/legi
+                  key: ennies-${{ github.run_id }}
+                  restore-keys: ennies-
+
+            - name: Build the data
+              run: bun run --filter ennies ingest
 
             - name: Build the site
               run: bun run --filter ennies build

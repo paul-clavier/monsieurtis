@@ -42,6 +42,23 @@ run "plan" {
   }
 }
 
+run "keeps_hawkeye_for_its_owner" {
+  command = plan
+
+  assert {
+    condition     = contains(local.desired.owner.apps, "hawkeye")
+    error_message = "The owner can't open Hawkeye."
+  }
+  assert {
+    condition     = length([for t in local.desired.tuples : t if t.object == "hawkeye"]) == 0
+    error_message = "A group can open Hawkeye: its data is for its owner only."
+  }
+  assert {
+    condition     = length([for t in local.desired.tuples : t if t.object == "linlin" && try(t.subject_set.object, "") == "monsieurtis_friends"]) == 1
+    error_message = "\"*\" must still open the other apps."
+  }
+}
+
 run "refuses_an_admin_without_access" {
   command = plan
   variables {

@@ -237,11 +237,15 @@ export const ArticleDiff = ({
     text,
     view,
     contributors = [],
+    folded = false,
 }: {
     text: ComparedText;
     view: View;
     contributors?: Person[];
+    /** Starts closed. */
+    folded?: boolean;
 }) => {
+    const [open, setOpen] = useState(!folded);
     const notes = text.traces.flatMap(({ from, instruction, outcome }) =>
         outcome.status === "applied"
             ? []
@@ -249,7 +253,8 @@ export const ArticleDiff = ({
     );
     return (
         <details
-            open
+            open={open}
+            onToggle={(event) => setOpen(event.currentTarget.open)}
             className="group/file scroll-mt-16 overflow-clip rounded-md border bg-card"
             id={text.key}
         >
@@ -303,8 +308,8 @@ export const ArticleDiff = ({
                     )}
                 </span>
             </summary>
-            <Problems items={notes} />
-            {view !== "texte" ? (
+            {open && <Problems items={notes} />}
+            {!open ? null : view !== "texte" ? (
                 <Diff text={text} split={view === "cote"} />
             ) : text.after ? (
                 <Reading text={text} />

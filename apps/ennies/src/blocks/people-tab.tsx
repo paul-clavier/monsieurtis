@@ -1,20 +1,27 @@
 import { Badge } from "@monsieurtis/ui/components/badge";
 import { GitPullRequestIcon } from "lucide-react";
-import type { Dossier, Person } from "../domain/dossier.entity.ts";
+import type { Amendment, Dossier, Person } from "../domain/dossier.entity.ts";
 import { GroupTag, PersonAvatar } from "./components/person.tsx";
 
 const ROLES = { depute: "Assemblée nationale", senateur: "Sénat", autre: "" };
 
 export const PeopleTab = ({
     dossier,
+    amendments,
     onAuthor,
 }: {
     dossier: Dossier;
+    amendments: Amendment[];
     onAuthor: (id: string) => void;
 }) => {
-    const { people, groups, amendments, authorIds, rapporteurIds } = dossier;
-    const signed = (person: Person) =>
-        amendments.filter((a) => a.authorId === person.id);
+    const { people, groups, authorIds, rapporteurIds } = dossier;
+    const byAuthor = new Map<string | null, Amendment[]>();
+    for (const amendment of amendments) {
+        const mine = byAuthor.get(amendment.authorId);
+        if (mine) mine.push(amendment);
+        else byAuthor.set(amendment.authorId, [amendment]);
+    }
+    const signed = (person: Person) => byAuthor.get(person.id) ?? [];
     const rank = (person: Person) =>
         (authorIds.includes(person.id) ? 2000 : 0) +
         (rapporteurIds.includes(person.id) ? 1000 : 0) +

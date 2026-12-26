@@ -1,4 +1,4 @@
-# The data pipeline. The pages come later: for now nothing here answers a call.
+# The site and its API, that only reads the database. The jobs fill it.
 
 locals {
   pipeline = {
@@ -16,16 +16,33 @@ locals {
   }
 }
 
-module "migrate" {
-  source = "../../../infra/modules/job"
+module "server" {
+  source = "../../../infra/modules/service"
 
-  app        = "hawkeye"
-  name       = "hawkeye-migrate"
-  image      = "hawkeye-migrate:${var.image_tag}"
-  on_deploy  = "wait"
-  secrets    = ["DATABASE_URL"]
-  project_id = var.project_id
-  region     = var.region
+  app           = "hawkeye"
+  name          = "hawkeye-server"
+  image         = local.pipeline.image
+  migrate_image = "hawkeye-migrate:${var.image_tag}"
+  health_path   = "/api"
+  secrets       = ["DATABASE_URL"]
+  env           = { OIDC_ISSUER_URL = "https://oauth.monsieurtis.com" }
+  project_id    = var.project_id
+  region        = var.region
+}
+
+module "edge" {
+  source = "../../../infra/modules/edge"
+
+  name            = "hawkeye"
+  hostnames       = ["hawkeye.monsieurtis.com"]
+  site_directory  = "${path.module}/../hawkeye-client/dist"
+  single_page_app = true
+  routes = [{
+    origin = module.server.url
+    paths  = ["/api", "/api/*"]
+  }]
+  cloudflare_account_id = var.cloudflare_account_id
+  cloudflare_zone_id    = var.cloudflare_zone_id
 }
 
 # What was played since the last time.
@@ -34,7 +51,7 @@ module "refresh" {
 
   app             = "hawkeye"
   name            = "hawkeye-refresh"
-  args            = ["--recent", "--steps", "fetch,rankings,matches"]
+  args            = ["dist/pipeline.js", "--recent", "--steps", "fetch,rankings,matches"]
   schedule        = "0 5 * * *"
   timeout_seconds = 900
   image           = local.pipeline.image
@@ -44,7 +61,8 @@ module "refresh" {
   project_id      = var.project_id
   region          = var.region
 
-  depends_on = [module.migrate]
+  # After its migration.
+  depends_on = [module.server]
 }
 
 # Everything since 2000. It only writes what changed, so it is long the first
@@ -54,6 +72,7 @@ module "import" {
 
   app  = "hawkeye"
   name = "hawkeye-import"
+  args = ["dist/pipeline.js"]
   # Each month, after the backup (Mondays, 03:00) and before the refresh.
   schedule        = "0 4 1 * *"
   on_deploy       = "start"
@@ -65,5 +84,6 @@ module "import" {
   project_id      = var.project_id
   region          = var.region
 
-  depends_on = [module.migrate]
+  # After its migration.
+  depends_on = [module.server]
 }

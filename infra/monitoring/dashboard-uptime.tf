@@ -47,7 +47,7 @@ locals {
     }
   }
 
-  site_overrides = [for job, name in { homepage = "Homepage", kuma = "Kuma", linlin = "Linlin" } : {
+  site_overrides = [for job, name in { homepage = "Homepage", hawkeye = "Hawkeye", kuma = "Kuma", linlin = "Linlin" } : {
     matcher = { id = "byRegexp", options = "/^${job}$/" }, properties = [{ id = "displayName", value = name }]
   }]
 
@@ -205,7 +205,7 @@ locals {
             overrides = [for job, name in {
               "identity-backup" = "Sign-in backup", "kuma-backup" = "Kuma backup", "linlin-backup" = "Linlin backup"
               "hawkeye-backup"  = "Hawkeye backup", "hawkeye-import" = "Hawkeye import", "hawkeye-refresh" = "Hawkeye refresh"
-              "identity-setup"  = "Sign-in deploy", "kuma-gateway-migrate" = "Kuma deploy", "linlin-server-migrate" = "Linlin deploy", "hawkeye-migrate" = "Hawkeye deploy"
+              "identity-setup"  = "Sign-in deploy", "kuma-gateway-migrate" = "Kuma deploy", "linlin-server-migrate" = "Linlin deploy", "hawkeye-server-migrate" = "Hawkeye deploy"
               "usage"           = "Costs and usage"
             } : { matcher = { id = "byRegexp", options = "/^${job}$/" }, properties = [{ id = "displayName", value = name }] }]
           }

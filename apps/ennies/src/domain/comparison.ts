@@ -4,13 +4,13 @@ import type { AmendedLaw } from "./amend-law.ts";
 import { amendLaw } from "./amend-law.ts";
 import type { Row } from "./diff.ts";
 import { diffParagraphs, isChanged } from "./diff.ts";
-import type { Amendment, Dossier } from "./dossier.entity.ts";
-import { articleKey } from "./references.ts";
+import type { Dossier, FullAmendment, LawArticle } from "./dossier.entity.ts";
+import { articleKey, lawKey } from "./references.ts";
 
 /** The law in force, or a version of the bill, alone or with amendments. */
 export interface Reading {
     versionId: string;
-    amendmentIds: string[];
+    amendments: FullAmendment[];
 }
 export const LAW_IN_FORCE = "loi";
 
@@ -41,36 +41,36 @@ export interface Comparison {
 }
 
 /** "L3262-1" → "L. 3262-1" */
-export const articleName = (key: string): string =>
-    key
-        .replace(/^([LRD])O?/, (letter) => `${letter}. `)
-        .replace(/(\d)([A-Z])$/, "$1 $2");
+export const articleName = (number: string): string =>
+    number.replace(/^(LO|[LRD])\.? ?(?=\d)/, (_, letter: string) =>
+        letter === "LO" ? "L.O. " : `${letter}. `,
+    );
 
 const capital = (text: string) => text.charAt(0).toUpperCase() + text.slice(1);
 
-const neighbor = (dossier: Dossier, key: string) => {
+/** A new article is next to the ones that it is named after. */
+const neighbor = (law: LawArticle[], text: string, number: string) => {
+    const articles = law.filter((a) => a.text === text);
     for (
-        let name = key;
+        let name = articleKey(number);
         name.includes("-");
         name = name.replace(/-[^-]*$/, "")
     ) {
-        const found = dossier.lawArticles.find((a) =>
-            a.number.startsWith(name),
+        const found = articles.find((a) =>
+            articleKey(a.number).startsWith(name),
         );
         if (found) return found;
     }
     return undefined;
 };
 
-const legifrance = (id: string) =>
-    `https://www.legifrance.gouv.fr/codes/article_lc/${id}`;
+const legifrance = ({ id, text }: LawArticle) =>
+    `https://www.legifrance.gouv.fr/${/^(?:code|livre)/.test(text) ? "codes" : "loda"}/article_lc/${id}`;
 
-const read = (dossier: Dossier, { versionId, amendmentIds }: Reading) => {
+const read = (dossier: Dossier, { versionId, amendments }: Reading) => {
     const version = dossier.versions.find((v) => v.id === versionId);
     if (!version) return { bill: [], traces: [] };
-    const chosen = dossier.amendments.filter(
-        (a) => amendmentIds.includes(a.id) && a.versionId === versionId,
-    );
+    const chosen = amendments.filter((a) => a.versionId === versionId);
     const { articles, traces } = amendBill(version.articles, chosen);
     return { bill: articles, traces };
 };
@@ -99,6 +99,8 @@ export const compare = (
     subject: Subject,
     from: Reading,
     to: Reading,
+    /** The articles that only amendments change: they come in another file. */
+    moreLaw: LawArticle[] = [],
 ): Comparison => {
     const before = read(dossier, from);
     const after = read(dossier, to);
@@ -144,63 +146,41 @@ export const compare = (
         };
     }
 
-    const oldLaw = amendLaw(dossier.lawArticles, before.bill);
-    const newLaw = amendLaw(dossier.lawArticles, after.bill);
-    const inForce = (key: string) =>
-        dossier.lawArticles.find((a) => articleKey(a.number) === key) ?? null;
-    const state = (law: AmendedLaw, key: string) => {
-        const amended = law.articles.find((a) => a.key === key);
-        return amended ? amended.after : (inForce(key)?.alineas ?? null);
+    const lawArticles = [...dossier.lawArticles, ...moreLaw];
+    const oldLaw = amendLaw(lawArticles, before.bill);
+    const newLaw = amendLaw(lawArticles, after.bill);
+    const inForce = new Map(
+        lawArticles.map((a) => [lawKey(a.text, a.number), a]),
+    );
+    const changes = new Map(
+        [...oldLaw.articles, ...newLaw.articles].map((a) => [a.key, a]),
+    );
+    const byKey = (law: AmendedLaw) =>
+        new Map(law.articles.map((a) => [a.key, a]));
+    const [old, current] = [byKey(oldLaw), byKey(newLaw)];
+    const state = (law: typeof old, key: string) => {
+        const amended = law.get(key);
+        return amended ? amended.after : (inForce.get(key)?.alineas ?? null);
     };
-    const keys = [
-        ...new Set([...oldLaw.articles, ...newLaw.articles].map((a) => a.key)),
-    ].sort((a, b) => a.localeCompare(b, "fr", { numeric: true }));
     return {
         standalone: newLaw.standalone,
         missed: newLaw.missed,
         amendmentTraces: after.traces,
-        texts: keys.map((key) => {
-            const article = inForce(key);
+        texts: [...changes].map(([key, { text: law, number }]) => {
+            const article = inForce.get(key);
             return text({
                 key,
-                title: `Article ${articleName(key)}`,
+                title: `Article ${articleName(article?.number ?? number)}`,
                 path: [
-                    capital(dossier.lawArticles[0]?.code ?? ""),
-                    // A new article is next to the ones that it is named after.
-                    ...((article ?? neighbor(dossier, key))?.path ?? []),
+                    capital(law.name),
+                    ...((article ?? neighbor(lawArticles, law.id, number))
+                        ?.path ?? []),
                 ],
-                url: article ? legifrance(article.id) : null,
-                before: state(oldLaw, key),
-                after: state(newLaw, key),
-                traces:
-                    newLaw.articles.find((a) => a.key === key)?.traces ?? [],
+                url: article ? legifrance(article) : null,
+                before: state(old, key),
+                after: state(current, key),
+                traces: current.get(key)?.traces ?? [],
             });
         }),
     };
-};
-
-/** The amendments passed on the version before that changed each article of law. */
-export const contributions = (
-    dossier: Dossier,
-    versionId: string,
-): Map<string, Amendment[]> => {
-    const index = dossier.versions.findIndex((v) => v.id === versionId);
-    const result = new Map<string, Amendment[]>();
-    for (const version of dossier.versions.slice(0, Math.max(index, 0)))
-        for (const amendment of dossier.amendments) {
-            if (
-                amendment.versionId !== version.id ||
-                amendment.fate !== "Adopté"
-            )
-                continue;
-            const without = { versionId: version.id, amendmentIds: [] };
-            const { texts } = compare(dossier, "loi", without, {
-                versionId: version.id,
-                amendmentIds: [amendment.id],
-            });
-            for (const { key, changed } of texts)
-                if (changed)
-                    result.set(key, [...(result.get(key) ?? []), amendment]);
-        }
-    return result;
 };

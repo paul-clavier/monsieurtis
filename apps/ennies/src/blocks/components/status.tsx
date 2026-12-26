@@ -9,7 +9,17 @@ import {
 } from "lucide-react";
 import type { DossierStatus } from "../../domain/dossier.entity.ts";
 
-const STATUS = {
+export const STATUS = {
+    deposee: {
+        label: "Déposée",
+        icon: MinusIcon,
+        tone: "text-muted-foreground",
+    },
+    rejetee: {
+        label: "Rejetée",
+        icon: XIcon,
+        tone: "border-removed/30 text-removed",
+    },
     discussion: {
         label: "En discussion",
         icon: CircleDotIcon,

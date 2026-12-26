@@ -1,111 +1,95 @@
-/** How much of the real amendments and bills the engine applies, and how well. */
+/**
+ * How well the engine reads the real texts of public/data. The best judge is the
+ * law itself: once a bill is promulgated, LEGI has each article as it was changed.
+ */
 import { readFile } from "node:fs/promises";
-import { amendBill } from "../src/domain/amend-bill.ts";
 import { amendLaw } from "../src/domain/amend-law.ts";
-import type {
-    BillArticle,
-    Dossier,
-    DossierSummary,
-} from "../src/domain/dossier.entity.ts";
+import type { Dossier, DossierSummary } from "../src/domain/dossier.entity.ts";
+import { openLegi } from "./lib/legi.ts";
 
 const load = async <T>(name: string): Promise<T> =>
-    JSON.parse(await readFile(`public/data/${name}.json`, "utf8"));
+    JSON.parse(await readFile(`public/data/${name}.json`, "utf8")) as T;
 const verbose = process.argv.includes("-v");
-const law = { full: 0, partial: 0 };
-const total = { full: 0, uncertain: 0, partial: 0, unpublished: 0 };
-for (const { id } of await load<DossierSummary[]>("index")) {
-    const dossier = await load<Dossier>(id);
-    console.log(`\n## ${id}`);
-    for (const version of dossier.versions) {
-        const { articles, missed, standalone } = amendLaw(
-            dossier.lawArticles,
-            version.articles,
-        );
-        const traces = [...articles.flatMap((a) => a.traces), ...missed];
-        const bad = traces.filter((t) => t.outcome.status !== "applied");
-        console.log(
-            `${version.label}: ${traces.length - bad.length}/${traces.length} instructions, ${standalone.length} standalone`,
-        );
-        for (const t of bad)
+const percent = (part: number, all: number) =>
+    `${part}/${all} (${((100 * part) / (all || 1)).toFixed(1)} %)`;
+/** LEGI has no accent on capitals, and gives the bill its number once it is a law. */
+const words = (alineas: string[]) =>
+    alineas
+        .join(" ")
+        .normalize("NFD")
+        .replace(/[\u0300-\u036f]/g, "")
+        .replace(/œ/g, "oe")
+        .toLowerCase()
+        .replace(
+            /loi (organique )?n° ?(?:[\d-]+ )?du (?:\d+(?:er)? \p{L}+ \d+ )?/gu,
+            "loi ",
+        )
+        .replace(/[^\p{L}\d]+/gu, " ")
+        .trim();
+
+const { bills } = await load<{ bills: DossierSummary[] }>("index");
+const legi = await openLegi();
+const instructions = { applied: 0, uncertain: 0, failed: 0 };
+const reasons = new Map<string, number>();
+const official = { same: 0, silent: 0, warned: 0, unknown: 0 };
+let readable = 0;
+let clean = 0;
+for (const { id } of bills) {
+    const bill = await load<Dossier>(`${id}/bill`);
+    const last = bill.versions.at(-1);
+    if (!last) continue;
+    readable++;
+    const { articles, missed } = amendLaw(bill.lawArticles, last.articles);
+    const traces = [...articles.flatMap((a) => a.traces), ...missed];
+    for (const { outcome, instruction } of traces) {
+        instructions[outcome.status]++;
+        if (outcome.status !== "failed") continue;
+        const reason = outcome.reason
+            .replace(/«.*»/, "« … »")
+            .replace(/article .*? introuvable : .*/, "article introuvable")
+            .replace(/\b(le|l’alinéa) [\dIVXa-z°]+( (?:bis|ter))? /, "$1 N ");
+        reasons.set(reason, (reasons.get(reason) ?? 0) + 1);
+        if (verbose)
             console.log(
-                `   ${t.outcome.status} ${JSON.stringify(t.outcome)} <- ${t.instruction.slice(0, 160)}`,
+                `${id}\t${outcome.reason.slice(0, 120)}\t${instruction.slice(0, 200)}`,
             );
     }
-    // An independent check: a version with its adopted amendments is the next version.
-    for (const [i, version] of dossier.versions.slice(0, -1).entries()) {
-        const adopted = dossier.amendments.filter(
-            (a) => a.versionId === version.id && a.fate === "Adopté",
+    if (traces.every((t) => t.outcome.status === "applied")) clean++;
+
+    if (!bill.enacted) continue;
+    for (const { key, after, traces: mine } of articles) {
+        // Another law can have changed it since: any later version will do.
+        const later = (await legi.find(key)).filter(
+            (v) => v.since > bill.lawDate && v.since < "2030",
         );
-        const words = (articles: BillArticle[]) =>
-            articles
-                .flatMap((a) =>
-                    a.alineas.map((x) => x.text.replace(/\(nouveau\)/g, "")),
-                )
-                .join(" ")
-                .split(/[\s«».;,–-]+/)
-                .filter(Boolean);
-        const target = words(dossier.versions[i + 1]!.articles);
-        const score = (articles: BillArticle[]) => {
-            const left = new Map<string, number>();
-            for (const w of target) left.set(w, (left.get(w) ?? 0) + 1);
-            const mine = words(articles);
-            const same = mine.filter((w) => {
-                const n = left.get(w) ?? 0;
-                if (n) left.set(w, n - 1);
-                return n > 0;
-            }).length;
-            return ((200 * same) / (mine.length + target.length)).toFixed(1);
-        };
-        const { articles } = amendBill(version.articles, adopted);
-        console.log(
-            `Same words as "${dossier.versions[i + 1]!.label}": ${score(version.articles)} % before, ${score(articles)} % with its ${adopted.length} adopted amendments`,
-        );
-    }
-    for (const amendment of dossier.amendments) {
-        const version = dossier.versions.find(
-            (v) => v.id === amendment.versionId,
-        )!;
-        const { traces } = amendBill(version.articles, [amendment]);
-        const kind = !amendment.dispositif.length
-            ? "unpublished"
-            : traces.some((t) => t.outcome.status === "failed") ||
-                !traces.length
-              ? "partial"
-              : traces.some((t) => t.outcome.status === "uncertain")
-                ? "uncertain"
-                : "full";
-        if (kind === "full") {
-            // The second step: what the amended bill then does to the law.
-            const problems = (bill: BillArticle[]) => {
-                const { articles, missed } = amendLaw(
-                    dossier.lawArticles,
-                    bill,
-                );
-                return [...articles.flatMap((a) => a.traces), ...missed].filter(
-                    (t) => t.outcome.status === "failed",
-                );
-            };
-            const known = new Set(
-                problems(version.articles).map((t) => t.instruction),
-            );
-            const added = problems(
-                amendBill(version.articles, [amendment]).articles,
-            ).filter((t) => !known.has(t.instruction));
-            law[added.length ? "partial" : "full"]++;
-            if (verbose)
-                for (const t of added)
-                    console.log(
-                        `   ${amendment.number} law: ${"reason" in t.outcome ? t.outcome.reason : ""} <- ${t.instruction.slice(0, 200)}`,
-                    );
+        const next = later[0];
+        if (!next || !after) {
+            official.unknown++;
+            continue;
         }
-        total[kind]++;
-        if (verbose && (kind === "partial" || kind === "uncertain"))
-            for (const t of traces)
-                if (t.outcome.status !== "applied")
-                    console.log(
-                        `   ${amendment.number} ${"reason" in t.outcome ? t.outcome.reason : ""} <- ${t.instruction.slice(0, 220)}`,
-                    );
+        if (later.some((v) => words(v.alineas) === words(after)))
+            official.same++;
+        else if (mine.some((t) => t.outcome.status !== "applied"))
+            official.warned++;
+        else {
+            official.silent++;
+            if (verbose)
+                console.log(
+                    `DIFF ${id} ${key} ${next.since}\n  ours: ${words(after).slice(0, 300)}\n  law:  ${words(next.alineas).slice(0, 300)}`,
+                );
+        }
     }
 }
-console.log("\nAmendments", total);
-console.log("Then, on the law", law);
+const all = instructions.applied + instructions.uncertain + instructions.failed;
+console.log(
+    `Bills with a text: ${readable} of ${bills.length}, fully applied: ${percent(clean, readable)}`,
+);
+console.log(
+    `Instructions applied: ${percent(instructions.applied, all)}, with a doubt: ${instructions.uncertain}, failed: ${instructions.failed}`,
+);
+const known = official.same + official.silent + official.warned;
+console.log(
+    `Against the law as published, ${known} articles: same ${percent(official.same, known)}, different with a warning ${official.warned}, different without one ${percent(official.silent, known)} (${official.unknown} can't be compared)`,
+);
+for (const [reason, n] of [...reasons].sort((a, b) => b[1] - a[1]).slice(0, 14))
+    console.log(`${String(n).padStart(6)}  ${reason}`);
