@@ -12,3 +12,10 @@ export class ServerNotConfirmedError extends DomainError {
         super("ServerNotConfirmed", "This Kuma server didn't confirm the call");
     }
 }
+
+/** Its user isn't signed in to MonsieurTis. */
+export class ServerNotLinkedError extends DomainError {
+    constructor() {
+        super("ServerNotLinked", "This Kuma server has no MonsieurTis account");
+    }
+}

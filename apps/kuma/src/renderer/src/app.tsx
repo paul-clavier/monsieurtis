@@ -10,7 +10,6 @@ import { HomePage } from "#/pages/home-page";
 import { ProfilesPage } from "#/pages/profiles-page";
 import { SessionPage } from "#/pages/session-page";
 import { SettingsPage } from "#/pages/settings-page";
-import { SignInPage } from "#/pages/sign-in-page";
 import { SkillsPage } from "#/pages/skills-page";
 import { TriggersPage } from "#/pages/triggers-page";
 import {
@@ -20,6 +19,7 @@ import {
 } from "@monsieurtis/ui/components/sidebar";
 import { Toaster } from "@monsieurtis/ui/components/sonner";
 import { useEffect, useEffectEvent } from "react";
+import { toast } from "sonner";
 
 export const App = () => {
     const { data: state } = useApi("getState");
@@ -32,23 +32,24 @@ export const App = () => {
         [],
     );
 
+    const authError = state?.authError;
+    useEffect(() => {
+        if (authError) toast.error(authError);
+    }, [authError]);
+
     if (!state) return null;
     return (
         <>
-            {state.user ? (
-                <SidebarProvider className="h-full min-h-0">
-                    <Commands />
-                    <ChatGptWelcome />
-                    <AppSidebar />
-                    <SidebarInset className="min-w-0 overflow-hidden">
-                        <CurrentPage />
-                    </SidebarInset>
-                    <SearchDialog />
-                    <NewSessionDialog />
-                </SidebarProvider>
-            ) : (
-                <SignInPage error={state.authError} />
-            )}
+            <SidebarProvider className="h-full min-h-0">
+                <Commands />
+                <ChatGptWelcome />
+                <AppSidebar />
+                <SidebarInset className="min-w-0 overflow-hidden">
+                    <CurrentPage />
+                </SidebarInset>
+                <SearchDialog />
+                <NewSessionDialog />
+            </SidebarProvider>
             <Toaster position="bottom-right" />
         </>
     );

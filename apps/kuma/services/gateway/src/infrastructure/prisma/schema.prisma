@@ -7,10 +7,19 @@ datasource db {
   provider = "postgresql"
 }
 
+/// A user's Kuma server. Without a user, nothing is called there.
+model Server {
+  /// Its name at Modal.
+  name     String    @id
+  /// Of the MonsieurTis account. Null once they signed out.
+  userId   String?
+  routines Routine[]
+}
+
 /// When to call a user's Kuma server. What the routine does stays there.
 model Routine {
-  /// The server's name at Modal.
-  server    String
+  serverName String  @map("server")
+  server    Server   @relation(fields: [serverName], references: [name], onDelete: Cascade)
   /// The routine's id on that server.
   id        String   @db.Uuid
   /// The server's word for this clock.
@@ -21,6 +30,6 @@ model Routine {
   /// Calls in a row answered "no such routine".
   misses    Int      @default(0)
 
-  @@id([server, id])
+  @@id([serverName, id])
   @@index([nextRunAt])
 }
