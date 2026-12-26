@@ -147,16 +147,38 @@ resource "google_cloud_run_v2_service" "identity" {
   depends_on = [google_cloud_run_v2_job.setup]
 }
 
+# Only these paths wake the service, as each call keeps it up, and paid, for 15
+# minutes. Crawlers try hundreds of others all day long.
+locals {
+  crocus = "${path.module}/../../apps/crocus"
+
+  # Read from its files, so that a new page is never forgotten.
+  crocus_paths = concat(
+    ["/", "/assets/*", "/_serverFn/*"],
+    [for file in fileset("${local.crocus}/src/routes", "*.tsx") : "/${trimsuffix(file, ".tsx")}" if !contains(["__root.tsx", "index.tsx", "healthz.tsx"], file)],
+    [for file in fileset("${local.crocus}/public", "**") : "/${file}"],
+  )
+  kratos_paths = ["/self-service/*", "/sessions", "/sessions/*", "/schemas", "/schemas/*", "/.well-known/ory/*"]
+  hydra_paths = [
+    "/oauth2/*", "/userinfo", "/credentials", "/.well-known/jwks.json",
+    "/.well-known/openid-configuration", "/.well-known/oauth-authorization-server",
+  ]
+
+  identity_origin = "https://${google_cloud_run_v2_service.identity.name}-${data.google_project.this.number}.${var.region}.run.app"
+}
+
 module "edge" {
   source = "../modules/edge"
 
   name          = "identity"
   hostnames     = [local.login_host, local.oauth_host]
   origin_secret = random_password.edge.result
-  routes = [{
-    origin = "https://${google_cloud_run_v2_service.identity.name}-${data.google_project.this.number}.${var.region}.run.app"
-    paths  = ["/*"]
-  }]
+  routes = [
+    # Apps send people here with a challenge, and who has signed in has cookies.
+    { hosts = [local.login_host], paths = ["/", "/login"], strangers = true, redirect = "https://${var.domain}/" },
+    { hosts = [local.login_host], paths = concat(local.crocus_paths, local.kratos_paths), origin = local.identity_origin },
+    { hosts = [local.oauth_host], paths = local.hydra_paths, origin = local.identity_origin },
+  ]
   cloudflare_account_id = var.cloudflare_account_id
   cloudflare_zone_id    = var.cloudflare_zone_id
 }

@@ -7,4 +7,11 @@
  */
 import { getRequestHeader } from "@tanstack/react-start/server";
 
+/**
+ * Whether the browser sent back the cookie that Kratos sets with every flow.
+ * Without it no flow can be read, and starting another one would loop forever.
+ */
+export const keepsCookies = (cookieHeader: string): boolean =>
+    /(^|;\s*)csrf_token_/.test(cookieHeader);
+
 export const getCookieHeader = (): string => getRequestHeader("cookie") ?? "";

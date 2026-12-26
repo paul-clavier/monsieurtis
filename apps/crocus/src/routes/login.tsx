@@ -16,8 +16,9 @@ import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
 
 import { FlowForm } from "../components/flow-form";
+import { StoppedCard } from "../components/stopped-card";
 import { hydraAdmin, kratosPublic } from "../server/ory";
-import { getCookieHeader } from "../server/request";
+import { getCookieHeader, keepsCookies } from "../server/request";
 
 /**
  * /login — the Hydra → Kratos bridge.
@@ -53,7 +54,8 @@ const handleLogin = createServerFn({ method: "GET" })
         // Case A: Kratos initialised a login flow whose `ui_url` is /login —
         // fetch it (forwarding the CSRF cookie) and render `flow.ui.nodes`.
         // An unfetchable flow (expired/foreign) silently restarts a fresh one
-        // instead of stranding the user on an error screen.
+        // instead of stranding the user on an error screen, unless the browser
+        // keeps no cookies: that one would never get further.
         if (data.flow) {
             const flow = await getLoginFlow(
                 kratosPublic,
@@ -61,6 +63,8 @@ const handleLogin = createServerFn({ method: "GET" })
                 cookieHeader,
             );
             if (flow) return { flow };
+            if (!keepsCookies(cookieHeader))
+                return { stopped: "cookies" as const };
 
             const returnTo = encodeURIComponent(
                 `${process.env.PUBLIC_AUTH_ORIGIN}/`,
@@ -72,6 +76,13 @@ const handleLogin = createServerFn({ method: "GET" })
 
         // Case B: Hydra is asking for a login on behalf of an OAuth client.
         if (data.login_challenge) {
+            // An old link, or one that was already used.
+            const request = await getLoginRequest(
+                hydraAdmin,
+                data.login_challenge,
+            );
+            if (!request) return { stopped: "expired" as const };
+
             if (session) {
                 const accept = await acceptLoginRequest(
                     hydraAdmin,
@@ -84,9 +95,6 @@ const handleLogin = createServerFn({ method: "GET" })
                 );
                 throw redirect({ href: accept.redirect_to });
             }
-
-            // Sanity-check the challenge before sending the user off.
-            await getLoginRequest(hydraAdmin, data.login_challenge);
 
             const returnTo = encodeURIComponent(
                 `${process.env.PUBLIC_AUTH_ORIGIN}/login?login_challenge=${data.login_challenge}`,
@@ -115,6 +123,7 @@ export const Route = createFileRoute("/login")({
 
 function LoginPage() {
     const data = Route.useLoaderData();
+    if (data.stopped) return <StoppedCard reason={data.stopped} flow="login" />;
 
     return (
         <Card className="w-full max-w-md">
