@@ -83,10 +83,11 @@ locals {
               color      = { mode = "thresholds" }
               thresholds = local.used_thresholds
             }
-            overrides = [for ref, name in { A = "Sign-in hours", B = "Modal credits", C = "Google budget" } : {
+            overrides = [for ref, name in { A = "Sign-in hours", B = "Modal credits", C = "Google's budget" } : {
               matcher = { id = "byFrameRefID", options = ref }, properties = [{ id = "displayName", value = name }]
             }]
           }
+          # Grafana makes room for the name with the most letters: it must also be the widest.
           options          = { reduceOptions = { calcs = ["lastNotNull"] }, orientation = "horizontal", displayMode = "basic", valueMode = "text", namePlacement = "left", showUnfilled = true, sizing = "manual", minVizHeight = 16, maxVizHeight = 28 }
           timeFrom         = "1h"
           hideTimeOverride = true
