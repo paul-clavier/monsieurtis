@@ -1,7 +1,7 @@
 {
     "name": "kuma",
     "productName": "Kuma",
-    "version": "0.2.1",
+    "version": "0.3.0",
     "private": true,
     "type": "module",
     "description": "Kuma: a desktop app to run daily-life agents locally, on Pi.",
@@ -59,6 +59,7 @@
         "react-dom": "catalog:react",
         "react-markdown": "^10",
         "remark-gfm": "^4",
+        "simple-icons": "16.41.0",
         "sonner": "catalog:react",
         "tailwindcss": "catalog:tailwind",
         "typescript": "catalog:tooling",

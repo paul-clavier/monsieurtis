@@ -54,6 +54,10 @@ The job makes the servers match these: it adds what is missing, and **removes wh
 
 - **Never change the three `SECRETS`** without a plan: with another `HYDRA_SYSTEM_SECRET` or
   `KRATOS_CIPHER_SECRET`, the data they encrypted can't be read any more.
+- **Crawlers don't reach it.** Each call keeps the service up, and paid, for 15 minutes. So
+  the Worker only lets the paths of `service.tf` through, and sends who opens `login.` with
+  neither cookies nor a challenge to the homepage. A new page of Crocus is added by itself; a
+  new path of Kratos or Hydra is not.
 - **Never change `oauth.monsieurtis.com`**: it is in every token, and every app checks it.
 - **Apps talk to `https://oauth.monsieurtis.com`**, like any other client. They verify a token
   with its public keys, and never call the servers' private APIs.

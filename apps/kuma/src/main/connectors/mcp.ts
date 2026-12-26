@@ -1,5 +1,5 @@
+import { grafanaStack, providerOfUrl } from "#shared/connector-providers";
 import type {
-    CatalogEntry,
     Connector,
     McpConfig,
     NewMcpConnector,
@@ -23,7 +23,7 @@ import type {
     OAuthTokens,
 } from "@modelcontextprotocol/sdk/shared/auth.js";
 import type { Tool } from "@modelcontextprotocol/sdk/types.js";
-import { randomBytes } from "node:crypto";
+import { createHash, randomBytes } from "node:crypto";
 import { listenForRedirect, SignInCancelled } from "../loopback";
 import { expandHome } from "../paths";
 import type { Store, StoredConnector } from "../store";
@@ -31,60 +31,6 @@ import type { HostedConnector } from "./types";
 
 const REDIRECT = new URL(MCP_REDIRECT_URL);
 const MAX_RESULT = 40_000;
-
-// Google's `/mcp/v1self` is for apps that don't show its own approval forms: here
-// the profile and the approval cards decide.
-export const MCP_CATALOG: CatalogEntry[] = [
-    {
-        name: "Gmail",
-        url: "https://gmailmcp.googleapis.com/mcp/v1self",
-        description: "Mail",
-        category: "Google",
-        needsClient: true,
-    },
-    {
-        name: "Google Drive",
-        url: "https://drivemcp.googleapis.com/mcp/v1self",
-        description: "Files and folders",
-        category: "Google",
-        needsClient: true,
-    },
-    {
-        name: "Google Calendar",
-        url: "https://calendarmcp.googleapis.com/mcp/v1self",
-        description: "Events",
-        category: "Google",
-        needsClient: true,
-    },
-    {
-        name: "Linear",
-        url: "https://mcp.linear.app/mcp",
-        description: "Issues and projects",
-        category: "Workspace",
-        needsClient: false,
-    },
-    {
-        name: "Notion",
-        url: "https://mcp.notion.com/mcp",
-        description: "Pages and databases",
-        category: "Workspace",
-        needsClient: false,
-    },
-    {
-        name: "Atlassian",
-        url: "https://mcp.atlassian.com/v1/mcp",
-        description: "Jira and Confluence",
-        category: "Workspace",
-        needsClient: false,
-    },
-    {
-        name: "Sentry",
-        url: "https://mcp.sentry.dev/mcp",
-        description: "Errors and issues",
-        category: "Coding",
-        needsClient: false,
-    },
-];
 
 const isGoogle = (config: McpConfig) =>
     config.transport === "http" &&
@@ -113,10 +59,31 @@ const GOOGLE_SCOPES: Record<string, string[]> = {
 const googleScope = (host: string): string | null =>
     GOOGLE_SCOPES[host]
         ?.map((scope) => `https://www.googleapis.com/auth/${scope}`)
+        // To say whose account it is.
+        .concat("openid", "email")
         .join(" ") ?? null;
 
 /** One registration serves all of Google's servers. */
 export const GOOGLE_CLIENT = "google:client";
+
+const emailOf = (idToken: string): string | null => {
+    try {
+        const { email } = JSON.parse(
+            Buffer.from(idToken.split(".")[1] ?? "", "base64url").toString(),
+        ) as { email?: unknown };
+        return typeof email === "string" ? email : null;
+    } catch {
+        return null;
+    }
+};
+
+/** Whose account a server's answer is about: an email address, or a name. */
+export const accountIn = (answer: string): string | null =>
+    /[\w.+-]+@[\w-]+(?:\.[\w-]+)+/.exec(answer)?.[0] ??
+    /"(?:display_?name|login|username|name)"\s*:\s*"([^"\\]{1,60})"/i.exec(
+        answer,
+    )?.[1] ??
+    null;
 
 /** Keeps a server's sign-in in the keychain-encrypted secrets. */
 class StoredSignIn implements OAuthClientProvider {
@@ -154,7 +121,11 @@ class StoredSignIn implements OAuthClientProvider {
     saveClientInformation = (info: OAuthClientInformationMixed) =>
         this.write("client", info);
     tokens = () => this.read<OAuthTokens>("tokens");
-    saveTokens = (tokens: OAuthTokens) => this.write("tokens", tokens);
+    saveTokens = (tokens: OAuthTokens) => {
+        this.write("tokens", tokens);
+        const email = tokens.id_token && emailOf(tokens.id_token);
+        if (email) this.store.setSecret(`${this.id}:account`, email);
+    };
     saveCodeVerifier = (verifier: string) => {
         this.verifier = verifier;
     };
@@ -205,6 +176,13 @@ const explain = (error: Error): string => {
     return message.slice(0, 200);
 };
 
+const providerOf = ({ config }: StoredConnector) => {
+    const { transport, ...server } = config as McpConfig;
+    return transport === "http"
+        ? providerOfUrl((server as { url: string }).url)
+        : undefined;
+};
+
 interface Connection {
     status: Connector["status"];
     error: string | null;
@@ -212,12 +190,18 @@ interface Connection {
     tools: Tool[];
 }
 
-export const toolPrefix = (name: string): string =>
-    name
+const MAX_PREFIX = 20;
+
+export const toolPrefix = (name: string): string => {
+    const words = name
         .toLowerCase()
         .replace(/[^a-z0-9]+/g, "_")
-        .replace(/^_+|_+$/g, "")
-        .slice(0, 20) || "mcp";
+        .replace(/^_+|_+$/g, "");
+    if (words.length <= MAX_PREFIX) return words || "mcp";
+    // Two accounts whose names only differ at the end stay apart.
+    const mark = createHash("sha256").update(words).digest("hex").slice(0, 4);
+    return `${words.slice(0, MAX_PREFIX - 5)}_${mark}`;
+};
 
 export class McpConnectors {
     private readonly connections = new Map<string, Connection>();
@@ -333,6 +317,11 @@ export class McpConnectors {
                 this.changed();
             };
             Object.assign(connection, { client, tools, status: "ready" });
+            // A new sign-in may be another account's.
+            if (interactive || !this.store.secret(`${id}:account`))
+                void this.readAccount(stored, client, tools).catch(
+                    () => undefined,
+                );
         } catch (error) {
             connection.status =
                 error instanceof UnauthorizedError ||
@@ -344,6 +333,33 @@ export class McpConnectors {
                     ? null
                     : explain(error as Error);
         }
+        this.changed();
+    }
+
+    /** Asks the server whose account it is, if it has a tool for that. */
+    private async readAccount(
+        stored: StoredConnector,
+        client: Client,
+        tools: Tool[],
+    ) {
+        const { tool, args } = providerOf(stored)?.whoAmI ?? {
+            tool: "whoami",
+            args: {},
+        };
+        if (!tools.some((t) => t.name === tool)) return;
+        const { content, isError } = await client.callTool(
+            { name: tool, arguments: args },
+            undefined,
+            { timeout: 20_000 },
+        );
+        const text = (content as { text?: string }[])
+            .map((part) => part.text ?? "")
+            .join("\n");
+        const account = isError ? null : accountIn(text);
+        // It may have been removed meanwhile.
+        if (!account || this.connections.get(stored.id)?.client !== client)
+            return;
+        this.store.setSecret(`${stored.id}:account`, account);
         this.changed();
     }
 
@@ -451,6 +467,7 @@ export class McpConnectors {
                 : [config.command, ...config.args].join(" ");
         const tools = connection?.tools ?? [];
         const prefix = toolPrefix(stored.name);
+        const provider = providerOf(stored);
         return {
             info: {
                 id: stored.id,
@@ -460,9 +477,13 @@ export class McpConnectors {
                 status: connection?.status ?? "connecting",
                 detail: connection?.error ?? null,
                 removable: true,
+                provider: provider?.id ?? null,
+                account:
+                    (config.transport === "http" && grafanaStack(config.url)) ||
+                    this.store.secret(`${stored.id}:account`),
                 tools: tools.map((tool) => ({
                     name: tool.name,
-                    access: accessOf(tool, stored.name),
+                    access: accessOf(tool, provider?.name ?? stored.name),
                     label: tool.annotations?.title ?? tool.title ?? tool.name,
                     description: tool.description ?? "",
                     defaultMode: tool.annotations?.readOnlyHint ? "on" : "ask",

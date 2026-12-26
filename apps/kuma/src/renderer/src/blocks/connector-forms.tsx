@@ -1,5 +1,7 @@
 import { act } from "#/api";
-import type { CatalogEntry, LocalTool, NewMcpConnector } from "#shared/types";
+import type { ConnectorProvider } from "#shared/connector-providers";
+import { grafanaUrl } from "#shared/connector-providers";
+import type { Connector, LocalTool, NewMcpConnector } from "#shared/types";
 import { MCP_REDIRECT_URL } from "#shared/types";
 import { Button } from "@monsieurtis/ui/components/button";
 import {
@@ -9,6 +11,7 @@ import {
 } from "@monsieurtis/ui/components/dialog";
 import {
     Field,
+    FieldDescription,
     FieldGroup,
     FieldLabel,
 } from "@monsieurtis/ui/components/field";
@@ -157,61 +160,133 @@ export const CopyField = ({
     </div>
 );
 
-/** Google only lets in apps registered in someone's Google Cloud project. */
-export const GoogleClientForm = ({
-    entry,
+/** Connects an account at a provider that has an MCP server. */
+export const ProviderForm = ({
+    provider,
+    suggestedName,
+    needsClient,
     onDone,
 }: {
-    entry: CatalogEntry;
+    provider: ConnectorProvider;
+    suggestedName: string;
+    /** Google only lets in apps registered in someone's Google Cloud project. */
+    needsClient: boolean;
     onDone: () => void;
 }) => {
+    const { setup } = provider;
+    const [name, setName] = useState(suggestedName);
+    const [stack, setStack] = useState("");
     const [id, setId] = useState("");
     const [secret, setSecret] = useState("");
+    const url = setup.by === "mcp" ? setup.url : grafanaUrl(stack);
     return (
         <Form
-            title={`Connect ${entry.name}`}
-            action="Sign in with Google"
-            ready={id.trim() !== "" && secret.trim() !== ""}
+            title={`Connect ${provider.name}`}
+            action="Connect"
+            ready={
+                name.trim() !== "" &&
+                url !== null &&
+                (!needsClient || (id.trim() !== "" && secret.trim() !== ""))
+            }
             onSave={() =>
                 act("addMcpConnector", {
-                    name: entry.name,
-                    config: { transport: "http", url: entry.url },
-                    client: toClient(id, secret),
+                    name: name.trim(),
+                    config: { transport: "http", url: url ?? "" },
+                    client: needsClient ? toClient(id, secret) : undefined,
                 })
             }
             onDone={onDone}
         >
+            <Field>
+                <FieldLabel htmlFor="connector-name">Name</FieldLabel>
+                <Input
+                    id="connector-name"
+                    autoComplete="off"
+                    value={name}
+                    onChange={(e) => setName(e.target.value)}
+                />
+                <FieldDescription>
+                    Tells your accounts apart, like “{provider.name} Work”
+                </FieldDescription>
+            </Field>
+            {setup.by === "grafana" && (
+                <Field>
+                    <FieldLabel htmlFor="grafana">
+                        Address of your Grafana
+                    </FieldLabel>
+                    <Input
+                        id="grafana"
+                        autoComplete="off"
+                        placeholder="my-team.grafana.net"
+                        value={stack}
+                        onChange={(e) => setStack(e.target.value)}
+                    />
+                    <FieldDescription>
+                        On Grafana Cloud. For one you host, add its own MCP
+                        server
+                    </FieldDescription>
+                </Field>
+            )}
+            {needsClient && (
+                <>
+                    <p className="text-sm text-muted-foreground">
+                        Google asks each person to create their own client, once
+                        for Gmail, Drive and Calendar. Pick “Desktop app”, then
+                        paste its ID and secret here.
+                    </p>
+                    <Button
+                        type="button"
+                        variant="outline"
+                        className="self-start"
+                        onClick={() =>
+                            void act(
+                                "openExternal",
+                                "https://console.cloud.google.com/auth/overview/personal?apis=ws,wsmcp&clientType=desktop&isAgent=true",
+                            )
+                        }
+                    >
+                        <ExternalLinkIcon /> Create a client at Google
+                    </Button>
+                    <KeyGuide name="google" />
+                    <TextField
+                        label="Client ID"
+                        placeholder="….apps.googleusercontent.com"
+                        value={id}
+                        onChange={setId}
+                    />
+                    <TextField
+                        label="Client secret"
+                        type="password"
+                        value={secret}
+                        onChange={setSecret}
+                    />
+                </>
+            )}
             <p className="text-sm text-muted-foreground">
-                Google asks each person to create their own client, once for
-                Gmail, Drive and Calendar. Pick “Desktop app”, then paste its ID
-                and secret here.
+                {provider.name} opens in your browser if it needs you to sign
+                in: choose the account there.
             </p>
-            <Button
-                type="button"
-                variant="outline"
-                className="self-start"
-                onClick={() =>
-                    void act(
-                        "openExternal",
-                        "https://console.cloud.google.com/auth/overview/personal?apis=ws,wsmcp&clientType=desktop&isAgent=true",
-                    )
-                }
-            >
-                <ExternalLinkIcon /> Create a client at Google
-            </Button>
-            <KeyGuide name="google" />
-            <TextField
-                label="Client ID"
-                placeholder="….apps.googleusercontent.com"
-                value={id}
-                onChange={setId}
-            />
-            <TextField
-                label="Client secret"
-                type="password"
-                value={secret}
-                onChange={setSecret}
-            />
+        </Form>
+    );
+};
+
+export const RenameForm = ({
+    connector,
+    onDone,
+}: {
+    connector: Connector;
+    onDone: () => void;
+}) => {
+    const [name, setName] = useState(connector.name);
+    return (
+        <Form
+            title={`Rename ${connector.name}`}
+            action="Rename"
+            ready={name.trim() !== ""}
+            onSave={() => act("renameConnector", connector.id, name)}
+            onDone={onDone}
+        >
+            <TextField label="Name" value={name} onChange={setName} />
         </Form>
     );
 };
