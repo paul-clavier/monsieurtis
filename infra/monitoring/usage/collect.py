@@ -163,7 +163,9 @@ def send(points):
 
 
 def main():
-    providers = {"google": google, "neon": neon}
+    providers = {"google": google}
+    if os.environ.get("NEON_KEYS"):
+        providers["neon"] = neon
     if os.environ.get("MODAL_TOKEN_ID"):
         providers["modal"] = modal
 

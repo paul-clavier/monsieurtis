@@ -25,17 +25,21 @@ cd infra/bootstrap && tofu init && tofu apply
       `stack-plugins:write` and `stack-plugins:delete`. Add a token to it.
 - [ ] 1Password: the token, in `grafana.cloud.GRAFANA_CLOUD_ACCESS_POLICY_TOFU_TOKEN`, then `make sync-secrets`.
 
-### 3. Modal
+### 3. Neon and Modal
 
-Without it, everything works but Modal's costs.
+Optional: a provider without a key is left out.
 
-- [ ] [Settings → API tokens](https://modal.com/settings/tokens): a new token.
-- [ ] 1Password: its id in `modal.MODAL_USAGE_TOKEN_ID`, its secret in
-      `modal.MODAL_USAGE_TOKEN_SECRET`, then `make sync-secrets`.
+- [ ] Neon, organization → Settings → API keys: one **project-scoped** key per project, named
+      `usage`. An organization key could delete every database.
+- [ ] Modal, [Settings → API tokens](https://modal.com/settings/tokens): a new token.
+- [ ] 1Password, then `make sync-secrets`:
+      `neon.NEON_USAGE_KEY_IDENTITY`, `neon.NEON_USAGE_KEY_KUMA`, `neon.NEON_USAGE_KEY_LINLIN`,
+      `modal.MODAL_USAGE_TOKEN_ID` and `modal.MODAL_USAGE_TOKEN_SECRET`.
+
+A new app with a database also goes in `neon_projects` (`variables.tf`) and in
+`TF_VAR_neon_usage_keys` (`tofu-cd.yml`).
 
 ### 4. Deploy
-
-Neon's keys come from `infra/cloud`: deploy it first.
 
 Create the branch from `main`. Later, it only takes pull requests.
 
