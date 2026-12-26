@@ -14,14 +14,7 @@ import {
     type Point,
     type Random,
 } from "./ink";
-import {
-    cake,
-    courthouse,
-    hawkeye,
-    mountain,
-    tree,
-    type Drawing,
-} from "./terrain";
+import { cake, mountain, seam, tree, type Drawing } from "./terrain";
 
 interface Standing {
     draw: Drawing;
@@ -51,6 +44,16 @@ const ring = (
             cy + x * Math.sin(turn) + y * Math.cos(turn),
         ];
     });
+
+/** A rectangle with round corners. */
+const block = (middle: Point, half: Point): Point[] =>
+    ring(
+        middle,
+        half,
+        0,
+        (a) => (Math.cos(a) ** 6 + Math.sin(a) ** 6) ** (-1 / 6),
+        80,
+    );
 
 const wood = (
     [cx, cy]: Point,
@@ -99,56 +102,30 @@ const ISLANDS: Record<string, (s: number, next: Random) => Land> = {
             })),
         ],
     }),
-    // A round rock, for the courthouse and two groves.
-    ennies: (s, next) => ({
+    // A courthouse: a roof, three columns, a step.
+    ennies: (s) => ({
+        solid: true,
         shores: [
-            ring(
-                [0, s * 0.2],
-                [s * 0.45, s * 0.2],
-                0,
-                (a) => 1 + 0.025 * Math.sin(a * 7 + 1),
-                160,
+            smooth([
+                [s * 0.44, -s * 0.09],
+                [s * 0.4, -s * 0.04],
+                [-s * 0.4, -s * 0.04],
+                [-s * 0.44, -s * 0.09],
+                [-s * 0.05, -s * 0.34],
+                [s * 0.05, -s * 0.34],
+            ]),
+            ...[-0.26, 0, 0.26].map((x) =>
+                block([x * s, s * 0.1], [s * 0.058, s * 0.105]),
             ),
+            block([0, s * 0.305], [s * 0.42, s * 0.055]),
         ],
-        standing: [
-            { draw: courthouse, at: [0, s * 0.2], size: s * 0.56 },
-            ...[
-                [-0.37, 0.19, 0.1],
-                [-0.33, 0.27, 0.085],
-                [0.365, 0.2, 0.1],
-                [0.33, 0.28, 0.085],
-            ].map(([x = 0, y = 0, size = 0]) => ({
-                draw: tree,
-                at: [x * s, y * s] as const,
-                size: size * s * (0.95 + next() * 0.1),
-            })),
-        ],
+        standing: [],
     }),
-    // A tennis court with rounded corners.
-    hawkeye: (s, next) => ({
-        shores: [
-            ring(
-                [0, s * 0.2],
-                [s * 0.44, s * 0.19],
-                0,
-                (a) =>
-                    (Math.abs(Math.cos(a)) ** 3.4 +
-                        Math.abs(Math.sin(a)) ** 3.4) **
-                    (-1 / 3.4),
-                160,
-            ),
-        ],
-        standing: [
-            { draw: hawkeye, at: [0, s * 0.27], size: s * 0.74 },
-            ...[
-                [-0.35, 0.1, 0.095],
-                [0.355, 0.1, 0.095],
-            ].map(([x = 0, y = 0, size = 0]) => ({
-                draw: tree,
-                at: [x * s, y * s] as const,
-                size: size * s * (0.95 + next() * 0.1),
-            })),
-        ],
+    // A tennis ball.
+    hawkeye: (s) => ({
+        solid: true,
+        shores: [ring([0, s * 0.02], [s * 0.35, s * 0.35], 0, undefined, 120)],
+        standing: [{ draw: seam, at: [0, s * 0.02], size: s * 0.7 }],
     }),
     // The app's paw, and nothing else.
     kuma: (s) => ({
@@ -643,7 +620,11 @@ const gloss = (pen: Pen, shore: readonly Point[]) => {
             middle[1] + (y - middle[1]) * 0.74,
         ],
     );
-    const xs = shore.map(([x]) => x);
+    const span = (along: number[]) => Math.max(...along) - Math.min(...along);
+    const [wide, high] = [
+        span(shore.map(([x]) => x)),
+        span(shore.map(([, y]) => y)),
+    ];
     const part = (from: number, to: number) =>
         trace(
             inner.slice(
@@ -653,7 +634,8 @@ const gloss = (pen: Pen, shore: readonly Point[]) => {
             false,
         );
     pen.strokeStyle = PAPER;
-    pen.lineWidth = (Math.max(...xs) - Math.min(...xs)) * 0.055;
+    // Thin on a flat shape.
+    pen.lineWidth = Math.min(wide * 0.055, high * 0.09);
     pen.stroke(part(0.52, 0.66));
     pen.stroke(part(0.71, 0.73));
     pen.strokeStyle = INK;

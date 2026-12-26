@@ -227,13 +227,13 @@ h1 {
 }
 
 .ennies [data-port] {
-    top: 78%;
-    left: 14%;
+    top: 81%;
+    left: 13%;
 }
 
 .ennies [data-depart] {
-    top: 78%;
-    left: 86%;
+    top: 81%;
+    left: 87%;
 }
 
 .hawkeye .island {
@@ -241,8 +241,8 @@ h1 {
 }
 
 .hawkeye [data-port] {
-    top: 81%;
-    left: 13%;
+    top: 73%;
+    left: 29%;
 }
 
 .name {
@@ -289,6 +289,8 @@ h1 {
 @media (max-aspect-ratio: 1/1) {
     /* Four islands, one under the other: the chart is longer than the screen. */
     main {
+        /* A phone's width, in hundredths: wider, the islands stay together. */
+        --part: min(1vw, 15rem / 56);
         height: max(100svh, 84rem);
     }
 
@@ -308,32 +310,31 @@ h1 {
     }
 
     .place {
-        width: min(56vw, 17rem);
+        width: calc(56 * var(--part));
     }
 
     .place.linlin {
         top: 13.3%;
         bottom: auto;
-        left: 9vw;
+        left: calc(50% - 41 * var(--part));
     }
 
     .place.kuma {
         top: 32.2%;
         bottom: auto;
-        left: 27vw;
+        left: calc(50% - 23 * var(--part));
     }
 
     .place.ennies {
         top: 55%;
-        right: 9vw;
         bottom: auto;
-        left: auto;
+        left: calc(50% - 15 * var(--part));
     }
 
     .place.hawkeye {
         right: auto;
         bottom: 3%;
-        left: 9vw;
+        left: calc(50% - 41 * var(--part));
     }
 
     /* It lands on the nearest toe of the paw. */
@@ -348,18 +349,18 @@ h1 {
     }
 
     .ennies [data-port] {
-        top: 71%;
-        left: 84%;
+        top: 28%;
+        left: 77%;
     }
 
     .ennies [data-depart] {
         top: 80%;
-        left: 14%;
+        left: 16%;
     }
 
     .hawkeye [data-port] {
-        top: 59%;
-        left: 13%;
+        top: 18%;
+        left: 41%;
     }
 
     #marks {
@@ -369,9 +370,9 @@ h1 {
     [data-compass] {
         right: auto;
         bottom: auto;
-        left: 7vw;
+        left: calc(50% - 43 * var(--part));
         top: 46%;
-        width: 17vw;
+        width: calc(17 * var(--part));
     }
 }
 
