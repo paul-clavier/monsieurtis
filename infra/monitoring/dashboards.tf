@@ -72,6 +72,8 @@ locals {
     }
     # Google writes a point a minute: a smaller step would be empty.
     interval = try(chart.interval, "10m")
+    # Whatever the dashboard shows: see billing_charts.
+    timeFrom = try("${chart.days}d", null)
     # Each data source reads its own fields, and leaves the others.
     targets = [{
       refId     = "A"

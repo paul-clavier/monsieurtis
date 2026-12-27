@@ -76,6 +76,15 @@ run "reads_gemini_in_the_project_of_its_keys" {
   }
 }
 
+# Else, a dashboard set to the last hour shows a whole day as one of its minutes.
+run "a_chart_per_day_shows_days" {
+  command = plan
+  assert {
+    condition     = alltrue([for panel in values(local.chart_panels) : panel.timeFrom == "30d" if panel.interval == "1d"])
+    error_message = "A chart with a bar per day needs `days`."
+  }
+}
+
 run "refuses_a_check_that_wakes_the_sign_in" {
   command = plan
   variables {
