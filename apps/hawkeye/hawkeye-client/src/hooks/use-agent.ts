@@ -1,52 +1,67 @@
 import { askAgent } from "@/api/agent";
+import { readTurns } from "@/api/browser-db";
 import type { Turn } from "@/utils/conversation";
-import { addEvent, startTurn, toMessages } from "@/utils/conversation";
+import { addEvent, asLeft, startTurn, toMessages } from "@/utils/conversation";
 import { useCallback, useEffect, useRef, useState } from "react";
 
-/** A conversation, that this page forgets when it is left. */
-export function useAgent() {
+type Keep = (id: string, turns: Turn[]) => Promise<void>;
+
+/** A conversation, kept as it goes. */
+export function useAgent(keep: Keep) {
     const [turns, setTurns] = useState<Turn[]>([]);
+    const id = useRef<string | null>(null);
     const running = useRef<AbortController | null>(null);
     const isRunning = turns.at(-1)?.isDone === false;
     useEffect(() => () => running.current?.abort(), []);
+
+    /** Leaves this conversation for another one. */
+    const change = (nextId: string | null, next: Turn[]) => {
+        running.current?.abort();
+        running.current = null;
+        id.current = nextId;
+        setTurns(next);
+    };
 
     const ask = useCallback(
         async (question: string) => {
             const controller = new AbortController();
             running.current = controller;
-            const change = (next: (turn: Turn) => Turn) =>
-                setTurns((current) =>
-                    current.map((turn, i) =>
-                        i === current.length - 1 ? next(turn) : turn,
-                    ),
-                );
-            setTurns([...turns, startTurn(question)]);
+            const conversation = (id.current ??= crypto.randomUUID());
+            let turn = startTurn(question);
+            const show = (next: Turn) => {
+                turn = next;
+                // Another conversation may be on the page by now.
+                if (running.current === controller) setTurns([...turns, turn]);
+            };
+            show(turn);
+            // Now too, in case the page is closed before the answer.
+            void keep(conversation, [...turns, turn]);
             try {
                 const messages = toMessages(turns, question);
                 for await (const event of askAgent(
                     { messages },
                     controller.signal,
                 )) {
-                    change((turn) => addEvent(turn, event));
+                    show(addEvent(turn, event));
                 }
             } catch (error) {
                 const message = controller.signal.aborted
                     ? "Stopped."
                     : (error as Error).message;
-                change((turn) => ({ ...turn, error: message }));
+                show({ ...turn, error: message });
             }
-            change((turn) => ({ ...turn, isDone: true }));
+            show({ ...turn, isDone: true });
+            void keep(conversation, [...turns, turn]);
         },
-        [turns],
+        [turns, keep],
     );
     return {
         turns,
         isRunning,
         ask,
         stop: () => running.current?.abort(),
-        clear: () => {
-            running.current?.abort();
-            setTurns([]);
-        },
+        clear: () => change(null, []),
+        open: async (nextId: string) =>
+            change(nextId, asLeft(await readTurns(nextId).catch(() => []))),
     };
 }

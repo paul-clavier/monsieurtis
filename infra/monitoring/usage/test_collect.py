@@ -8,6 +8,13 @@ from unittest import mock
 import collect
 
 
+MODAL_SUMMARY = {
+    "metered_cost": "3.00",
+    "billed_cost": "0E-8",
+    "metered_cost_breakdown": {"llm_tokens": "0.50", "deployed_apps": "2.50"},
+}
+
+
 def message(id, time, cost):
     data = json.dumps({"costAmount": cost, "budgetAmount": 10, "currencyCode": "EUR"})
     return {
@@ -41,8 +48,25 @@ class Collect(unittest.TestCase):
         self.assertEqual(shares, {"compute": 0.5, "transfer": 0.2, "storage": 0.5})
 
     def test_modal(self):
-        points = collect.read_modal({"metered_cost": "3.00", "billed_cost": "0E-8"})
-        self.assertEqual([value for *_, value in points], [0, 3, 0.1])
+        points = collect.read_modal(MODAL_SUMMARY)
+        self.assertEqual([value for *_, value in points], [0, 3, 0.5, 0.1])
+
+    def test_modal_adds_up_the_days_of_an_app(self):
+        rows = [("kuma", "0.25"), ("hawkeye-agent", "0.10"), ("kuma", "0.50")]
+        points = collect.read_modal_apps([{"description": app, "cost": cost} for app, cost in rows])
+        self.assertEqual(
+            {labels["name"]: value for _, labels, value in points},
+            {"kuma": 0.75, "hawkeye-agent": 0.1},
+        )
+
+    def test_modal_keeps_its_total_without_the_report(self):
+        def ask(command, *_):
+            if command == "report":
+                raise RuntimeError("only on the Team plan")
+            return MODAL_SUMMARY
+
+        with mock.patch.object(collect, "ask_modal", ask):
+            self.assertEqual(collect.modal(), collect.read_modal(MODAL_SUMMARY))
 
     def test_one_failure_does_not_stop_the_others(self):
         sent = []

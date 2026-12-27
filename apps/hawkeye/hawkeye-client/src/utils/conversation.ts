@@ -29,6 +29,12 @@ export const startTurn = (question: string): Turn => ({
     isDone: false,
 });
 
+/** As it was left: the page may have been closed before the end of an answer. */
+export const asLeft = (turns: Turn[]): Turn[] =>
+    turns.map((turn) =>
+        turn.isDone ? turn : { ...turn, error: "Stopped.", isDone: true },
+    );
+
 export function addEvent(turn: Turn, event: AgentEvent): Turn {
     const change = (id: string, changes: Partial<Query>): Turn => ({
         ...turn,

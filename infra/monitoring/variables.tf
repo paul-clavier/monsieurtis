@@ -4,6 +4,12 @@ variable "project_id" {
   default     = "monsieurtis-498621"
 }
 
+variable "gemini_project_id" {
+  description = "Google Cloud project of the Gemini keys, made by AI Studio. Without billing, so that Gemini stays free."
+  type        = string
+  default     = "gen-lang-client-0563258841"
+}
+
 variable "region" {
   description = "Google Cloud region of the job that reads the providers' usage."
   type        = string
