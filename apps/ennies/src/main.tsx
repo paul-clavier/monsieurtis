@@ -6,7 +6,6 @@ import { Site } from "./layouts/site.tsx";
 import { About } from "./pages/about.tsx";
 import { DossierPage } from "./pages/dossier.tsx";
 import { Home } from "./pages/home.tsx";
-import { Method } from "./pages/method.tsx";
 import "./styles.css";
 
 const App = () => {
@@ -18,8 +17,6 @@ const App = () => {
                 <Home />
             ) : id === "a-propos" ? (
                 <About />
-            ) : id === "methodo" ? (
-                <Method />
             ) : (
                 <DossierPage key={id} id={id} />
             )}
