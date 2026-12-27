@@ -1,4 +1,5 @@
-# The site and its API, that only reads the database. The jobs fill it.
+# The site and its API, that only reads the database. The jobs fill it. The agent
+# runs on Modal: the workflow deploys it, and gives its address.
 
 locals {
   pipeline = {
@@ -24,10 +25,17 @@ module "server" {
   image         = local.pipeline.image
   migrate_image = "hawkeye-migrate:${var.image_tag}"
   health_path   = "/api"
-  secrets       = ["DATABASE_URL"]
-  env           = { OIDC_ISSUER_URL = "https://oauth.monsieurtis.com" }
-  project_id    = var.project_id
-  region        = var.region
+  secrets       = concat(["DATABASE_URL", "READER_DATABASE_URL"], local.agent_secrets)
+  # It makes the agent's role, and says what it can read.
+  migrate_secrets = ["DATABASE_URL", "READER_DATABASE_URL"]
+  env = {
+    OIDC_ISSUER_URL = "https://oauth.monsieurtis.com"
+    AGENT_URL       = var.agent_url
+    # Proves that a call comes from our edge, that says who asks.
+    EDGE_SECRET = random_password.edge.result
+  }
+  project_id = var.project_id
+  region     = var.region
 }
 
 module "edge" {
@@ -37,6 +45,7 @@ module "edge" {
   hostnames       = ["hawkeye.monsieurtis.com"]
   site_directory  = "${path.module}/../hawkeye-client/dist"
   single_page_app = true
+  origin_secret   = random_password.edge.result
   routes = [{
     origin = module.server.url
     paths  = ["/api", "/api/*"]
@@ -51,7 +60,7 @@ module "refresh" {
 
   app             = "hawkeye"
   name            = "hawkeye-refresh"
-  args            = ["dist/pipeline.js", "--recent", "--steps", "fetch,rankings,matches"]
+  args            = ["dist/pipeline.js", "--recent", "--steps", "fetch,rankings,matches,records"]
   schedule        = "0 5 * * *"
   timeout_seconds = 900
   image           = local.pipeline.image

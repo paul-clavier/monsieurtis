@@ -142,6 +142,7 @@ variable "registered_apps" {
       ]
       scopes = "openid offline_access profile email linlin:read linlin:write linlin:catalog"
     }
+    # Only for its agent: the rest is open to all.
     hawkeye = {
       redirect_uris = [
         "https://hawkeye.monsieurtis.com/auth/callback",
@@ -152,8 +153,6 @@ variable "registered_apps" {
         "http://localhost:3010/",
       ]
       scopes = "openid offline_access profile email hawkeye:read"
-      # Its data may not be shown to the public, nor sold.
-      owner_only = true
     }
     # The MCP gateway (`https://mcp.monsieurtis.com`), one for all apps, for any
     # MCP client given this client ID. Each comes back to its own address after

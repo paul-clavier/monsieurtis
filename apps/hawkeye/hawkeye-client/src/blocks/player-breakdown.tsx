@@ -1,44 +1,118 @@
 import { playerRankingQuery } from "@/api/rankings";
 import { formatDate, formatPoints, formatRound } from "@/utils/format";
-import { eventColor, SURFACES, typeOf, TYPES } from "@/utils/kinds";
+import {
+    eventColor,
+    surfaceLabel,
+    TYPE_IDS,
+    typeOf,
+    TYPES,
+} from "@/utils/kinds";
 import type { RankingSearch } from "@/utils/ranking-search";
+import type { Direction, SortValue } from "@/utils/sort";
+import { sortedBy } from "@/utils/sort";
 import type { PlayerResult } from "@monsieurtis/hawkeye-interfaces/domain/ranking.entity";
+import { ROUNDS } from "@monsieurtis/hawkeye-interfaces/domain/tournament.entity";
 import { useQuery } from "@tanstack/react-query";
+import { useState } from "react";
+import { SortHeader } from "./components/sort-header";
 
 interface PlayerBreakdownProps {
     playerId: number;
     search: RankingSearch;
 }
 
+interface Column {
+    label: string;
+    valueOf: (result: PlayerResult) => SortValue;
+    /** The first click puts the best, or the last, on top. */
+    first: Direction;
+    isNumber?: boolean;
+    /** Only the live ranking says when points leave it. */
+    isLiveOnly?: boolean;
+}
+
+const COLUMNS: Column[] = [
+    { label: "Tournament", valueOf: ({ name }) => name, first: "asc" },
+    {
+        label: "Type",
+        valueOf: ({ category }) => TYPE_IDS.indexOf(typeOf(category)),
+        first: "asc",
+    },
+    {
+        label: "Surface",
+        valueOf: ({ surface }) => surfaceLabel(surface),
+        first: "asc",
+    },
+    { label: "Started", valueOf: ({ startsOn }) => startsOn, first: "desc" },
+    {
+        label: "Reached",
+        valueOf: ({ reached }) => ROUNDS.indexOf(reached),
+        first: "desc",
+    },
+    {
+        label: "Points",
+        valueOf: ({ points }) => points,
+        first: "desc",
+        isNumber: true,
+    },
+    {
+        label: "Until",
+        valueOf: ({ dropsOn }) => dropsOn,
+        first: "asc",
+        isNumber: true,
+        isLiveOnly: true,
+    },
+];
+
 /** The points of a player, tournament by tournament. */
 export const PlayerBreakdown = ({ playerId, search }: PlayerBreakdownProps) => {
     const { data, error } = useQuery(playerRankingQuery(playerId, search));
+    const [sort, setSort] = useState({
+        label: "Points",
+        direction: "desc" as Direction,
+    });
     if (error) {
         return <p className="py-3 text-destructive">{error.message}</p>;
     }
     if (!data) return <p className="py-3 text-muted-foreground">Loading…</p>;
 
     const { results, total, livePoints } = data;
-    const counted = results.filter(({ isCounted }) => isCounted);
-    const others = results.filter(({ isCounted }) => !isCounted);
+    const { valueOf } = COLUMNS.find(({ label }) => label === sort.label)!;
+    const sorted = sortedBy(results, valueOf, sort.direction);
+    const counted = sorted.filter(({ isCounted }) => isCounted);
+    const others = sorted.filter(({ isCounted }) => !isCounted);
     const isLive = livePoints !== null;
+    const columns = COLUMNS.filter(({ isLiveOnly }) => isLive || !isLiveOnly);
     const isFiltered = !!search.types?.length || !!search.surfaces?.length;
     const gap = isLive && !isFiltered ? livePoints - total : 0;
     return (
         // It scrolls: its width must not widen the table around it.
         <div className="overflow-x-auto pb-4 [contain:inline-size]">
             <table className="w-full text-sm">
-                <thead className="text-left text-xs text-muted-foreground">
+                <thead className="text-xs text-muted-foreground">
                     <tr>
-                        <th className="py-1.5 pr-4 font-normal">Tournament</th>
-                        <th className="pr-4 font-normal">Type</th>
-                        <th className="pr-4 font-normal">Surface</th>
-                        <th className="pr-4 font-normal">Started</th>
-                        <th className="pr-4 font-normal">Reached</th>
-                        <th className="pr-4 text-right font-normal">Points</th>
-                        {isLive && (
-                            <th className="text-right font-normal">Until</th>
-                        )}
+                        {columns.map(({ label, first, isNumber }) => {
+                            const isSorted = sort.label === label;
+                            return (
+                                <SortHeader
+                                    key={label}
+                                    label={label}
+                                    isNumber={isNumber}
+                                    className="py-1.5 pr-4 last:pr-0"
+                                    direction={isSorted ? sort.direction : null}
+                                    onSort={() =>
+                                        setSort({
+                                            label,
+                                            direction: !isSorted
+                                                ? first
+                                                : sort.direction === "asc"
+                                                  ? "desc"
+                                                  : "asc",
+                                        })
+                                    }
+                                />
+                            );
+                        })}
                     </tr>
                 </thead>
                 <tbody>
@@ -124,16 +198,14 @@ const Result = ({
         <td className="pr-4 whitespace-nowrap">
             {TYPES[typeOf(result.category)].label}
         </td>
-        <td className="pr-4">
-            {result.surface ? SURFACES[result.surface].label : "–"}
-        </td>
+        <td className="pr-4">{surfaceLabel(result.surface)}</td>
         <td className="pr-4 whitespace-nowrap">
             {formatDate(result.startsOn)}
         </td>
         <td className="pr-4 whitespace-nowrap">
             {formatRound(result.reached)}
         </td>
-        <td className="pr-4 text-right tabular-nums">
+        <td className={`text-right tabular-nums ${isLive ? "pr-4" : ""}`}>
             {result.points === null ? (
                 <span title="No source gives them">?</span>
             ) : (

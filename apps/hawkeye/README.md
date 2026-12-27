@@ -1,31 +1,64 @@
 # Hawkeye
 
-ATP tennis since 2000: rankings, matches, points and records. Private, and not commercial (see [Sources](#sources)).
+ATP tennis since 2000: rankings, matches, points and records. Open to all, and not commercial (see [Sources](#sources)).
 
-| Page                    | What it shows                                                                                                                                                                           |
-| ----------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Rankings                | the live ranking, or the points won between two dates; where the points of each player come from, by type of tournament, surface or tournament; under a row, the tournaments one by one |
-| Explore, Records, Agent | not built yet                                                                                                                                                                           |
+| Page     | What it shows                                                                                                                                                                           |
+| -------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Rankings | the live ranking, or the points won between two dates; where the points of each player come from, by type of tournament, surface or tournament; under a row, the tournaments one by one |
+| Explore  | a playground for one `SELECT` over any tables; below, the data as a spreadsheet: seven sets of it, to sort, filter, group and copy from                                                 |
+| Records  | 79 records, each with its ten best, by tag                                                                                                                                              |
+| Agent    | answers questions, with SQL that it writes itself                                                                                                                                       |
 
 - **The site** (`hawkeye-client`) only talks to **the API** (`hawkeye-server`), and the API reads the database in read-only transactions.
-- **Only the owner gets in**: `owner_only` in `infra/identity/variables.tf`. The API checks the token of each call.
+- **Only the agent asks to sign in**, with an account that can open Hawkeye (`infra/identity`). The rest is open to all. The API only reads, apart from the count of questions.
+- **Carpet** is in the data, and shown as "Other": the ATP left it in 2009.
 - **The live ranking** is the last official one, plus what was played since, minus what is a year old. It stops at 150 players: the source of the weekly ranking gives no more.
 - **The points of a period** are all those won in it, not only the best results that a ranking counts. Those before 2009 are doubled when the period goes past it, as the ATP did.
 
+## The agent
+
+```
+browser ──► API ──► agent (Modal) ──► Gemini
+             ▲            │
+             └── SQL ─────┘   checked, then run as `hawkeye_reader`
+```
+
+[`hawkeye-agent`](hawkeye-agent) asks Gemini, that writes SQL. It has no access to the database: it sends each query to the API, with a pass for this question only (`X-Agent-Pass`). Whatever someone makes it write, these stand in the way, each without the others:
+
+| What stops it              | How                                                                                                                                                            |
+| -------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| **The rights of its role** | `hawkeye_reader` can `SELECT` from 12 tables, and nothing else: no write, no other table, no temporary table. `reader.ts` gives them again at each deploy      |
+| **The guard**              | `sql-guard.ts` reads the query with Postgres's own parser, and refuses all that isn't on its lists: one `SELECT`, known tables, functions, types and operators |
+| **The transaction**        | read-only, 8 seconds at most, always cancelled, and one statement by protocol                                                                                  |
+| **The size**               | 200 rows of 8 kB at most, cut in the database. 3 connections per server, so the site keeps the others                                                          |
+| **The pass**               | random, kept as a hash, for 12 queries, and over with the answer                                                                                               |
+| **The number**             | 30 questions a day per person, 300 for all (`QUESTIONS_PER_VISITOR`, `QUESTIONS_PER_DAY`)                                                                      |
+| **The page**               | shows text and tables: no link, no image, no HTML of the model. Each query can be read under the answer                                                        |
+
+The playground of Explore goes the same way, with the SQL of anyone: same role, guard, transaction and size. It has no pass; a visitor runs one query at a time, and 20 a minute. All visitors together run two at a time per server, so the agent always has a connection. It works without the agent.
+
+A new table is closed to it until it is in both `agent-schema.ts` and `reader.ts`: a test checks that they agree.
+
+What this doesn't stop: a wrong answer, and someone who uses up the questions of the day.
+
+To run it, with a key from [AI Studio](https://aistudio.google.com/apikey): `cp .env.example .env`, then `HAWKEYE_API_URL=http://localhost:8010/api bun run dev` in `hawkeye-agent`. To switch it on online: [`infra/BOOTSTRAP.md`](infra/BOOTSTRAP.md).
+
 ## The data
 
-| Table                        | One row is                                                            |
-| ---------------------------- | --------------------------------------------------------------------- |
-| `season`, `player`           | a year, a player                                                      |
-| `tournament`                 | an edition. Editions of an event only share their `name`              |
-| `stage`                      | a round of a tournament, and the points for who stops there           |
-| `entry`                      | a player in a tournament: seed, last round, ranking points won        |
-| `match`, `match_stats`       | a match, and the serve statistics of each player                      |
-| `match_set`, `game`, `point` | what a match is made of. Games and points only exist for some matches |
-| `ranking_snapshot`           | a player in the official ranking of a week                            |
-| `tournament_alias`           | the name of an event, from that of a source                           |
-| `tournament_fact`            | the category, city and sponsor of an edition                          |
-| `import_run`, `import_issue` | a step of the pipeline, and what it could not place                   |
+| Table                            | One row is                                                            |
+| -------------------------------- | --------------------------------------------------------------------- |
+| `season`, `player`               | a year, a player                                                      |
+| `tournament`                     | an edition. Editions of an event only share their `name`              |
+| `stage`                          | a round of a tournament, and the points for who stops there           |
+| `entry`                          | a player in a tournament: seed, last round, ranking points won        |
+| `match`, `match_stats`           | a match, and the serve statistics of each player                      |
+| `match_set`, `game`, `point`     | what a match is made of. Games and points only exist for some matches |
+| `ranking_snapshot`               | a player in the official ranking of a week                            |
+| `tournament_alias`               | the name of an event, from that of a source                           |
+| `tournament_fact`                | the category, city and sponsor of an edition                          |
+| `player_career`, `record_holder` | what the `records` step works out, for Records and Explore            |
+| `agent_question`                 | a question to the agent, to count them: neither who, nor what         |
+| `import_run`, `import_issue`     | a step of the pipeline, and what it could not place                   |
 
 - **Unknown is null, never 0.** Points of an entry are null when no table gives them.
 - **"Winner" and "loser" are those of the match** in sets, games and points.
@@ -42,7 +75,7 @@ bun run prisma:migrate
 bun run pipeline
 ```
 
-Then the API and the site, that signs in against production:
+Then the API and the site:
 
 ```bash
 PORT=8010 bun run start:dev
@@ -56,6 +89,7 @@ cd ../hawkeye-client && bun run dev # http://localhost:3010
 | `rankings` | loads the official ranking of each week                                          |
 | `matches`  | loads tournaments, entries and matches, and works out the ranking points         |
 | `points`   | loads games and points                                                           |
+| `records`  | works out the careers and the records of `record.catalog.ts`                     |
 | `check`    | works out the ranking of the top 50 each December, against the official one      |
 
 `--steps matches,points --from 2025` runs a part of it. Running a step twice changes nothing.
@@ -79,11 +113,11 @@ What a step could not place is in `import_issue`. It is never guessed.
 
 The site, the API and three Cloud Run jobs, in [`infra`](infra). A merge into `app_hawkeye_main` deploys them.
 
-| Job                      | When                                             | What it does                                 |
-| ------------------------ | ------------------------------------------------ | -------------------------------------------- |
-| `hawkeye-server-migrate` | each deploy                                      | applies the migrations                       |
-| `hawkeye-refresh`        | every day, 05:00 UTC                             | rankings and matches of the last two seasons |
-| `hawkeye-import`         | each deploy, and the 1st of the month, 04:00 UTC | every step, since 2000                       |
+| Job                      | When                                             | What it does                                                   |
+| ------------------------ | ------------------------------------------------ | -------------------------------------------------------------- |
+| `hawkeye-server-migrate` | each deploy                                      | applies the migrations                                         |
+| `hawkeye-refresh`        | every day, 05:00 UTC                             | rankings and matches of the last two seasons, then the records |
+| `hawkeye-import`         | each deploy, and the 1st of the month, 04:00 UTC | every step, since 2000                                         |
 
 - **Only what changed is written.** Neon gives 1 GB, and a row written again takes its space twice until a vacuum. `checksum` tells whether a tournament, or the points of a match, are the same as before.
 - **The database is dumped on Mondays**, not every night: Neon stops a project past 5 GB read in a month.

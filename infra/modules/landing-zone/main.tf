@@ -5,6 +5,7 @@
 locals {
   secrets = toset(concat(
     values(var.databases),
+    var.reader == null ? [] : [var.reader.env],
     var.bucket ? ["S3_ACCESS_KEY_ID", "S3_SECRET_ACCESS_KEY"] : [],
   ))
 }
@@ -90,6 +91,28 @@ resource "google_secret_manager_secret_version" "database" {
   # The drivers of Kratos, Hydra and Keto refuse this option. The connection is
   # encrypted without it (`sslmode=require`).
   secret_data_wo         = replace(ephemeral.neon_connection_uri.app[each.key].uri, "/[?&]channel_binding=[a-z]+$/", "")
+  secret_data_wo_version = var.credentials_version
+}
+
+# A second way in, for SQL that we didn't write. The password is only made here:
+# the app's migration job gives it to the role, with its rights. Neon's own
+# `neon_role` would come with the rights of an owner.
+ephemeral "random_password" "reader" {
+  count = var.reader == null ? 0 : 1
+
+  length  = 48
+  special = false
+}
+
+resource "google_secret_manager_secret_version" "reader" {
+  count = var.reader == null ? 0 : 1
+
+  secret = google_secret_manager_secret.app[var.reader.env].id
+  secret_data_wo = replace(
+    replace(ephemeral.neon_connection_uri.app[var.reader.database].uri, "/[?&]channel_binding=[a-z]+$/", ""),
+    "/:\\/\\/[^@]+@/",
+    "://${replace(var.app, "-", "_")}_reader:${ephemeral.random_password.reader[0].result}@",
+  )
   secret_data_wo_version = var.credentials_version
 }
 

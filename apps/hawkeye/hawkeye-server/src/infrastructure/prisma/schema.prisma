@@ -124,6 +124,7 @@ model Tournament {
   stages         Stage[]
   entries        Entry[]
   matches        Match[]
+  records        RecordHolder[]
 
   @@index([name])
   @@index([startsOn])
@@ -176,6 +177,9 @@ model Player {
   won       Match[]           @relation("winner")
   lost      Match[]           @relation("loser")
   rankings  RankingSnapshot[]
+  career    PlayerCareer?
+  records   RecordHolder[]    @relation("holder")
+  suffered  RecordHolder[]    @relation("opponent")
 
   @@index([lastName])
   @@map("player")
@@ -315,6 +319,48 @@ model RankingSnapshot {
   @@map("ranking_snapshot")
 }
 
+/// Main draws of the ATP Tour, the Slams and team events, since 2000. Worked out
+/// from the matches by the pipeline.
+model PlayerCareer {
+  playerId    Int    @id @map("player_id")
+  wins        Int    @db.SmallInt
+  losses      Int    @db.SmallInt
+  titles      Int    @db.SmallInt
+  slamTitles  Int    @map("slam_titles") @db.SmallInt
+  bestRank    Int?   @map("best_rank") @db.SmallInt
+  weeksAtNo1  Int    @map("weeks_at_no_1") @db.SmallInt
+  firstSeason Int?   @map("first_season") @db.SmallInt
+  lastSeason  Int?   @map("last_season") @db.SmallInt
+  player      Player @relation(fields: [playerId], references: [id], onDelete: Cascade)
+
+  @@map("player_career")
+}
+
+/// The best of each record of `record.catalog.ts`, worked out by the pipeline.
+model RecordHolder {
+  recordId     String      @map("record_id")
+  no           Int         @db.SmallInt
+  /// The same for equals.
+  rank         Int         @db.SmallInt
+  playerId     Int         @map("player_id")
+  value        Float
+  opponentId   Int?        @map("opponent_id")
+  /// For a record of one match, or of one tournament.
+  tournamentId Int?        @map("tournament_id")
+  /// A season, or the name of an event.
+  detail       String?
+  fromDate     DateTime?   @map("from_date") @db.Date
+  toDate       DateTime?   @map("to_date") @db.Date
+  /// A streak that can still get longer.
+  isOngoing    Boolean     @map("is_ongoing")
+  player       Player      @relation("holder", fields: [playerId], references: [id], onDelete: Cascade)
+  opponent     Player?     @relation("opponent", fields: [opponentId], references: [id], onDelete: Cascade)
+  tournament   Tournament? @relation(fields: [tournamentId], references: [id], onDelete: Cascade)
+
+  @@id([recordId, no])
+  @@map("record_holder")
+}
+
 model ImportRun {
   id         Int           @id @default(autoincrement())
   step       String
@@ -342,4 +388,18 @@ model ImportIssue {
 
   @@index([runId, kind])
   @@map("import_issue")
+}
+
+/// A question to the agent: counts them, and lets it query for this one only.
+model AgentQuestion {
+  id         Int       @id @default(autoincrement())
+  /// A hash that changes every day: not who it is, nor what was asked.
+  visitor    String
+  tokenHash  String    @unique @map("token_hash")
+  askedAt    DateTime  @default(now()) @map("asked_at") @db.Timestamptz(3)
+  finishedAt DateTime? @map("finished_at") @db.Timestamptz(3)
+  queries    Int       @default(0) @db.SmallInt
+
+  @@index([askedAt])
+  @@map("agent_question")
 }

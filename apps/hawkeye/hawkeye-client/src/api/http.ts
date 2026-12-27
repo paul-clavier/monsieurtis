@@ -1,5 +1,3 @@
-import { oidc } from "./auth";
-
 export class ApiError extends Error {
     constructor(
         readonly status: number,
@@ -10,21 +8,11 @@ export class ApiError extends Error {
     }
 }
 
-/** Refreshes the token once when the API refuses it. */
-export async function get<TResult>(
+export async function send(
     path: string,
-    signal?: AbortSignal,
-): Promise<TResult> {
-    const send = (token: string | null) =>
-        fetch(`/api${path}`, {
-            signal,
-            headers: token ? { Authorization: `Bearer ${token}` } : {},
-        });
-    const token = await oidc.getAccessToken();
-    let response = await send(token);
-    if (response.status === 401 && token) {
-        response = await send(await oidc.refreshAfterRejection(token));
-    }
+    init: RequestInit = {},
+): Promise<Response> {
+    const response = await fetch(`/api${path}`, init);
     if (!response.ok) {
         const body = (await response.json().catch(() => ({}))) as {
             message?: string;
@@ -34,5 +22,13 @@ export async function get<TResult>(
             body.message ?? response.statusText,
         );
     }
+    return response;
+}
+
+export async function get<TResult>(
+    path: string,
+    signal?: AbortSignal,
+): Promise<TResult> {
+    const response = await send(path, { signal });
     return (await response.json()) as TResult;
 }

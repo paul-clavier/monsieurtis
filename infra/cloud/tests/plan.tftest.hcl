@@ -46,3 +46,11 @@ run "reads_hawkeye_once_a_week" {
     error_message = "The other apps are backed up every night."
   }
 }
+
+run "refuses_a_reader_without_its_database" {
+  command = plan
+  variables {
+    apps = { demo = { reader = { database = "demo", env = "READER_DATABASE_URL" } } }
+  }
+  expect_failures = [var.apps]
+}
