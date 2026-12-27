@@ -2,10 +2,10 @@
 
 ATP tennis since 2000: rankings, matches, points and records. Private, and not commercial (see [Sources](#sources)).
 
-| Page                    | What it shows                                                                                                                                                                |
-| ----------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Rankings                | the live ranking, or the points won between two dates; where the points of each player come from, by type of tournament and surface; under a row, the tournaments one by one |
-| Explore, Records, Agent | not built yet                                                                                                                                                                |
+| Page                    | What it shows                                                                                                                                                                           |
+| ----------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Rankings                | the live ranking, or the points won between two dates; where the points of each player come from, by type of tournament, surface or tournament; under a row, the tournaments one by one |
+| Explore, Records, Agent | not built yet                                                                                                                                                                           |
 
 - **The site** (`hawkeye-client`) only talks to **the API** (`hawkeye-server`), and the API reads the database in read-only transactions.
 - **Only the owner gets in**: `owner_only` in `infra/identity/variables.tf`. The API checks the token of each call.

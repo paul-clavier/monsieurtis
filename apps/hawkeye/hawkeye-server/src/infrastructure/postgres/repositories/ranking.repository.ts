@@ -169,20 +169,21 @@ export class PostgresRankingRepository implements RankingRepository {
             RankedPlayer & Omit<PeriodPoints, "player"> & { total: number }
         >(
             `WITH won AS (
-                 SELECT e.player_id, t.category, t.surface, count(*) AS tournaments,
+                 SELECT e.player_id, t.name, t.category, t.surface,
+                        count(*) AS tournaments,
                         coalesce(sum(${PERIOD_POINTS}), 0) AS points,
                         count(*) FILTER (WHERE e.points IS NULL) AS unknown
                  FROM tournament t JOIN entry e ON e.tournament_id = t.id
                  WHERE ${IN_PERIOD}
-                 GROUP BY 1, 2, 3
+                 GROUP BY 1, 2, 3, 4
              ), ranked AS (
                  SELECT player_id, sum(points)::int AS points,
                         sum(tournaments)::int AS tournaments,
                         sum(unknown)::int AS unknown,
                         rank() OVER (ORDER BY sum(points) DESC)::int AS rank,
                         json_agg(json_build_object(
-                            'category', category, 'surface', surface,
-                            'points', points
+                            'tournament', name, 'category', category,
+                            'surface', surface, 'points', points
                         )) FILTER (WHERE points > 0) AS splits
                  FROM won GROUP BY 1 HAVING sum(points) > 0
              )
