@@ -40,6 +40,9 @@ migration and the API need. Then `app_hawkeye_main`, or run `hawkeye-cd` again i
 are new.
 
 - [ ] `https://hawkeye.monsieurtis.com/api/agent` says `{"isAvailable":true}`
+- [ ] if it says `false`, the warnings of `hawkeye-cd` tell why. `invalid credentials` is the
+      proxy token: `KEY` and `TOKEN` must come from the same one, made in the workspace where
+      the agent is
 - [ ] the agent answers a question, and shows its queries
 - [ ] "delete every player" gets a refusal
 

@@ -60,8 +60,8 @@ jobs:
             - name: Build the site
               run: bun run --filter hawkeye-client build
 
-            # Without its keys, the rest is deployed, and the page of the agent says
-            # that it isn't switched on.
+            # Without its keys, or if Modal refuses them, the rest is deployed, and the
+            # page of the agent says that it isn't switched on.
             - name: Deploy the agent
               working-directory: apps/hawkeye/hawkeye-agent
               env:
@@ -78,7 +78,7 @@ jobs:
                   done
                   case "$TF_VAR_agent_proxy_key $TF_VAR_agent_proxy_token" in
                       wk-*\ ws-*) ;;
-                      *) echo "::error::The proxy token must be wk-… (KEY) and ws-… (TOKEN)"; exit 1 ;;
+                      *) echo "::warning::No agent: the proxy token must be wk-… (KEY) and ws-… (TOKEN)"; exit 0 ;;
                   esac
                   bun run build
                   python3 -m venv "$RUNNER_TEMP/modal"
@@ -91,8 +91,8 @@ jobs:
                       -H "Modal-Secret: $TF_VAR_agent_proxy_token" "$url/")
                   if [ "$status" != 404 ]; then
                       cat answer.txt
-                      echo "::error::The agent answered $status instead of 404: check the proxy token"
-                      exit 1
+                      echo "::warning::No agent: it answered $status instead of 404. Check the proxy token"
+                      exit 0
                   fi
                   echo "TF_VAR_agent_url=$url" >> "$GITHUB_ENV"
 
