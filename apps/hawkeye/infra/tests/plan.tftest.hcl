@@ -25,7 +25,7 @@ run "plan" {
     error_message = "A deploy starts the whole import, and nothing else."
   }
   assert {
-    condition     = length(google_secret_manager_secret.agent_token) == 0 && !contains(local.agent_secrets, "AGENT_TOKEN")
+    condition     = length(google_secret_manager_secret.agent_headers) == 0 && !contains(local.agent_secrets, "AGENT_HEADERS")
     error_message = "Without an agent, the API must still start."
   }
   # Neon gives 100 hours a month, and stays up 5 minutes after each run.
@@ -38,12 +38,13 @@ run "plan" {
 run "with_the_agent" {
   command = plan
   variables {
-    agent_url   = "https://example--hawkeye-agent.modal.run"
-    agent_token = "wk-a.ws-b"
+    agent_url         = "https://example--hawkeye-agent.modal.run"
+    agent_proxy_key   = "wk-a"
+    agent_proxy_token = "ws-b"
   }
 
   assert {
-    condition     = one(google_secret_manager_secret.agent_token).secret_id == "hawkeye-AGENT_TOKEN" && contains(local.agent_secrets, "AGENT_TOKEN")
+    condition     = one(google_secret_manager_secret.agent_headers).secret_id == "hawkeye-AGENT_HEADERS" && contains(local.agent_secrets, "AGENT_HEADERS")
     error_message = "The API has no way to call its agent."
   }
 }
