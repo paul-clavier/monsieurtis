@@ -103,17 +103,28 @@ def neon():
 
 
 # ─── Modal ───────────────────────────────────────────────────────────────────
-def modal():
+def ask_modal(*command):
     """Its costs are only in its own program."""
     run = subprocess.run(
-        ["modal", "billing", "summary", "--json"],
+        ["modal", "billing", *command, "--json"],
         capture_output=True,
         text=True,
         timeout=120,
     )
     if run.returncode:
         raise RuntimeError(run.stderr.strip()[-300:])
-    return read_modal(json.loads(run.stdout))
+    return json.loads(run.stdout)
+
+
+def modal():
+    points = read_modal(ask_modal("summary"))
+    # Modal's docs keep this report for paid plans, but it answers on ours. If it
+    # stops, only the costs by app are missing: not worth an email every 6 hours.
+    try:
+        points += read_modal_apps(ask_modal("report", "--for", "this month"))
+    except Exception as error:
+        print(f"modal, by app: {type(error).__name__}: {error}", file=sys.stderr)
+    return points
 
 
 def read_modal(summary):
@@ -121,7 +132,21 @@ def read_modal(summary):
     return [
         cost("modal", summary["billed_cost"], "USD", "billed"),
         cost("modal", metered, "USD", "before credits"),
+        # The models that Modal serves, billed by the token.
+        cost("modal", summary["metered_cost_breakdown"].get("llm_tokens", 0), "USD", "inference"),
         used("modal", "account", "credits", metered, MODAL_FREE),
+    ]
+
+
+def read_modal_apps(report):
+    """Since the 1st, before the credits. It has a row for each app and day, and
+    an app that is deployed anew can come under a second id."""
+    apps = {}
+    for row in report:
+        apps[row["description"]] = apps.get(row["description"], 0) + float(row["cost"])
+    return [
+        ("provider_app_cost", {"provider": "modal", "name": name, "currency": "USD"}, amount)
+        for name, amount in apps.items()
     ]
 
 

@@ -13,6 +13,9 @@ eval "$(make tofu-login)" && gcloud auth application-default login
 cd infra/bootstrap && tofu init && tofu apply
 ```
 
+The project of the Gemini keys isn't made by the code: AI Studio makes it with the first key.
+Its id goes in `gemini_project_id`, in the `variables.tf` of `infra/bootstrap` and of this root.
+
 ### 2. Grafana Cloud
 
 - [ ] Sign up on [grafana.com](https://grafana.com/auth/sign-up/create-user), without a card,

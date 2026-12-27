@@ -15,6 +15,12 @@ resource "grafana_contact_point" "email" {
 locals {
   run_service = "monitored_resource=\"cloud_run_revision\""
 
+  # Gemini's free tier: what each model was asked in the last 24 hours, of what it
+  # may be in a day. Google starts again at midnight in California.
+  gemini      = "generativelanguage_googleapis_com:quota_generate_content_free_tier"
+  gemini_day  = "limit_name=~\".*PerDay.*\""
+  gemini_used = "sum by (model) (increase(${local.gemini}_requests_usage{${local.gemini_day}}[1d])) / max by (model) (max_over_time(${local.gemini}_requests_limit{${local.gemini_day}}[1d]))"
+
   # Each query only returns what is wrong, with a value above 0: nothing
   # returned is good news. `every` is how often it runs, in seconds: a million series read from Google a month are
   # free, so its rules run every 15 minutes, and look back further: Google
@@ -98,6 +104,12 @@ locals {
           expr       = "sum by (service_name) (increase(run_googleapis_com:container_billable_instance_time{${local.run_service}, service_name=\"identity\"}[30d])) > 135000"
           summary    = "The sign-in was up for more than 37 hours in 30 days. After 50 in a month, Google charges for it. Is something calling it all the time?"
         }
+        "Free tier: Gemini" = {
+          datasource = "stackdriver"
+          project    = var.gemini_project_id
+          expr       = "${local.gemini_used} > 0.75"
+          summary    = "{{ $labels.model }} got more than 75% of its free requests of a day. At 100%, Hawkeye's agent stops answering until the next day."
+        }
       }
     }
   }
@@ -145,7 +157,7 @@ resource "grafana_rule_group" "this" {
           queryType = "promQL"
           # Without it, the data source takes the query for an old one, and crashes.
           timeSeriesList = {}
-          promQLQuery    = { projectName = var.project_id, expr = rule.value.expr, step = "300s" }
+          promQLQuery    = { projectName = try(rule.value.project, var.project_id), expr = rule.value.expr, step = "300s" }
         })
       }
 
