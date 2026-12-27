@@ -13,7 +13,8 @@ export const TOURNAMENT_CATEGORIES = [
 ] as const;
 export type TournamentCategory = (typeof TOURNAMENT_CATEGORIES)[number];
 
-export type Surface = "HARD" | "CLAY" | "GRASS" | "CARPET";
+export const SURFACES = ["HARD", "CLAY", "GRASS", "CARPET"] as const;
+export type Surface = (typeof SURFACES)[number];
 
 /** In the order a player goes through them. `W` is for who won the final. */
 export const ROUNDS = [

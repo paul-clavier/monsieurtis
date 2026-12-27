@@ -1,4 +1,5 @@
-# The data pipeline. The pages come later: for now nothing here answers a call.
+# The site and its API, that only reads the database. The jobs fill it. The agent
+# runs on Modal: the workflow deploys it, and gives its address.
 
 locals {
   pipeline = {
@@ -16,16 +17,41 @@ locals {
   }
 }
 
-module "migrate" {
-  source = "../../../infra/modules/job"
+module "server" {
+  source = "../../../infra/modules/service"
 
-  app        = "hawkeye"
-  name       = "hawkeye-migrate"
-  image      = "hawkeye-migrate:${var.image_tag}"
-  on_deploy  = "wait"
-  secrets    = ["DATABASE_URL"]
+  app           = "hawkeye"
+  name          = "hawkeye-server"
+  image         = local.pipeline.image
+  migrate_image = "hawkeye-migrate:${var.image_tag}"
+  health_path   = "/api"
+  secrets       = concat(["DATABASE_URL", "READER_DATABASE_URL"], local.agent_secrets)
+  # It makes the agent's role, and says what it can read.
+  migrate_secrets = ["DATABASE_URL", "READER_DATABASE_URL"]
+  env = {
+    OIDC_ISSUER_URL = "https://oauth.monsieurtis.com"
+    AGENT_URL       = var.agent_url
+    # Proves that a call comes from our edge, that says who asks.
+    EDGE_SECRET = random_password.edge.result
+  }
   project_id = var.project_id
   region     = var.region
+}
+
+module "edge" {
+  source = "../../../infra/modules/edge"
+
+  name            = "hawkeye"
+  hostnames       = ["hawkeye.monsieurtis.com"]
+  site_directory  = "${path.module}/../hawkeye-client/dist"
+  single_page_app = true
+  origin_secret   = random_password.edge.result
+  routes = [{
+    origin = module.server.url
+    paths  = ["/api", "/api/*"]
+  }]
+  cloudflare_account_id = var.cloudflare_account_id
+  cloudflare_zone_id    = var.cloudflare_zone_id
 }
 
 # What was played since the last time.
@@ -34,7 +60,7 @@ module "refresh" {
 
   app             = "hawkeye"
   name            = "hawkeye-refresh"
-  args            = ["--recent", "--steps", "fetch,rankings,matches"]
+  args            = ["dist/pipeline.js", "--recent", "--steps", "fetch,rankings,matches,records"]
   schedule        = "0 5 * * *"
   timeout_seconds = 900
   image           = local.pipeline.image
@@ -44,7 +70,8 @@ module "refresh" {
   project_id      = var.project_id
   region          = var.region
 
-  depends_on = [module.migrate]
+  # After its migration.
+  depends_on = [module.server]
 }
 
 # Everything since 2000. It only writes what changed, so it is long the first
@@ -54,6 +81,7 @@ module "import" {
 
   app  = "hawkeye"
   name = "hawkeye-import"
+  args = ["dist/pipeline.js"]
   # Each month, after the backup (Mondays, 03:00) and before the refresh.
   schedule        = "0 4 1 * *"
   on_deploy       = "start"
@@ -65,5 +93,6 @@ module "import" {
   project_id      = var.project_id
   region          = var.region
 
-  depends_on = [module.migrate]
+  # After its migration.
+  depends_on = [module.server]
 }

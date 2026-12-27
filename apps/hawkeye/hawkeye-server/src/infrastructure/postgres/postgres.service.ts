@@ -1,5 +1,11 @@
+import { TooSlowError } from "@/utils/errors";
 import { Injectable, type OnModuleDestroy } from "@nestjs/common";
 import { Pool, type PoolClient } from "pg";
+
+/** For the API: someone waits, and the database is small. */
+const LONGEST_READ_MS = 20_000;
+/** What Postgres says of a statement it stopped. */
+const STOPPED = "57014";
 
 /** Rows sent in one statement. */
 const BATCH_SIZE = 20_000;
@@ -14,6 +20,8 @@ export type Columns = Record<string, string>;
 @Injectable()
 export class PostgresService implements OnModuleDestroy {
     private readonly pool: Pool;
+    /** Postgres then refuses any write, so a bug can't damage the data. */
+    isReadOnly = false;
 
     constructor(databaseUrl: string) {
         this.pool = new Pool({ connectionString: databaseUrl, max: 4 });
@@ -27,22 +35,58 @@ export class PostgresService implements OnModuleDestroy {
         sql: string,
         values: unknown[] = [],
     ): Promise<Row[]> {
+        if (this.isReadOnly) {
+            return this.transaction(async (client) => {
+                const { rows } = await client.query<Row>(sql, values);
+                return rows;
+            });
+        }
         const { rows } = await this.pool.query<Row>(sql, values);
+        return rows;
+    }
+
+    /** Rows as lists: two columns may have one name. */
+    queryCells<Row extends unknown[]>(
+        sql: string,
+        values: unknown[] = [],
+    ): Promise<Row[]> {
+        return this.transaction(async (client) => {
+            const { rows } = await client.query<Row>({
+                text: sql,
+                values,
+                rowMode: "array",
+            });
+            return rows;
+        });
+    }
+
+    /** The API's only write: the count of questions to the agent. */
+    async write<Row extends object>(
+        run: (client: PoolClient) => Promise<{ rows: Row[] }>,
+    ): Promise<Row[]> {
+        const { rows } = await this.transaction(run, false);
         return rows;
     }
 
     async transaction<Result>(
         run: (client: PoolClient) => Promise<Result>,
+        isReadOnly = this.isReadOnly,
     ): Promise<Result> {
         const client = await this.pool.connect();
         try {
-            await client.query("BEGIN");
+            await client.query(
+                isReadOnly
+                    ? `BEGIN READ ONLY; SET LOCAL statement_timeout = ${LONGEST_READ_MS}`
+                    : "BEGIN",
+            );
             const result = await run(client);
             await client.query("COMMIT");
             return result;
         } catch (error) {
             await client.query("ROLLBACK");
-            throw error;
+            throw (error as { code?: string }).code === STOPPED
+                ? new TooSlowError()
+                : error;
         } finally {
             client.release();
         }

@@ -4,8 +4,8 @@
  */
 import {
     INK,
-    PAPER,
     inside,
+    PAPER,
     random,
     screentone,
     smooth,
@@ -14,7 +14,18 @@ import {
     type Point,
     type Random,
 } from "./ink";
-import { cake, mountain, tree, type Drawing } from "./terrain";
+import {
+    cake,
+    mountain,
+    PAGES,
+    pages,
+    RACKET,
+    racket,
+    ROCK,
+    rock,
+    tree,
+    type Drawing,
+} from "./terrain";
 
 interface Standing {
     draw: Drawing;
@@ -26,6 +37,8 @@ interface Land {
     standing: Standing[];
     /** All black and shiny, like the pads of a paw. */
     solid?: boolean;
+    /** Only its surf: what stands on it draws the rest. */
+    bare?: boolean;
 }
 
 const ring = (
@@ -92,6 +105,25 @@ const ISLANDS: Record<string, (s: number, next: Random) => Land> = {
             })),
         ],
     }),
+    // The law, page upon page: each bill leaves one more on the pile.
+    ennies: (s) => ({
+        bare: true,
+        shores: PAGES.map((page) =>
+            page.map(([x, y]): Point => [x * s, y * s]),
+        ),
+        standing: [{ draw: pages, at: [0, 0], size: s }],
+    }),
+    // A wave rolled up like a racket, and a rock for the ball.
+    hawkeye: (s) => ({
+        bare: true,
+        shores: [RACKET, ROCK].map((shore) =>
+            shore.map(([x, y]): Point => [x * s, y * s]),
+        ),
+        standing: [
+            { draw: racket, at: [0, 0], size: s },
+            { draw: rock, at: [0, 0.001], size: s },
+        ],
+    }),
     // The app's paw, and nothing else.
     kuma: (s) => ({
         solid: true,
@@ -146,24 +178,23 @@ const mainland = (w: number, h: number, next: Random): Land[] => {
           ]
         : [
               [
-                  [1.2, 0.24],
-                  [0.9, 0.26],
-                  [0.86, 0.31],
-                  [0.76, 0.33],
-                  [0.79, 0.39],
-                  [0.9, 0.42],
-                  [0.92, 0.47],
-                  [1.2, 0.49],
+                  [1.2, 0.19],
+                  [0.9, 0.205],
+                  [0.86, 0.245],
+                  [0.76, 0.26],
+                  [0.79, 0.305],
+                  [0.9, 0.33],
+                  [0.92, 0.37],
+                  [1.2, 0.385],
               ],
               [
-                  [-0.2, 0.68],
-                  [0.08, 0.69],
-                  [0.13, 0.74],
-                  [0.09, 0.8],
-                  [0.16, 0.86],
-                  [0.12, 0.93],
-                  [0.2, 1.2],
-                  [-0.2, 1.2],
+                  [-0.2, 0.51],
+                  [0.08, 0.52],
+                  [0.13, 0.56],
+                  [0.09, 0.6],
+                  [0.16, 0.65],
+                  [0.1, 0.7],
+                  [-0.2, 0.72],
               ],
           ];
     const unit = Math.min(w, h) / 900;
@@ -447,12 +478,13 @@ export const drawChart = (sheet: HTMLCanvasElement) => {
             const [cx, cy] = [x + width / 2, y + height / 2];
             const next = random(30 + i);
             const move = ([px, py]: Point): Point => [px + cx, py + cy];
-            const { shores, standing, solid } = island(width, next);
+            const { shores, standing, solid, bare } = island(width, next);
             lands.push({
                 shores: shores.map((shore) => shore.map(move)),
                 standing: standing.map((one) => ({ ...one, at: move(one.at) })),
                 solid,
-                cliff: solid ? 0 : width * 0.03,
+                bare,
+                cliff: solid || bare ? 0 : width * 0.03,
             });
         });
     const shores = new Path2D();
@@ -543,8 +575,8 @@ export const drawChart = (sheet: HTMLCanvasElement) => {
 
     // The land stands on its cliffs, then what is on it, back to front.
     const nib = random(77);
-    for (const { shores: coast, standing, cliff, solid } of lands) {
-        for (const shore of coast) {
+    for (const { shores: coast, standing, cliff, solid, bare } of lands) {
+        for (const shore of bare ? [] : coast) {
             pen.fillStyle = INK;
             const face = new Path2D();
             for (let drop = 0; drop <= cliff; drop += 1)
@@ -552,14 +584,11 @@ export const drawChart = (sheet: HTMLCanvasElement) => {
             pen.fill(face);
             pen.lineWidth = bold;
             pen.stroke(face);
-            if (solid) {
-                gloss(pen, shore);
-                continue;
-            }
-            pen.fillStyle = PAPER;
-            pen.fill(trace(shore));
-            pen.stroke(trace(shore));
+            if (solid) gloss(pen, shore);
+            else pen.stroke(trace(shore));
         }
+        pen.fillStyle = PAPER;
+        if (!solid) for (const shore of coast) pen.fill(trace(shore));
         for (const { draw, at, size } of [...standing].sort(
             (a, b) => a.at[1] - b.at[1],
         ))
@@ -586,7 +615,11 @@ const gloss = (pen: Pen, shore: readonly Point[]) => {
             middle[1] + (y - middle[1]) * 0.74,
         ],
     );
-    const xs = shore.map(([x]) => x);
+    const span = (along: number[]) => Math.max(...along) - Math.min(...along);
+    const [wide, high] = [
+        span(shore.map(([x]) => x)),
+        span(shore.map(([, y]) => y)),
+    ];
     const part = (from: number, to: number) =>
         trace(
             inner.slice(
@@ -596,7 +629,8 @@ const gloss = (pen: Pen, shore: readonly Point[]) => {
             false,
         );
     pen.strokeStyle = PAPER;
-    pen.lineWidth = (Math.max(...xs) - Math.min(...xs)) * 0.055;
+    // Thin on a flat shape.
+    pen.lineWidth = Math.min(wide * 0.055, high * 0.09);
     pen.stroke(part(0.52, 0.66));
     pen.stroke(part(0.71, 0.73));
     pen.strokeStyle = INK;

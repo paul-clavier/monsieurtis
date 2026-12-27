@@ -64,6 +64,16 @@ export class PostgresPlayerRepository implements PlayerRepository {
         );
     }
 
+    async findById(id: number): Promise<Player | null> {
+        const [player] = await this.postgres.query<Player>(
+            `SELECT id, first_name AS "firstName", last_name AS "lastName", hand,
+                    born_on::text AS "bornOn", country, height_cm AS "heightCm"
+             FROM player WHERE id = $1`,
+            [id],
+        );
+        return player ?? null;
+    }
+
     async findIds(): Promise<Set<number>> {
         const rows = await this.postgres.query<{ id: number }>(
             "SELECT id FROM player",

@@ -1,0 +1,51 @@
+{
+    "name": "hawkeye-client",
+    "private": true,
+    "type": "module",
+    "scripts": {
+        "dev": "vite dev --port 3010",
+        "build": "vite build",
+        "preview": "vite preview",
+        "typecheck": "tsc --noEmit",
+        "lint": "eslint .",
+        "test": "vitest run --passWithNoTests",
+        "format": "prettier --write . --ignore-path ../../../.gitignore --ignore-path ../../../.prettierignore && eslint --fix .",
+        "check": "prettier --check . --ignore-path ../../../.gitignore --ignore-path ../../../.prettierignore"
+    },
+    "dependencies": {
+        "@codemirror/autocomplete": "^6.20.4",
+        "@codemirror/commands": "^6.11.2",
+        "@codemirror/lang-sql": "^6.10.0",
+        "@codemirror/language": "^6.13.1",
+        "@codemirror/state": "^6.7.6",
+        "@codemirror/view": "^6.44.5",
+        "@lezer/highlight": "^1.2.5",
+        "@monsieurtis/hawkeye-interfaces": "workspace:*",
+        "@monsieurtis/ory-react": "workspace:*",
+        "@monsieurtis/ui": "workspace:*",
+        "@tailwindcss/vite": "catalog:tailwind",
+        "@tanstack/react-query": "catalog:tanstack",
+        "@tanstack/react-router": "catalog:tanstack",
+        "@tanstack/router-plugin": "catalog:tanstack",
+        "lucide-react": "catalog:react",
+        "react": "catalog:react",
+        "react-dom": "catalog:react",
+        "react-markdown": "catalog:react",
+        "remark-gfm": "catalog:react",
+        "tailwindcss": "catalog:tailwind",
+        "zod": "catalog:zod"
+    },
+    "devDependencies": {
+        "@monsieurtis/eslint-config": "workspace:*",
+        "@monsieurtis/tsconfig": "workspace:*",
+        "@tanstack/eslint-config": "catalog:tanstack",
+        "@types/node": "catalog:tooling",
+        "@types/react": "catalog:react",
+        "@types/react-dom": "catalog:react",
+        "@vitejs/plugin-react": "catalog:build",
+        "eslint": "catalog:tooling",
+        "prettier": "catalog:tooling",
+        "vite": "catalog:build",
+        "vitest": "catalog:build"
+    }
+}

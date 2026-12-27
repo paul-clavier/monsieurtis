@@ -104,6 +104,9 @@ variable "registered_apps" {
                                 (e.g. harley). No Keto tuples are written for
                                 the app.
 
+    - `owner_only = true`       Gated, and the `"*"` of a group leaves it out:
+                                only the owner gets in, unless a group names it.
+
     - `post_logout_redirect_uris` Where Hydra may send the browser after an
                             RP-initiated logout (`/oauth2/sessions/logout`
                             with `post_logout_redirect_uri` + `id_token_hint`).
@@ -121,6 +124,7 @@ variable "registered_apps" {
     post_logout_redirect_uris = optional(list(string), [])
     scopes                    = optional(string, "openid offline_access profile email")
     gated                     = optional(bool, true)
+    owner_only                = optional(bool, false)
   }))
   default = {
     linlin = {
@@ -137,6 +141,18 @@ variable "registered_apps" {
         "http://localhost:3000/",
       ]
       scopes = "openid offline_access profile email linlin:read linlin:write linlin:catalog"
+    }
+    # Only for its agent: the rest is open to all.
+    hawkeye = {
+      redirect_uris = [
+        "https://hawkeye.monsieurtis.com/auth/callback",
+        "http://localhost:3010/auth/callback",
+      ]
+      post_logout_redirect_uris = [
+        "https://hawkeye.monsieurtis.com/",
+        "http://localhost:3010/",
+      ]
+      scopes = "openid offline_access profile email hawkeye:read"
     }
     # The MCP gateway (`https://mcp.monsieurtis.com`), one for all apps, for any
     # MCP client given this client ID. Each comes back to its own address after
@@ -182,7 +198,7 @@ variable "user_groups" {
   description = <<-EOT
     Keto user groups. Each entry becomes a `team:<name>` in Keto. Members of a
     group get access to the apps listed in `apps`. Use `["*"]` to grant access
-    to every gated app.
+    to every gated app that isn't `owner_only`.
 
     `admin_of` lists the apps where they are also admins. An admin needs access
     too: list the app in both. Crocus writes the role in their tokens, and what

@@ -28,7 +28,8 @@ export interface SourceFile {
         | "match-charting"
         | "tennismylife"
         | "espn-scores"
-        | "espn-rankings";
+        | "espn-rankings"
+        | "wikipedia";
     path: string;
     /** Its source doesn't have all of these. */
     isOptional?: boolean;
@@ -36,9 +37,14 @@ export interface SourceFile {
     isLive?: boolean;
     /** May get smaller without being broken: what is being played now. */
     canShrink?: boolean;
+    /** Anyone can break it for a while: the copy we have is then better. */
+    isWiki?: boolean;
 }
 
-type Options = Pick<SourceFile, "isOptional" | "isLive" | "canShrink">;
+type Options = Pick<
+    SourceFile,
+    "isOptional" | "isLive" | "canShrink" | "isWiki"
+>;
 
 const file = (
     source: SourceFile["source"],
@@ -119,6 +125,22 @@ export function recentMatchFiles(
     ];
 }
 
+/** The only source for the class of a Challenger, so for its points. */
+export function challengerCalendarFile(
+    season: number,
+    currentSeason: number,
+): SourceFile | null {
+    if (season < ARCHIVE_LAST_SEASON) return null;
+    return {
+        key: `wikipedia/challengers-${season}.txt`,
+        source: "wikipedia",
+        path: `index.php?title=${season}_ATP_Challenger_Tour&action=raw`,
+        isOptional: true,
+        isLive: season >= currentSeason - 1,
+        isWiki: true,
+    };
+}
+
 /** Scores of the ATP Tour by month: the only source for qualifying. */
 export function scoreboardFiles(season: number, today: string): SourceFile[] {
     const files: SourceFile[] = [];
@@ -180,6 +202,9 @@ export function allSourceFiles(
         files.push(
             ...matchFiles(season, currentSeason),
             ...recentMatchFiles(season, currentSeason),
+            ...[challengerCalendarFile(season, currentSeason)].filter(
+                (file) => file !== null,
+            ),
             ...scoreboardFiles(season, today),
             ...weeklyRankingFiles(season, today),
         );

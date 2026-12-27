@@ -6,6 +6,8 @@ uv.lock
 **/routeTree.gen.ts
 **/src/infrastructure/prisma/generated/
 apps/linlin/interfaces/openapi.json
+apps/ennies/public/data/
+apps/ennies/.cache/
 
 # OpenTofu's own files
 **/.terraform/

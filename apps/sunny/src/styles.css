@@ -163,7 +163,7 @@ h1 {
 .place {
     position: absolute;
     display: flex;
-    width: min(33vw, 56svh);
+    width: min(22vw, 46svh);
     flex-direction: column;
     align-items: center;
     color: inherit;
@@ -172,13 +172,23 @@ h1 {
 }
 
 .place.linlin {
-    bottom: 7%;
-    left: 7vw;
+    bottom: 6%;
+    left: 3.5vw;
 }
 
 .place.kuma {
-    right: 16vw;
-    bottom: 6%;
+    bottom: 17%;
+    left: 27vw;
+}
+
+.place.ennies {
+    bottom: 5%;
+    left: 50vw;
+}
+
+.place.hawkeye {
+    right: 3.5vw;
+    bottom: 11%;
 }
 
 .island {
@@ -191,7 +201,8 @@ h1 {
     margin-block: -9% -8%;
 }
 
-[data-port] {
+[data-port],
+[data-depart] {
     position: absolute;
 }
 
@@ -205,6 +216,35 @@ h1 {
     left: 27%;
 }
 
+/* The ship leaves on the other side. */
+.kuma [data-depart] {
+    top: 74%;
+    left: 73%;
+}
+
+.ennies .island {
+    margin-block: -2% 0;
+}
+
+.ennies [data-port] {
+    top: 76%;
+    left: 34%;
+}
+
+.ennies [data-depart] {
+    top: 74%;
+    left: 65%;
+}
+
+.hawkeye .island {
+    margin-block: -4% 0;
+}
+
+.hawkeye [data-port] {
+    top: 73%;
+    left: 29%;
+}
+
 .name {
     display: grid;
     padding: 0.2rem 0.8rem 0.4rem;
@@ -213,7 +253,7 @@ h1 {
 
 .place strong {
     padding: 0 0.35em 0.08em;
-    font-size: clamp(1.9rem, 3.3vw, 3rem);
+    font-size: clamp(1.8rem, 3vw, 2.8rem);
     font-weight: 400;
     background: linear-gradient(var(--ink), var(--ink)) 0 0 / 0 100% no-repeat;
     transition:
@@ -240,15 +280,18 @@ h1 {
 
 [data-compass] {
     position: absolute;
-    right: 5vw;
-    bottom: 9%;
-    width: clamp(6rem, 11vw, 10rem);
+    top: 34%;
+    right: 38vw;
+    width: clamp(5rem, 8.5vw, 8rem);
     aspect-ratio: 1;
 }
 
 @media (max-aspect-ratio: 1/1) {
+    /* Four islands, one under the other: the chart is longer than the screen. */
     main {
-        min-height: 42rem;
+        /* A phone's width, in hundredths: wider, the islands stay together. */
+        --part: min(1vw, 15rem / 56);
+        height: max(100svh, 84rem);
     }
 
     main > .tabs {
@@ -259,32 +302,65 @@ h1 {
     }
 
     h1 {
-        top: 9.5%;
+        top: 6.5rem;
         left: 0;
         width: 100%;
-        font-size: min(18.5vw, 12.5svh);
+        font-size: min(18.5vw, 7.5rem);
         text-align: center;
     }
 
     .place {
-        width: min(56vw, 34svh);
+        width: calc(56 * var(--part));
     }
 
     .place.linlin {
-        top: 23.5%;
+        top: 13.3%;
         bottom: auto;
-        left: 9vw;
+        left: calc(50% - 41 * var(--part));
     }
 
     .place.kuma {
-        right: 9vw;
-        bottom: 5%;
+        top: 32.2%;
+        bottom: auto;
+        left: calc(50% - 23 * var(--part));
+    }
+
+    .place.ennies {
+        top: 55%;
+        bottom: auto;
+        left: calc(50% - 10 * var(--part));
+    }
+
+    .place.hawkeye {
+        right: auto;
+        bottom: 2.4%;
+        left: calc(50% - 49 * var(--part));
     }
 
     /* It lands on the nearest toe of the paw. */
     .kuma [data-port] {
         top: 12.5%;
-        left: 36%;
+        left: 64%;
+    }
+
+    .kuma [data-depart] {
+        top: 76%;
+        left: 73%;
+    }
+
+    .ennies [data-port] {
+        top: 37%;
+        left: 80%;
+    }
+
+    .ennies [data-depart] {
+        top: 76%;
+        left: 34%;
+    }
+
+    .hawkeye [data-port] {
+        top: 18%;
+        left: 41%;
     }
 
     #marks {
@@ -294,9 +370,9 @@ h1 {
     [data-compass] {
         right: auto;
         bottom: auto;
-        left: 9vw;
-        top: 60%;
-        width: 19vw;
+        left: calc(50% - 43 * var(--part));
+        top: 46%;
+        width: calc(17 * var(--part));
     }
 }
 
