@@ -33,6 +33,10 @@
     --event-13: #a950b2;
     --event-14: #81c042;
     --event-others: #b4b4b4;
+    --sql-keyword: #1b62b3;
+    --sql-text: #00700f;
+    --sql-number: #9a4a00;
+    --sql-type: #6a4ce2;
 }
 
 .dark {
@@ -61,6 +65,10 @@
     --event-13: #b056b8;
     --event-14: #72b02f;
     --event-others: #6b6b6b;
+    --sql-keyword: #6cb0f7;
+    --sql-text: #6cc97a;
+    --sql-number: #f0a35e;
+    --sql-type: #b3a6f5;
 }
 
 body {
@@ -77,5 +85,29 @@ body {
     }
     .field {
         @apply h-8 rounded-md border bg-background px-2 text-sm focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none;
+    }
+    .answer {
+        @apply flex flex-col gap-3 leading-relaxed;
+    }
+    .answer :is(ul, ol) {
+        @apply list-outside list-disc pl-5;
+    }
+    .answer ol {
+        @apply list-decimal;
+    }
+    .answer :is(h1, h2, h3, h4) {
+        @apply font-semibold;
+    }
+    .answer code {
+        @apply rounded bg-muted px-1 text-[0.9em];
+    }
+    .answer table {
+        @apply block max-w-full overflow-x-auto text-sm;
+    }
+    .answer :is(th, td) {
+        @apply border-b py-1.5 pr-6 text-left tabular-nums;
+    }
+    .answer th {
+        @apply text-xs font-normal text-muted-foreground;
     }
 }

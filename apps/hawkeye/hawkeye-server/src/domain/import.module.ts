@@ -9,6 +9,7 @@ import { ImportMatchesUseCase } from "./use-cases/mutate/import-matches.use-case
 import { ImportPlayersUseCase } from "./use-cases/mutate/import-players.use-case";
 import { ImportPointsUseCase } from "./use-cases/mutate/import-points.use-case";
 import { ImportRankingsUseCase } from "./use-cases/mutate/import-rankings.use-case";
+import { RefreshRecordsUseCase } from "./use-cases/mutate/refresh-records.use-case";
 import { CheckRankingsUseCase } from "./use-cases/query/check-rankings.use-case";
 
 const USE_CASES = [
@@ -17,6 +18,7 @@ const USE_CASES = [
     ImportRankingsUseCase,
     ImportMatchesUseCase,
     ImportPointsUseCase,
+    RefreshRecordsUseCase,
     CheckRankingsUseCase,
 ];
 

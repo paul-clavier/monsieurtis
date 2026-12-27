@@ -5,6 +5,7 @@ module "landing_zone" {
 
   app                   = each.key
   databases             = each.value.databases
+  reader                = each.value.reader
   bucket                = each.value.bucket
   credentials_version   = each.value.credentials_version
   backup_schedule       = each.value.backup.schedule

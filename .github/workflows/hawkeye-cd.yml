@@ -1,7 +1,7 @@
 name: hawkeye-cd
 
 # Deploys Hawkeye (apps/hawkeye/infra) when `main` is merged into app_hawkeye_main:
-# the site, its API and the jobs that fill the database.
+# the site, its API, the jobs that fill the database, and its agent, on Modal.
 on:
     push:
         branches:
@@ -50,6 +50,7 @@ jobs:
             TF_VAR_cloudflare_account_id: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
             TF_VAR_cloudflare_zone_id: ${{ secrets.CLOUDFLARE_ZONE_ID }}
             TF_VAR_image_tag: ${{ github.sha }}
+            TF_VAR_agent_token: ${{ secrets.MODAL_HAWKEYE_PROXY_KEY }}.${{ secrets.MODAL_HAWKEYE_PROXY_TOKEN }}
         steps:
             - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
 
@@ -57,6 +58,40 @@ jobs:
 
             - name: Build the site
               run: bun run --filter hawkeye-client build
+
+            # Without its keys, the rest is deployed, and the page of the agent says
+            # that it isn't switched on.
+            - name: Deploy the agent
+              working-directory: apps/hawkeye/hawkeye-agent
+              env:
+                  MODAL_TOKEN_ID: ${{ secrets.MODAL_HAWKEYE_DEPLOY_KEY }}
+                  MODAL_TOKEN_SECRET: ${{ secrets.MODAL_HAWKEYE_DEPLOY_SECRET }}
+                  GEMINI_API_KEY: ${{ secrets.GOOGLE_HAWKEYE_AI_STUDIO }}
+                  HAWKEYE_API_URL: https://hawkeye.monsieurtis.com/api
+              run: |
+                  for key in MODAL_TOKEN_ID MODAL_TOKEN_SECRET GEMINI_API_KEY; do
+                      if [ -z "${!key}" ]; then
+                          echo "::warning::No agent: $key is empty. See apps/hawkeye/infra/BOOTSTRAP.md"
+                          exit 0
+                      fi
+                  done
+                  case "$TF_VAR_agent_token" in
+                      wk-*.ws-*) ;;
+                      *) echo "::error::The proxy token must be wk-… (KEY) and ws-… (TOKEN)"; exit 1 ;;
+                  esac
+                  bun run build
+                  python3 -m venv "$RUNNER_TEMP/modal"
+                  "$RUNNER_TEMP/modal/bin/pip" install --quiet modal==1.7.1
+                  "$RUNNER_TEMP/modal/bin/modal" deploy modal_app.py
+                  url=$("$RUNNER_TEMP/modal/bin/python" -c 'import modal; print(modal.Function.from_name("hawkeye-agent", "web").get_web_url())')
+                  # 404 is the agent's own answer: the proxy token opened the door.
+                  status=$(curl -s -o /dev/null -w '%{http_code}' --max-time 90 --retry 2 \
+                      -H "Authorization: Bearer $TF_VAR_agent_token" "$url/")
+                  if [ "$status" != 404 ]; then
+                      echo "::error::The agent answered $status instead of 404: check the proxy token"
+                      exit 1
+                  fi
+                  echo "TF_VAR_agent_url=$url" >> "$GITHUB_ENV"
 
             - uses: ./.github/actions/tofu-apply
               with:

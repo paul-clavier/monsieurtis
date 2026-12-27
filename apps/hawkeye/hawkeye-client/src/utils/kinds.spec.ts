@@ -36,23 +36,30 @@ describe("kinds of tournaments", () => {
                 surface: "HARD",
                 points: 100,
             },
+            {
+                tournament: "Lyon",
+                category: "ATP_250",
+                surface: "CARPET",
+                points: 10,
+            },
         ] as const;
         const read = (by: SplitBy) =>
             partsOf([...splits], by).map(({ id, points }) => [id, points]);
         expect(read("type")).toEqual([
             ["slam", 150],
-            ["250", 250],
+            ["250", 260],
             ["challenger", 5],
         ]);
         expect(read("surface")).toEqual([
             ["CLAY", 305],
             ["HARD", 100],
+            ["OTHER", 10],
         ]);
         expect(read("tournament")).toEqual([
             ["Australian Open", 100],
             ["Roland Garros", 50],
             // A Challenger in Madrid is not the Masters 1000.
-            ["Others", 255],
+            ["Others", 265],
         ]);
         expect(
             legendOf([partsOf([...splits], "tournament")], "tournament").map(

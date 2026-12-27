@@ -22,7 +22,8 @@ COPY apps/hawkeye/hawkeye-server apps/hawkeye/hawkeye-server
 # <<< tis repo sync
 RUN cd apps/hawkeye/hawkeye-server && bun run build
 
-# Applies the pending migrations, then exits. Run by a job before each deploy.
+# Applies the pending migrations, gives the agent's role its rights, then exits.
+# Run by a job before each deploy.
 FROM oven/bun:${BUN_VERSION}-alpine AS migrate
 WORKDIR /migrate
 COPY package.json /tmp/root-package.json
@@ -33,7 +34,8 @@ RUN PRISMA_VERSION=$(bun -e 'console.log(require("/tmp/root-package.json").works
 COPY apps/hawkeye/hawkeye-server/prisma.config.ts ./
 COPY apps/hawkeye/hawkeye-server/src/infrastructure/prisma/schema.prisma ./src/infrastructure/prisma/
 COPY apps/hawkeye/hawkeye-server/src/infrastructure/prisma/migrations ./src/infrastructure/prisma/migrations
-CMD ["bun", "--bun", "x", "prisma", "migrate", "deploy"]
+COPY apps/hawkeye/hawkeye-server/src/infrastructure/prisma/reader.ts ./
+CMD ["sh", "-c", "bun --bun x prisma migrate deploy && bun reader.ts"]
 
 FROM oven/bun:${BUN_VERSION}-alpine AS prod-deps
 WORKDIR /app

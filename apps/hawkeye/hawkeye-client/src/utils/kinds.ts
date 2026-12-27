@@ -65,13 +65,20 @@ export const TYPE_IDS: TypeId[] = [
     "itf",
 ];
 
-export const SURFACES: Record<Surface, Kind> = {
+export const SURFACES = {
     CLAY: { label: "Clay", color: "var(--series-2)" },
     HARD: { label: "Hard", color: "var(--series-1)" },
     GRASS: { label: "Grass", color: "var(--series-6)" },
-    CARPET: { label: "Carpet", color: "var(--series-7)" },
-};
-export const SURFACE_IDS = Object.keys(SURFACES) as Surface[];
+} as const satisfies Partial<Record<Surface, Kind>>;
+export type SurfaceId = keyof typeof SURFACES;
+export const SURFACE_IDS = Object.keys(SURFACES) as SurfaceId[];
+
+/** Carpet, that nobody plays on any more, and the unknown ones. */
+const OTHER_SURFACE: Kind = { label: "Other", color: "var(--event-others)" };
+const isShown = (surface: Surface | null): surface is SurfaceId =>
+    !!surface && surface in SURFACES;
+export const surfaceLabel = (surface: Surface | null): string =>
+    (isShown(surface) ? SURFACES[surface] : OTHER_SURFACE).label;
 
 export const categoriesOf = (types: TypeId[]): TournamentCategory[] =>
     types.flatMap((type) => TYPES[type].categories);
@@ -130,15 +137,15 @@ export type SplitBy = (typeof SPLITS)[number];
 
 const KINDS: Record<
     SplitBy,
-    { kinds: [string, Kind][]; kindOf: (split: PointsSplit) => string | null }
+    { kinds: [string, Kind][]; kindOf: (split: PointsSplit) => string }
 > = {
     type: {
         kinds: TYPE_IDS.map((id) => [id, TYPES[id]]),
         kindOf: ({ category }) => typeOf(category),
     },
     surface: {
-        kinds: Object.entries(SURFACES),
-        kindOf: ({ surface }) => surface,
+        kinds: [...Object.entries(SURFACES), ["OTHER", OTHER_SURFACE]],
+        kindOf: ({ surface }) => (isShown(surface) ? surface : "OTHER"),
     },
     tournament: { kinds: Object.entries(TOURNAMENTS), kindOf: eventOf },
 };

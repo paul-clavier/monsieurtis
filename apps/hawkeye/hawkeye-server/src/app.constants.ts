@@ -1,9 +1,5 @@
 export const PORT = Number(process.env.PORT ?? 8000);
 
-export const APP_ID = "hawkeye";
-export const OIDC_ISSUER_URL =
-    process.env.OIDC_ISSUER_URL ?? "https://oauth.monsieurtis.com";
-
 export const DATABASE_URL = process.env.DATABASE_URL!;
 
 /** Where the files of the sources are kept: a folder, or a bucket when set. */
@@ -16,3 +12,21 @@ export const S3_SECRET_ACCESS_KEY = process.env.S3_SECRET_ACCESS_KEY!;
 export const S3_FORCE_PATH_STYLE = process.env.S3_FORCE_PATH_STYLE === "true";
 /** The bucket also holds the backups of the database (`dbBackup/`). */
 export const S3_RAW_PREFIX = process.env.S3_RAW_PREFIX ?? "raw/";
+
+/** The same database, for a role that can only read what the agent may see. */
+export const READER_DATABASE_URL = process.env.READER_DATABASE_URL;
+export const APP_ID = "hawkeye";
+/** Who signs people in, for the agent. */
+export const OIDC_ISSUER_URL =
+    process.env.OIDC_ISSUER_URL ?? "https://oauth.monsieurtis.com";
+/** Where the agent runs. Without it, the site says that it isn't there. */
+export const AGENT_URL = process.env.AGENT_URL;
+/** What lets us call it. None on a laptop. */
+export const AGENT_TOKEN = process.env.AGENT_TOKEN;
+/** Each question is paid, or counted in what is free. */
+export const QUESTIONS_PER_VISITOR = Number(
+    process.env.QUESTIONS_PER_VISITOR ?? 30,
+);
+export const QUESTIONS_PER_DAY = Number(process.env.QUESTIONS_PER_DAY ?? 300);
+/** Proves that a call came through our site, that says who the visitor is. */
+export const EDGE_SECRET = process.env.EDGE_SECRET;
