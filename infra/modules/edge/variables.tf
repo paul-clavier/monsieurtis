@@ -37,6 +37,10 @@ variable "routes" {
     - `redirect`  Or an address to send the visitor to, without waking a service.
     - `paths`     Exact (`/api`), or everything under one (`/api/*`).
     - `hosts`     Only for these hostnames. All of them by default.
+    - `pages`     The paths are pages of the site. The service says what is in each, at
+                  this path (`/api/pages?path=…`), for search engines and before the
+                  scripts run: `status`, `title`, `description`, `url`, `isIndexed`,
+                  `jsonLd` and `content`. Without an answer, the page is as it was built.
     - `strangers` Only for visits with neither cookies nor a query. No by default.
   EOT
   type = list(object({
@@ -44,6 +48,7 @@ variable "routes" {
     redirect  = optional(string)
     paths     = list(string)
     hosts     = optional(list(string))
+    pages     = optional(string)
     strangers = optional(bool, false)
   }))
   default = []

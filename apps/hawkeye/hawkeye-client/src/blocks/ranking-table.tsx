@@ -1,6 +1,6 @@
-import { formatPoints } from "@/utils/format";
 import { legendOf, partsOf } from "@/utils/kinds";
 import type { RankingSearch } from "@/utils/ranking-search";
+import { formatPoints } from "@monsieurtis/hawkeye-interfaces/domain/format";
 import type {
     Ranking,
     RankingRow,

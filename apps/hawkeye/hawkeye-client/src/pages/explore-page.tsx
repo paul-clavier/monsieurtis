@@ -3,12 +3,14 @@ import { DataGrid } from "@/blocks/explore/data-grid";
 import { ExploreToolbar } from "@/blocks/explore/explore-toolbar";
 import { SqlPlayground } from "@/blocks/explore/sql-playground";
 import { useGridLines } from "@/hooks/use-grid-lines";
+import { usePageMeta } from "@/hooks/use-page-meta";
 import type { ExploreSearch } from "@/utils/explore-search";
 import { toView } from "@/utils/explore-search";
 import {
     DATASET_IDS,
     DATASETS,
 } from "@monsieurtis/hawkeye-interfaces/domain/dataset.entity";
+import { EXPLORE_META } from "@monsieurtis/hawkeye-interfaces/domain/page-meta";
 import { useQuery } from "@tanstack/react-query";
 import { getRouteApi } from "@tanstack/react-router";
 import { useCallback, useMemo } from "react";
@@ -16,6 +18,7 @@ import { useCallback, useMemo } from "react";
 const route = getRouteApi("/explore");
 
 export const ExplorePage = () => {
+    usePageMeta(EXPLORE_META);
     const search = route.useSearch();
     const navigate = route.useNavigate();
     const view = useMemo(() => toView(search), [search]);

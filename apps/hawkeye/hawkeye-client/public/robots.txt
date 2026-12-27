@@ -1,2 +1,4 @@
 User-agent: *
-Disallow: /
+Disallow: /auth/
+
+Sitemap: https://hawkeye.monsieurtis.com/sitemap.xml
