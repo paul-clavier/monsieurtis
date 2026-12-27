@@ -55,7 +55,7 @@ locals {
         min         = 0
         noValue     = try(chart.empty, "Nothing in this period")
         displayName = try("$${__field.labels.${chart.legend}}", chart.title)
-        color       = { mode = "fixed", fixedColor = "#338ced" }
+        color       = try(chart.color, { mode = "fixed", fixedColor = "#338ced" })
         thresholds  = { mode = "absolute", steps = [{ color = "transparent", value = null }, { color = local.status.bad, value = try(chart.limit, 1000000000000) }] }
         custom = merge(local.draw[chart.draw], {
           axisGridShow    = true
@@ -79,7 +79,7 @@ locals {
       queryType = chart.datasource == "google" ? "promQL" : ""
       # Needed: see alerts.tf.
       timeSeriesList = {}
-      promQLQuery    = { projectName = var.project_id, expr = chart.expr, step = "$__interval" }
+      promQLQuery    = { projectName = try(chart.project, var.project_id), expr = chart.expr, step = "$__interval" }
     }]
   } }
 }
