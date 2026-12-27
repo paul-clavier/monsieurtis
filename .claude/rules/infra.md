@@ -33,7 +33,7 @@ The first yes wins:
   environment, with a driver that works on a laptop.
 - **Everything is in OpenTofu.** What only a console can do is written in a `BOOTSTRAP.md`.
 - **Never `tofu apply` or `tofu destroy`** unless the user asks: a merge into a `*_main` branch
-  deploys. Never push to one yourself.
+  deploys. Never push to one yourself: merge a pull request, as in `shipping.md`.
 - **Never read another root's state.** Names follow the app's id: build them.
 - **Secrets**: Secret Manager through `secret_data_wo`, `ephemeral` variables, no output, nothing
   in `env`. One secret, one name: `<app>-<ENV_NAME>`.
