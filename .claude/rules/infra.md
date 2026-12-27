@@ -23,6 +23,7 @@ The first yes wins:
 | Files                                   | `bucket` in `var.apps`                                                                | a bucket shared by two apps                |
 | Work for later, retries                 | `@monsieurtis/task-queue` in the code, a `google_cloud_tasks_queue` in the app's root | a timer in the server                      |
 | Something every night                   | `infra/modules/job`, or a schedule that calls the service                             | a server that never sleeps                 |
+| To watch an app                         | an entry in `infra/monitoring`, for every app                                         | a dashboard or an alert made in Grafana    |
 | A migration                             | `migrate_image` of the `service` module                                               | a migration when the server starts         |
 
 ## Rules
@@ -47,6 +48,9 @@ The first yes wins:
 - **The first call matters**: measure the start of a container before you add to it.
 
 ## Before you say it is done
+
+A new app, or a new site, service, job or database of one, is in `infra/monitoring` too ("A new app"
+in its README), without being asked. An app that isn't watched isn't finished.
 
 `make tofu-test` passes, and `tests/plan.tftest.hcl` covers what must stay true. If a resource, a
 variable or a step by hand changed, so did the README or the `BOOTSTRAP.md` of the root.

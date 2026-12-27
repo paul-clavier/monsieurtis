@@ -2,6 +2,8 @@ import { agentQuery } from "@/api/agent";
 import { AgentTurn } from "@/blocks/agent-turn";
 import { Message } from "@/blocks/components/message";
 import { useAgent } from "@/hooks/use-agent";
+import { usePageMeta } from "@/hooks/use-page-meta";
+import { AGENT_META } from "@monsieurtis/hawkeye-interfaces/domain/page-meta";
 import { LONGEST_QUESTION } from "@monsieurtis/hawkeye-interfaces/dto/agent.dto";
 import { useAuth } from "@monsieurtis/ory-react";
 import { Button } from "@monsieurtis/ui/components/button";
@@ -18,6 +20,7 @@ const EXAMPLES = [
 ];
 
 export const AgentPage = () => {
+    usePageMeta(AGENT_META);
     const { data, error, refetch } = useQuery(agentQuery);
     const { isAuthenticated, login } = useAuth();
     const { turns, isRunning, ask, stop, clear } = useAgent();
@@ -49,7 +52,7 @@ export const AgentPage = () => {
         return (
             <Message
                 title="Sign in to ask the agent"
-                detail="It answers questions about players, matches and records. The other pages are open to all."
+                detail="It answers questions about players, matches and records. The other pages need no account."
             >
                 <Button onClick={() => void login("/agent")}>Sign in</Button>
             </Message>

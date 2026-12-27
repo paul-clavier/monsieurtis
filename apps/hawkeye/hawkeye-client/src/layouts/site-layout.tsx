@@ -5,6 +5,7 @@ import { LogOutIcon } from "lucide-react";
 
 const PAGES = [
     { to: "/rankings", label: "Rankings" },
+    { to: "/palmares", label: "Palmares" },
     { to: "/explore", label: "Explore" },
     { to: "/records", label: "Records" },
     { to: "/agent", label: "Agent" },
@@ -26,12 +27,12 @@ const SOURCES = [
 
 export const SiteLayout = () => (
     <div className="mx-auto flex min-h-screen max-w-6xl flex-col px-4 sm:px-6 has-data-wide:max-w-none">
-        <header className="flex h-14 shrink-0 items-center gap-6">
+        <header className="flex h-14 shrink-0 items-center gap-4 sm:gap-6">
             <Link to="/" className="flex items-center gap-2 font-semibold">
                 <img src="/favicon.svg" alt="" className="size-5" />
                 <span className="hidden sm:inline">Hawkeye</span>
             </Link>
-            <nav className="flex flex-1 gap-4 overflow-x-auto text-sm">
+            <nav className="flex flex-1 gap-3 overflow-x-auto text-[13px] [scrollbar-width:none] sm:gap-4 sm:text-sm">
                 {PAGES.map(({ to, label }) => (
                     <Link
                         key={to}

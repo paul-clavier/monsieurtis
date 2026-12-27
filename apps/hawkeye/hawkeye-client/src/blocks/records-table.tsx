@@ -1,7 +1,10 @@
 import type { RecordsSearch } from "@/utils/records";
-import { describeHolder, formatRecord, nameOf } from "@/utils/records";
+import {
+    describeHolder,
+    formatRecord,
+    nameOf,
+} from "@monsieurtis/hawkeye-interfaces/domain/format";
 import type {
-    RecordHolder,
     RecordTag,
     TennisRecordWithHolders,
 } from "@monsieurtis/hawkeye-interfaces/domain/record.entity";
@@ -61,7 +64,11 @@ export const RecordsTable = ({ records, tags, onTag }: RecordsTableProps) => {
                                         <span>
                                             {title}
                                             <span className="block text-xs text-muted-foreground sm:hidden">
-                                                {equals.map(nameOf).join(", ")}
+                                                {equals
+                                                    .map(({ player }) =>
+                                                        nameOf(player),
+                                                    )
+                                                    .join(", ")}
                                             </span>
                                         </span>
                                     </button>
@@ -70,7 +77,9 @@ export const RecordsTable = ({ records, tags, onTag }: RecordsTableProps) => {
                                     {formatRecord(best.value, unit)}
                                 </td>
                                 <td className="hidden pr-4 sm:table-cell">
-                                    {equals.map(nameOf).join(", ")}
+                                    {equals
+                                        .map(({ player }) => nameOf(player))
+                                        .join(", ")}
                                     {best.isOngoing && <Ongoing />}
                                 </td>
                                 <td className="hidden pr-4 text-muted-foreground md:table-cell">
@@ -148,7 +157,7 @@ const Holders = ({ record }: { record: TennisRecordWithHolders }) => {
                                 {holder.rank}
                             </td>
                             <td className="pr-4">
-                                {nameOf(holder)}{" "}
+                                {nameOf(holder.player)}{" "}
                                 <span className="text-xs text-muted-foreground">
                                     {holder.player.country}
                                 </span>
@@ -159,8 +168,7 @@ const Holders = ({ record }: { record: TennisRecordWithHolders }) => {
                             </td>
                             {hasOpponent && (
                                 <td className="hidden pr-4 sm:table-cell">
-                                    {holder.opponent &&
-                                        opponentName(holder.opponent)}
+                                    {holder.opponent && nameOf(holder.opponent)}
                                 </td>
                             )}
                             <td className="text-muted-foreground">
@@ -173,6 +181,3 @@ const Holders = ({ record }: { record: TennisRecordWithHolders }) => {
         </>
     );
 };
-
-const opponentName = (player: NonNullable<RecordHolder["opponent"]>) =>
-    nameOf({ player });

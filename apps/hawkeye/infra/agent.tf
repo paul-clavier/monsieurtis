@@ -41,8 +41,13 @@ resource "google_secret_manager_secret_iam_member" "agent_headers" {
   member    = "serviceAccount:hawkeye-app@${var.project_id}.iam.gserviceaccount.com"
 }
 
-# What proves to the API that a call comes through our edge.
-resource "random_password" "edge" {
+# Makes who asked a hash that nobody else can work out.
+resource "random_password" "visitor" {
   length  = 48
   special = false
+}
+
+moved {
+  from = random_password.edge
+  to   = random_password.visitor
 }

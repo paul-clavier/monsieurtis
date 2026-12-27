@@ -1,10 +1,10 @@
-@import url("https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&display=swap");
+@import "@fontsource-variable/inter";
 @import "../../../../lib/ui/styles/globals.css";
 @source "../../../../lib/ui/components/**/*.{ts,tsx}";
 
 @theme {
-    --font-sans: "Inter", "Helvetica Neue", Arial, sans-serif;
-    --font-ui: "Inter", "Helvetica Neue", Arial, sans-serif;
+    --font-sans: "Inter Variable", "Helvetica Neue", Arial, sans-serif;
+    --font-ui: "Inter Variable", "Helvetica Neue", Arial, sans-serif;
 }
 
 :root {
@@ -108,6 +108,31 @@ body {
         @apply border-b py-1.5 pr-6 text-left tabular-nums;
     }
     .answer th {
+        @apply text-xs font-normal text-muted-foreground;
+    }
+    /* What the edge writes of a page, until the scripts draw it. */
+    .first-html {
+        @apply mx-auto min-h-screen max-w-6xl px-4 text-sm sm:px-6;
+    }
+    .first-html header {
+        @apply flex h-14 items-center gap-6 font-semibold;
+    }
+    .first-html nav {
+        @apply flex gap-4 overflow-x-auto font-normal text-muted-foreground;
+    }
+    .first-html main {
+        @apply flex flex-col gap-3 pt-4 pb-10;
+    }
+    .first-html h1 {
+        @apply text-2xl font-semibold;
+    }
+    .first-html h2 {
+        @apply pt-3 font-semibold;
+    }
+    .first-html :is(th, td) {
+        @apply border-b py-1.5 pr-4 text-left;
+    }
+    .first-html th {
         @apply text-xs font-normal text-muted-foreground;
     }
 }

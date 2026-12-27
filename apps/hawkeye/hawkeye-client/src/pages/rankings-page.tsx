@@ -2,8 +2,13 @@ import { rankingQuery } from "@/api/rankings";
 import { Message } from "@/blocks/components/message";
 import { RankingFilters } from "@/blocks/ranking-filters";
 import { RankingTable } from "@/blocks/ranking-table";
-import { formatDate, formatPoints } from "@/utils/format";
+import { usePageMeta } from "@/hooks/use-page-meta";
 import type { RankingSearch } from "@/utils/ranking-search";
+import {
+    formatDate,
+    formatPoints,
+} from "@monsieurtis/hawkeye-interfaces/domain/format";
+import { RANKINGS_META } from "@monsieurtis/hawkeye-interfaces/domain/page-meta";
 import type { Ranking } from "@monsieurtis/hawkeye-interfaces/domain/ranking.entity";
 import { Button } from "@monsieurtis/ui/components/button";
 import { useQuery } from "@tanstack/react-query";
@@ -15,6 +20,7 @@ const PAGE = 100;
 const MOST_ROWS = 500;
 
 export const RankingsPage = () => {
+    usePageMeta(RANKINGS_META);
     const search = route.useSearch();
     const navigate = route.useNavigate();
     const { data, error, isPlaceholderData, refetch } = useQuery(

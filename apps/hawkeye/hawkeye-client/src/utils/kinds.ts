@@ -77,8 +77,6 @@ export const SURFACE_IDS = Object.keys(SURFACES) as SurfaceId[];
 const OTHER_SURFACE: Kind = { label: "Other", color: "var(--event-others)" };
 const isShown = (surface: Surface | null): surface is SurfaceId =>
     !!surface && surface in SURFACES;
-export const surfaceLabel = (surface: Surface | null): string =>
-    (isShown(surface) ? SURFACES[surface] : OTHER_SURFACE).label;
 
 export const categoriesOf = (types: TypeId[]): TournamentCategory[] =>
     types.flatMap((type) => TYPES[type].categories);

@@ -47,7 +47,9 @@ locals {
     }
   }
 
-  site_overrides = [for job, name in { homepage = "Homepage", hawkeye = "Hawkeye", kuma = "Kuma", linlin = "Linlin" } : {
+  # Each of `var.uptime_checks` => its name.
+  site_names = { homepage = "Homepage", ennies = "Ennies", hawkeye = "Hawkeye", kuma = "Kuma", linlin = "Linlin" }
+  site_overrides = [for job, name in local.site_names : {
     matcher = { id = "byRegexp", options = "/^${job}$/" }, properties = [{ id = "displayName", value = name }]
   }]
 
@@ -139,7 +141,7 @@ locals {
           id          = 4
           type        = "stat"
           title       = "Last backup"
-          description = "Time since the last backup of each database that worked. They run every night, and an email is sent after 26 hours without one."
+          description = "Time since the last backup of each database that worked. They run every night, and an email is sent after 26 hours without one. Hawkeye's runs on Mondays: 8 days."
           datasource  = local.datasources.google
           gridPos     = { x = 16, y = 0, w = 8, h = 5 }
           fieldConfig = {
@@ -149,8 +151,13 @@ locals {
               color       = { mode = "thresholds" }
               thresholds  = { mode = "absolute", steps = [{ color = local.status.good, value = null }, { color = local.status.bad, value = 93600 }] }
             }
-            overrides = [for job, name in { identity = "Sign-in", kuma = "Kuma", linlin = "Linlin" } : {
-              matcher = { id = "byRegexp", options = "/^${job}-backup$/" }, properties = [{ id = "displayName", value = name }]
+            # Red from when the email is sent: see alerts.tf.
+            overrides = [for job, look in { identity = ["Sign-in", 26], kuma = ["Kuma", 26], linlin = ["Linlin", 26], hawkeye = ["Hawkeye", 8 * 24] } : {
+              matcher = { id = "byRegexp", options = "/^${job}-backup$/" }
+              properties = [
+                { id = "displayName", value = look[0] },
+                { id = "thresholds", value = { mode = "absolute", steps = [{ color = local.status.good, value = null }, { color = local.status.bad, value = look[1] * 3600 }] } },
+              ]
             }]
           }
           options = local.tile
@@ -160,7 +167,7 @@ locals {
           interval         = "10m"
           targets = [{
             refId       = "A", queryType = "promQL", timeSeriesList = {}
-            promQLQuery = { projectName = var.project_id, step = "$__interval", expr = "time() - max by (job_name) (max_over_time(timestamp(increase(${local.job_count}{result=\"succeeded\", job_name=~\".+-backup\"}[10m]) > 0)[7d:10m]))" }
+            promQLQuery = { projectName = var.project_id, step = "$__interval", expr = "time() - max by (job_name) (max_over_time(timestamp(increase(${local.job_count}{result=\"succeeded\", job_name=~\".+-backup\"}[10m]) > 0)[9d:10m]))" }
           }]
         },
         {

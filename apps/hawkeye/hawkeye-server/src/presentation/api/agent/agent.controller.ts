@@ -1,4 +1,4 @@
-import { EDGE_SECRET } from "@/app.constants";
+import { VISITOR_SECRET } from "@/app.constants";
 import { AskAgentUseCase } from "@/domain/use-cases/mutate/ask-agent.use-case";
 import { RunAgentQueryUseCase } from "@/domain/use-cases/query/run-agent-query.use-case";
 import {
@@ -49,7 +49,7 @@ export class AgentController {
         response.on("close", () => controller.abort());
         const events = await this.askAgent.execute({
             messages,
-            visitor: hashOfDay(user.sub, EDGE_SECRET),
+            visitor: hashOfDay(user.sub, VISITOR_SECRET),
             signal: controller.signal,
         });
         response.setHeader("Content-Type", "application/x-ndjson");

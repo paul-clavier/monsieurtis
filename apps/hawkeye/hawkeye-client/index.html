@@ -3,9 +3,40 @@
     <head>
         <meta charset="UTF-8" />
         <meta name="viewport" content="width=device-width, initial-scale=1" />
-        <meta name="robots" content="noindex" />
+        <!-- For each page, the edge changes these, and then the page itself. -->
+        <title>Hawkeye: ATP tennis rankings, results and records</title>
+        <meta
+            name="description"
+            content="Men's tennis since 2000: the live ATP rankings, every tournament with its draw, the records, and the data to explore."
+        />
+        <link rel="canonical" href="https://hawkeye.monsieurtis.com/rankings" />
+        <meta property="og:site_name" content="Hawkeye" />
+        <meta property="og:type" content="website" />
+        <meta
+            property="og:title"
+            content="Hawkeye: ATP tennis rankings, results and records"
+        />
+        <meta
+            property="og:description"
+            content="Men's tennis since 2000: the live ATP rankings, every tournament with its draw, the records, and the data to explore."
+        />
+        <meta
+            property="og:url"
+            content="https://hawkeye.monsieurtis.com/rankings"
+        />
+        <meta
+            property="og:image"
+            content="https://hawkeye.monsieurtis.com/social.png"
+        />
+        <meta name="twitter:card" content="summary_large_image" />
         <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
-        <title>Hawkeye</title>
+        <script>
+            // Before anything shows. The shared components read this class.
+            document.documentElement.classList.toggle(
+                "dark",
+                matchMedia("(prefers-color-scheme: dark)").matches,
+            );
+        </script>
     </head>
     <body>
         <div id="app"></div>

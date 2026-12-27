@@ -64,9 +64,18 @@ Workers → the app → Observability.
 Open a pull request to `main`, then one from `main` to `infra_monitoring_main`: `tofu-cd.yml`
 applies it. What is changed in Grafana's own pages is lost at the next one.
 
-- **A new app**: its service, jobs, backups and logs are already there. Add its site to
-  `var.uptime_checks` once it is online, and its name to `log_menus` in `dashboard-uptime.tf` and to `services` in
-  `dashboards.tf`.
+- **A new app**: its service, jobs, backups and logs are already read, under Google's names. By hand,
+  once it is online:
+
+    | It has…    | Add it to…                                                                                                                                                |
+    | ---------- | --------------------------------------------------------------------------------------------------------------------------------------------------------- |
+    | a site     | `uptime_checks` (`variables.tf`), `site_names` (`dashboard-uptime.tf`)                                                                                    |
+    | a service  | `services` (`dashboards.tf`), `log_menus` (`dashboard-uptime.tf`)                                                                                         |
+    | jobs       | the names of the "Jobs" panel (`dashboard-uptime.tf`)                                                                                                     |
+    | a database | the names of "Last backup" (`dashboard-uptime.tf`) and of the Neon table (`dashboard-billing.tf`), and its Neon key: [BOOTSTRAP.md](BOOTSTRAP.md), step 3 |
+
+    A backup that isn't every night also needs its own rule in `alerts.tf`, and its delay in "Last backup".
+
 - **Change the Google key**: `tofu apply -replace=google_service_account_key.grafana`.
 
 ## Stay on the free plan

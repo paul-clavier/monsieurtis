@@ -1,15 +1,6 @@
 import { z } from "zod";
 import { SURFACES, TOURNAMENT_CATEGORIES } from "../domain/tournament.entity";
-
-/** "CLAY,GRASS". Nothing: no filter. */
-const listOf = <const Values extends readonly [string, ...string[]]>(
-    values: Values,
-) =>
-    z
-        .string()
-        .optional()
-        .transform((text) => text?.split(",").filter(Boolean) ?? [])
-        .pipe(z.array(z.enum(values)));
+import { listOf } from "./list";
 
 /** Query of `GET /rankings`. Without dates: the live ranking. */
 export const RankingFilters = z

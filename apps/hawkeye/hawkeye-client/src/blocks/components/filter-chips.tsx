@@ -7,10 +7,11 @@ interface Chip<TId extends string> {
 interface FilterChipsProps<TId extends string> {
     label: string;
     chips: Chip<TId>[];
-    /** None: all of them. */
+    /** None: all of them, or what `allLabel` says. */
     selected: TId[];
+    allLabel?: string;
     /** The colours of the bars: the chips are then their legend. */
-    isLegend: boolean;
+    isLegend?: boolean;
     onChange: (selected: TId[]) => void;
 }
 
@@ -18,7 +19,8 @@ export const FilterChips = <TId extends string>({
     label,
     chips,
     selected,
-    isLegend,
+    allLabel = "All",
+    isLegend = false,
     onChange,
 }: FilterChipsProps<TId>) => (
     <div role="group" aria-label={label} className="flex flex-wrap gap-1.5">
@@ -28,7 +30,7 @@ export const FilterChips = <TId extends string>({
             className="chip"
             onClick={() => onChange([])}
         >
-            All
+            {allLabel}
         </button>
         {chips.map(({ id, label: name, color }) => {
             const isSelected = selected.includes(id);

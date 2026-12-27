@@ -5,15 +5,24 @@ ATP tennis since 2000: rankings, matches, points and records. Open to all, and n
 | Page     | What it shows                                                                                                                                                                           |
 | -------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | Rankings | the live ranking, or the points won between two dates; where the points of each player come from, by type of tournament, surface or tournament; under a row, the tournaments one by one |
-| Explore  | a playground for one `SELECT` over any tables; below, the data as a spreadsheet: seven sets of it, to sort, filter, group and copy from                                                 |
+| Palmares | the tournaments of a season by date, by level and surface: who won against whom, for how many points; the draw of each, under its row and on its own page                               |
+| Explore  | a playground for one `SELECT` over any tables, once signed in; below, the data as a spreadsheet: seven sets of it, to sort, filter, group and copy from                                 |
 | Records  | 79 records, each with its ten best, by tag                                                                                                                                              |
 | Agent    | answers questions, with SQL that it writes itself                                                                                                                                       |
 
 - **The site** (`hawkeye-client`) only talks to **the API** (`hawkeye-server`), and the API reads the database in read-only transactions.
-- **Only the agent asks to sign in**, with an account that can open Hawkeye (`infra/identity`). The rest is open to all. The API only reads, apart from the count of questions.
+- **The agent and the SQL playground ask to sign in**, with an account that can open Hawkeye (`infra/identity`). The rest is open to all. The API only reads, apart from the count of questions.
+- **A draw** is found from its end (`bracket.ts`): the sources give the round of a match, and a number that some count from the bottom. Doubles are not in the data, so a team event has no winner here.
 - **Carpet** is in the data, and shown as "Other": the ATP left it in 2009.
 - **The live ranking** is the last official one, plus what was played since, minus what is a year old. It stops at 150 players: the source of the weekly ranking gives no more.
 - **The points of a period** are all those won in it, not only the best results that a ranking counts. Those before 2009 are doubled when the period goes past it, as the ATP did.
+
+## Search engines
+
+The site is drawn by scripts, that few robots run. So the edge ([`infra/modules/edge`](../../infra/modules/edge)) asks the API what a page says (`/api/pages?path=…`), and writes it in `index.html`: title, description, address, data for search engines, and the content as plain HTML. It keeps it for an hour. If the API is too long to start, a person gets the empty page, that then fills as usual; a robot waits.
+
+- The titles and descriptions are in `interfaces/domain/page-meta.ts`, for the API and the site. A new page needs one, a case in `page.controller.ts`, and its path in `infra/main.tf`.
+- `/sitemap.xml` lists the seasons and the tournaments of the tour. Challengers, ITF events and Davis Cup ties are left out: 25,000 pages, for a database that may read 5 GB a month.
 
 ## The agent
 
@@ -35,7 +44,7 @@ browser ──► API ──► agent (Modal) ──► Gemini
 | **The number**             | 30 questions a day per person, 300 for all (`QUESTIONS_PER_VISITOR`, `QUESTIONS_PER_DAY`)                                                                      |
 | **The page**               | shows text and tables: no link, no image, no HTML of the model. Each query can be read under the answer                                                        |
 
-The playground of Explore goes the same way, with the SQL of anyone: same role, guard, transaction and size. It has no pass; a visitor runs one query at a time, and 20 a minute. All visitors together run two at a time per server, so the agent always has a connection. It works without the agent.
+The playground of Explore goes the same way, with the SQL of a person: same role, guard, transaction and size. It asks to sign in, as the agent does; a person runs one query at a time, and 20 a minute. All of them together run two at a time per server, so the agent always has a connection. It works without the agent.
 
 A new table is closed to it until it is in both `agent-schema.ts` and `reader.ts`: a test checks that they agree.
 

@@ -22,6 +22,7 @@ variable "neon_projects" {
     identity = "autumn-unit-93651688"
     kuma     = "orange-sunset-85691591"
     linlin   = "delicate-darkness-91636484"
+    hawkeye  = "summer-shape-73824123"
   }
 }
 
@@ -85,6 +86,7 @@ variable "uptime_checks" {
   type        = map(string)
   default = {
     homepage = "https://monsieurtis.com/"
+    ennies   = "https://ennies.monsieurtis.com/"
     hawkeye  = "https://hawkeye.monsieurtis.com/"
     kuma     = "https://kuma.monsieurtis.com/"
     linlin   = "https://linlin.monsieurtis.com/"
