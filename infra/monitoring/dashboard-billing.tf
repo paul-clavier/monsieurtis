@@ -2,6 +2,10 @@
 # where it is going. The numbers come from usage.tf, every 6 hours.
 
 locals {
+  awake = "run_googleapis_com:container_billable_instance_time{${local.run_service}}"
+
+  # A chart per day has `days`: it always shows 30 of them. In the last hour, it
+  # would be a single bar, of a whole day, at a time that means nothing.
   billing_charts = {
     google_cost = {
       title       = "Google: billed since the 1st"
@@ -28,34 +32,38 @@ locals {
     modal_apps = {
       title       = "Modal: used per day, by app"
       description = "Before the free credits. Kuma's sandboxes are counted with its server."
-      datasource  = "prometheus", unit = "currencyUSD", draw = "bars", legend = "name", interval = "1d", empty = "No numbers yet: they come every 6 hours", soft_max = 0.1
+      datasource  = "prometheus", unit = "currencyUSD", draw = "bars", legend = "name", interval = "1d", days = 30, empty = "No numbers yet: they come every 6 hours", soft_max = 0.1
       # The total since the 1st goes up, and back to 0: `increase` expects both.
-      expr      = "sum by (name) (increase(provider_app_cost{provider=\"modal\"}[$__interval]))"
+      # Prometheus answers at midnight: the offset puts a day at its own date.
+      expr      = "sum by (name) (increase(provider_app_cost{provider=\"modal\"}[1d] offset -1d))"
       color     = { mode = "palette-classic-by-name" }
       overrides = local.modal_overrides
     }
     gemini_requests = {
       title       = "Gemini: requests per day"
-      description = "By model. The agent asks several times for one question."
-      datasource  = "google", project = var.gemini_project_id, unit = "short", draw = "bars", legend = "model", interval = "1d"
-      expr        = "sum by (model) (increase(${local.gemini}_requests_usage{${local.gemini_day}}[$__interval]))"
+      description = "By model. The agent asks several times for one question. Each bar counts the 24 hours before it."
+      datasource  = "google", project = var.gemini_project_id, unit = "short", draw = "bars", legend = "model", interval = "1d", days = 30
+      expr        = "sum by (model) (increase(${local.gemini}_requests_usage{${local.gemini_day}}[1d]))"
       color       = { mode = "palette-classic-by-name" }
       overrides   = []
     }
     gemini_tokens = {
       title       = "Gemini: tokens read per day"
-      description = "By model: what it is sent. Google doesn't count what it writes."
-      datasource  = "google", project = var.gemini_project_id, unit = "short", draw = "bars", legend = "model", interval = "1d"
-      expr        = "sum by (model) (increase(${local.gemini}_input_token_count_usage{${local.gemini_day}}[$__interval]))"
+      description = "By model: what it is sent. Google doesn't count what it writes. Each bar counts the 24 hours before it."
+      datasource  = "google", project = var.gemini_project_id, unit = "short", draw = "bars", legend = "model", interval = "1d", days = 30
+      expr        = "sum by (model) (increase(${local.gemini}_input_token_count_usage{${local.gemini_day}}[1d]))"
       color       = { mode = "palette-classic-by-name" }
       overrides   = []
     }
     awake = {
-      title       = "Hours awake, per day"
-      description = "Google counts the time an app takes to start and to answer. 50 hours a month are free, for all of them together: more than an hour and a half a day."
-      datasource  = "google", unit = "suffix:h", draw = "bars", legend = "service_name", interval = "1d"
-      # The 0 is for the days without any: a day alone would fill the chart.
-      expr = "sum by (service_name) (increase(run_googleapis_com:container_billable_instance_time{${local.run_service}}[$__interval])) / 3600 or label_replace(vector(0), \"service_name\", \"identity\", \"\", \"\")"
+      title       = "Google: free hours used, last 30 days"
+      description = "Google counts the time an app takes to start and to answer, not the time it is only there. 50 hours a month are free, for all the apps together: the dashed line. Each point counts the 30 days before it."
+      datasource  = "google", unit = "suffix:h", draw = "lines", legend = "service_name", interval = "1h", limit = 50, soft_max = 55
+      expr        = "sum by (service_name) (increase(${local.awake}[30d])) / 3600 or label_replace(sum(increase(${local.awake}[30d])) / 3600, \"service_name\", \"all\", \"\", \"\")"
+      overrides = concat(local.service_overrides, [{
+        matcher    = { id = "byRegexp", options = "/^all$/" }
+        properties = [{ id = "displayName", value = "All together" }, { id = "color", value = { mode = "fixed", fixedColor = "text" } }, { id = "custom.lineWidth", value = 3 }]
+      }])
     }
   }
 
