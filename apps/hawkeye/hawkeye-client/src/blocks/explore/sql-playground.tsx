@@ -1,6 +1,7 @@
 import { runSql } from "@/api/playground";
 import { SqlTable } from "@/blocks/sql-table";
 import { LONGEST_SQL } from "@monsieurtis/hawkeye-interfaces/dto/agent.dto";
+import { useAuth } from "@monsieurtis/ory-react";
 import { Button } from "@monsieurtis/ui/components/button";
 import { useMutation } from "@tanstack/react-query";
 import { PlayIcon, XIcon } from "lucide-react";
@@ -10,8 +11,24 @@ const SqlEditor = lazy(() =>
     import("./sql-editor").then((module) => ({ default: module.SqlEditor })),
 );
 
-/** One SELECT, over as many tables as it needs. */
 export const SqlPlayground = () => {
+    const { isAuthenticated, login } = useAuth();
+    if (isAuthenticated) return <Playground />;
+    return (
+        <section
+            aria-label="SQL playground"
+            className="flex items-center justify-between gap-4 rounded-md border px-3 py-2 text-sm text-muted-foreground"
+        >
+            Query all the tables at once, with SQL.
+            <Button size="sm" variant="outline" onClick={() => void login()}>
+                Sign in
+            </Button>
+        </section>
+    );
+};
+
+/** One SELECT, over as many tables as it needs. */
+const Playground = () => {
     const [text, setText] = useState("");
     const { mutate, data, error, isPending, reset } = useMutation({
         mutationFn: runSql,

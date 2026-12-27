@@ -11,7 +11,7 @@ export interface RunPlaygroundQueryPort {
     sql: string;
 }
 
-/** The SQL of anyone: under the same guard as the agent's. */
+/** The SQL of a person: under the same guard as the agent's. */
 @Injectable()
 export class RunPlaygroundQueryUseCase implements UseCase<
     RunPlaygroundQueryPort,

@@ -7,15 +7,17 @@ import { oidc } from "./api/auth";
 import { queryClient } from "./api/query-client";
 import { router } from "./router";
 import "./styles.css";
+import { keepFirstHtml } from "./utils/first-html";
 
-// The shared components read their dark colours from this class.
+// `index.html` did it a first time.
 const dark = window.matchMedia("(prefers-color-scheme: dark)");
-const applyTheme = () =>
-    document.documentElement.classList.toggle("dark", dark.matches);
-dark.addEventListener("change", applyTheme);
-applyTheme();
+dark.addEventListener("change", () =>
+    document.documentElement.classList.toggle("dark", dark.matches),
+);
 
-createRoot(document.getElementById("app")!).render(
+const app = document.getElementById("app")!;
+keepFirstHtml(app, queryClient);
+createRoot(app).render(
     <StrictMode>
         <AuthProvider client={oidc}>
             <QueryClientProvider client={queryClient}>

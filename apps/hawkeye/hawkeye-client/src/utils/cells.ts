@@ -2,30 +2,19 @@ import type {
     Cell,
     DatasetColumn,
 } from "@monsieurtis/hawkeye-interfaces/domain/dataset.entity";
+import {
+    CATEGORY_LABELS,
+    formatDate,
+    formatRound,
+    surfaceLabel,
+} from "@monsieurtis/hawkeye-interfaces/domain/format";
 import type {
     Round,
     Surface,
     TournamentCategory,
 } from "@monsieurtis/hawkeye-interfaces/domain/tournament.entity";
 import { ROUNDS } from "@monsieurtis/hawkeye-interfaces/domain/tournament.entity";
-import { formatDate, formatRound } from "./format";
-import { SURFACE_IDS, surfaceLabel } from "./kinds";
-
-const CATEGORIES: Record<TournamentCategory, string> = {
-    GRAND_SLAM: "Grand Slam",
-    MASTERS_1000: "Masters 1000",
-    ATP_500: "ATP 500",
-    ATP_250: "ATP 250",
-    ATP_FINALS: "ATP Finals",
-    NEXT_GEN_FINALS: "Next Gen Finals",
-    TEAM_EVENT: "Team event",
-    DAVIS_CUP: "Davis Cup",
-    OLYMPICS: "Olympics",
-    CHALLENGER: "Challenger",
-    ITF: "ITF",
-};
-export const categoryLabel = (category: TournamentCategory) =>
-    CATEGORIES[category];
+import { SURFACE_IDS } from "./kinds";
 
 const OTHERS: Record<string, string> = {
     R: "Right",
@@ -38,7 +27,8 @@ const toWords = (value: string) =>
     value.charAt(0) + value.slice(1).toLowerCase().replaceAll("_", " ");
 
 export function optionLabel(value: string): string {
-    if (value in CATEGORIES) return CATEGORIES[value as TournamentCategory];
+    if (value in CATEGORY_LABELS)
+        return CATEGORY_LABELS[value as TournamentCategory];
     if (ROUNDS.includes(value as Round)) return formatRound(value as Round);
     if ([...SURFACE_IDS, "CARPET"].includes(value)) {
         return surfaceLabel(value as Surface);

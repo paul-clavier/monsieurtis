@@ -31,8 +31,8 @@ module "server" {
   env = {
     OIDC_ISSUER_URL = "https://oauth.monsieurtis.com"
     AGENT_URL       = var.agent_url
-    # Proves that a call comes from our edge, that says who asks.
-    EDGE_SECRET = random_password.edge.result
+    # Counts what people ask without keeping who they are.
+    VISITOR_SECRET = random_password.visitor.result
   }
   project_id = var.project_id
   region     = var.region
@@ -45,11 +45,17 @@ module "edge" {
   hostnames       = ["hawkeye.monsieurtis.com"]
   site_directory  = "${path.module}/../hawkeye-client/dist"
   single_page_app = true
-  origin_secret   = random_password.edge.result
-  routes = [{
-    origin = module.server.url
-    paths  = ["/api", "/api/*"]
-  }]
+  routes = [
+    {
+      origin = module.server.url
+      paths  = ["/api", "/api/*", "/sitemap.xml"]
+    },
+    {
+      origin = module.server.url
+      pages  = "/api/pages"
+      paths  = ["/", "/rankings", "/palmares", "/palmares/*", "/explore", "/records", "/agent"]
+    },
+  ]
   cloudflare_account_id = var.cloudflare_account_id
   cloudflare_zone_id    = var.cloudflare_zone_id
 }

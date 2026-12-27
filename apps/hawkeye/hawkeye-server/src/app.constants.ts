@@ -30,5 +30,8 @@ export const QUESTIONS_PER_VISITOR = Number(
     process.env.QUESTIONS_PER_VISITOR ?? 30,
 );
 export const QUESTIONS_PER_DAY = Number(process.env.QUESTIONS_PER_DAY ?? 300);
-/** Proves that a call came through our site, that says who the visitor is. */
-export const EDGE_SECRET = process.env.EDGE_SECRET;
+/** Makes who asked a hash that nobody else can work out. */
+export const VISITOR_SECRET = process.env.VISITOR_SECRET;
+/** Where the site is, for the addresses that search engines get. */
+export const SITE_URL =
+    process.env.SITE_URL ?? "https://hawkeye.monsieurtis.com";

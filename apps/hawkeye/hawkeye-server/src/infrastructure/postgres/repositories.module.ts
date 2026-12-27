@@ -3,6 +3,7 @@ import {
     AGENT_QUESTION_REPOSITORY,
     DATASET_REPOSITORY,
     IMPORT_RUN_REPOSITORY,
+    PALMARES_REPOSITORY,
     PLAYER_REPOSITORY,
     POINT_REPOSITORY,
     RANKING_REPOSITORY,
@@ -15,6 +16,7 @@ import { PostgresService } from "./postgres.service";
 import { PostgresAgentQuestionRepository } from "./repositories/agent-question.repository";
 import { PostgresDatasetRepository } from "./repositories/dataset.repository";
 import { PostgresImportRunRepository } from "./repositories/import-run.repository";
+import { PostgresPalmaresRepository } from "./repositories/palmares.repository";
 import { PostgresPlayerRepository } from "./repositories/player.repository";
 import { PostgresPointRepository } from "./repositories/point.repository";
 import { PostgresRankingRepository } from "./repositories/ranking.repository";
@@ -29,6 +31,7 @@ const repositories = [
     },
     { provide: DATASET_REPOSITORY, useClass: PostgresDatasetRepository },
     { provide: IMPORT_RUN_REPOSITORY, useClass: PostgresImportRunRepository },
+    { provide: PALMARES_REPOSITORY, useClass: PostgresPalmaresRepository },
     { provide: PLAYER_REPOSITORY, useClass: PostgresPlayerRepository },
     { provide: POINT_REPOSITORY, useClass: PostgresPointRepository },
     { provide: RANKING_REPOSITORY, useClass: PostgresRankingRepository },
