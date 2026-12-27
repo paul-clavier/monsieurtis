@@ -137,7 +137,7 @@ locals {
               properties = [
                 { id = "custom.cellOptions", value = { type = "auto" } },
                 { id = "custom.width", value = 160 },
-                { id = "mappings", value = [{ type = "value", options = { identity = { text = "Sign-in" }, kuma = { text = "Kuma" }, linlin = { text = "Linlin" } } }] },
+                { id = "mappings", value = [{ type = "value", options = { identity = { text = "Sign-in" }, kuma = { text = "Kuma" }, linlin = { text = "Linlin" }, hawkeye = { text = "Hawkeye" } } }] },
               ]
             }]
           }

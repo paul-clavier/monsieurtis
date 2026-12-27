@@ -34,6 +34,14 @@ run "plan" {
   command = plan
 }
 
+run "names_every_site" {
+  command = plan
+  assert {
+    condition     = toset(keys(var.uptime_checks)) == toset(keys(local.site_names))
+    error_message = "Each site of `uptime_checks` needs its name in `site_names`, and the other way round."
+  }
+}
+
 run "neon_and_modal_are_optional" {
   command = plan
   variables {
