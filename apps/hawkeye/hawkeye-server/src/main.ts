@@ -10,7 +10,7 @@ async function bootstrap() {
     const app = await NestFactory.create<NestExpressApplication>(AppModule);
     // Only the pipeline writes.
     app.get(PostgresService, { strict: false }).isReadOnly = true;
-    app.setGlobalPrefix("api");
+    app.setGlobalPrefix("api", { exclude: ["sitemap.xml"] });
     app.useGlobalPipes(new ZodValidationPipe());
     app.enableShutdownHooks();
     await app.listen(PORT);

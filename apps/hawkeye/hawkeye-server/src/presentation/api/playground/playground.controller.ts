@@ -1,13 +1,17 @@
-import { EDGE_SECRET } from "@/app.constants";
+import { VISITOR_SECRET } from "@/app.constants";
 import { RunPlaygroundQueryUseCase } from "@/domain/use-cases/query/run-playground-query.use-case";
 import {
     SqlQuery,
     type SqlRows,
 } from "@monsieurtis/hawkeye-interfaces/dto/agent.dto";
-import { Body, Controller, HttpCode, Post, Req } from "@nestjs/common";
-import type { Request } from "express";
+import {
+    type AuthenticatedRequest,
+    CurrentUser,
+    RequireAuth,
+} from "@monsieurtis/ory-nest";
+import { Body, Controller, HttpCode, Post } from "@nestjs/common";
 import { ZodValidationPipe } from "nestjs-zod";
-import { visitorOf } from "../visitor";
+import { hashOfDay } from "../visitor";
 
 @Controller("playground")
 export class PlaygroundController {
@@ -15,11 +19,12 @@ export class PlaygroundController {
 
     @Post("query")
     @HttpCode(200)
+    @RequireAuth()
     query(
         @Body(new ZodValidationPipe(SqlQuery)) { sql }: SqlQuery,
-        @Req() request: Request,
+        @CurrentUser() user: NonNullable<AuthenticatedRequest["user"]>,
     ): Promise<SqlRows> {
-        const visitor = visitorOf(request, EDGE_SECRET);
+        const visitor = hashOfDay(user.sub, VISITOR_SECRET);
         return this.runQuery.execute({ visitor, sql });
     }
 }

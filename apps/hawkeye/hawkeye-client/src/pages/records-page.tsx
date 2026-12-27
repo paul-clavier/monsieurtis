@@ -1,8 +1,10 @@
 import { recordsQuery } from "@/api/records";
 import { Message } from "@/blocks/components/message";
 import { RecordsTable } from "@/blocks/records-table";
+import { usePageMeta } from "@/hooks/use-page-meta";
 import type { RecordsSearch } from "@/utils/records";
 import { findRecords, usefulTags } from "@/utils/records";
+import { RECORDS_META } from "@monsieurtis/hawkeye-interfaces/domain/page-meta";
 import type { RecordTag } from "@monsieurtis/hawkeye-interfaces/domain/record.entity";
 import { RECORD_TAGS } from "@monsieurtis/hawkeye-interfaces/domain/record.entity";
 import { Button } from "@monsieurtis/ui/components/button";
@@ -12,6 +14,7 @@ import { getRouteApi } from "@tanstack/react-router";
 const route = getRouteApi("/records");
 
 export const RecordsPage = () => {
+    usePageMeta(RECORDS_META);
     const search = route.useSearch();
     const navigate = route.useNavigate();
     const { data, error, refetch } = useQuery(recordsQuery);

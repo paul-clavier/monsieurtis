@@ -7,6 +7,7 @@
         "noUnusedParameters": true,
         "noFallthroughCasesInSwitch": true,
         "noUncheckedSideEffectImports": true,
+        "lib": ["ES2023", "DOM", "DOM.Iterable"],
         "types": ["vite/client"],
         "paths": {
             "@/*": ["./src/*"]

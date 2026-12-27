@@ -14,7 +14,10 @@ import { Route as RankingsRouteImport } from './routes/rankings'
 import { Route as ExploreRouteImport } from './routes/explore'
 import { Route as AgentRouteImport } from './routes/agent'
 import { Route as IndexRouteImport } from './routes/index'
+import { Route as PalmaresIndexRouteImport } from './routes/palmares/index'
 import { Route as AuthCallbackRouteImport } from './routes/auth/callback'
+import { Route as PalmaresSeasonIndexRouteImport } from './routes/palmares/$season/index'
+import { Route as PalmaresSeasonSlugRouteImport } from './routes/palmares/$season/$slug'
 
 const RecordsRoute = RecordsRouteImport.update({
   id: '/records',
@@ -41,9 +44,24 @@ const IndexRoute = IndexRouteImport.update({
   path: '/',
   getParentRoute: () => rootRouteImport,
 } as any)
+const PalmaresIndexRoute = PalmaresIndexRouteImport.update({
+  id: '/palmares/',
+  path: '/palmares/',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const AuthCallbackRoute = AuthCallbackRouteImport.update({
   id: '/auth/callback',
   path: '/auth/callback',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const PalmaresSeasonIndexRoute = PalmaresSeasonIndexRouteImport.update({
+  id: '/palmares/$season/',
+  path: '/palmares/$season/',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const PalmaresSeasonSlugRoute = PalmaresSeasonSlugRouteImport.update({
+  id: '/palmares/$season/$slug',
+  path: '/palmares/$season/$slug',
   getParentRoute: () => rootRouteImport,
 } as any)
 
@@ -54,6 +72,9 @@ export interface FileRoutesByFullPath {
   '/rankings': typeof RankingsRoute
   '/records': typeof RecordsRoute
   '/auth/callback': typeof AuthCallbackRoute
+  '/palmares/': typeof PalmaresIndexRoute
+  '/palmares/$season/$slug': typeof PalmaresSeasonSlugRoute
+  '/palmares/$season/': typeof PalmaresSeasonIndexRoute
 }
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
@@ -62,6 +83,9 @@ export interface FileRoutesByTo {
   '/rankings': typeof RankingsRoute
   '/records': typeof RecordsRoute
   '/auth/callback': typeof AuthCallbackRoute
+  '/palmares': typeof PalmaresIndexRoute
+  '/palmares/$season/$slug': typeof PalmaresSeasonSlugRoute
+  '/palmares/$season': typeof PalmaresSeasonIndexRoute
 }
 export interface FileRoutesById {
   __root__: typeof rootRouteImport
@@ -71,6 +95,9 @@ export interface FileRoutesById {
   '/rankings': typeof RankingsRoute
   '/records': typeof RecordsRoute
   '/auth/callback': typeof AuthCallbackRoute
+  '/palmares/': typeof PalmaresIndexRoute
+  '/palmares/$season/$slug': typeof PalmaresSeasonSlugRoute
+  '/palmares/$season/': typeof PalmaresSeasonIndexRoute
 }
 export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
@@ -81,8 +108,20 @@ export interface FileRouteTypes {
     | '/rankings'
     | '/records'
     | '/auth/callback'
+    | '/palmares/'
+    | '/palmares/$season/$slug'
+    | '/palmares/$season/'
   fileRoutesByTo: FileRoutesByTo
-  to: '/' | '/agent' | '/explore' | '/rankings' | '/records' | '/auth/callback'
+  to:
+    | '/'
+    | '/agent'
+    | '/explore'
+    | '/rankings'
+    | '/records'
+    | '/auth/callback'
+    | '/palmares'
+    | '/palmares/$season/$slug'
+    | '/palmares/$season'
   id:
     | '__root__'
     | '/'
@@ -91,6 +130,9 @@ export interface FileRouteTypes {
     | '/rankings'
     | '/records'
     | '/auth/callback'
+    | '/palmares/'
+    | '/palmares/$season/$slug'
+    | '/palmares/$season/'
   fileRoutesById: FileRoutesById
 }
 export interface RootRouteChildren {
@@ -100,6 +142,9 @@ export interface RootRouteChildren {
   RankingsRoute: typeof RankingsRoute
   RecordsRoute: typeof RecordsRoute
   AuthCallbackRoute: typeof AuthCallbackRoute
+  PalmaresIndexRoute: typeof PalmaresIndexRoute
+  PalmaresSeasonSlugRoute: typeof PalmaresSeasonSlugRoute
+  PalmaresSeasonIndexRoute: typeof PalmaresSeasonIndexRoute
 }
 
 declare module '@tanstack/react-router' {
@@ -139,11 +184,32 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof IndexRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/palmares/': {
+      id: '/palmares/'
+      path: '/palmares'
+      fullPath: '/palmares/'
+      preLoaderRoute: typeof PalmaresIndexRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/auth/callback': {
       id: '/auth/callback'
       path: '/auth/callback'
       fullPath: '/auth/callback'
       preLoaderRoute: typeof AuthCallbackRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/palmares/$season/': {
+      id: '/palmares/$season/'
+      path: '/palmares/$season'
+      fullPath: '/palmares/$season/'
+      preLoaderRoute: typeof PalmaresSeasonIndexRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/palmares/$season/$slug': {
+      id: '/palmares/$season/$slug'
+      path: '/palmares/$season/$slug'
+      fullPath: '/palmares/$season/$slug'
+      preLoaderRoute: typeof PalmaresSeasonSlugRouteImport
       parentRoute: typeof rootRouteImport
     }
   }
@@ -156,6 +222,9 @@ const rootRouteChildren: RootRouteChildren = {
   RankingsRoute: RankingsRoute,
   RecordsRoute: RecordsRoute,
   AuthCallbackRoute: AuthCallbackRoute,
+  PalmaresIndexRoute: PalmaresIndexRoute,
+  PalmaresSeasonSlugRoute: PalmaresSeasonSlugRoute,
+  PalmaresSeasonIndexRoute: PalmaresSeasonIndexRoute,
 }
 export const routeTree = rootRouteImport
   ._addFileChildren(rootRouteChildren)

@@ -1,5 +1,5 @@
-import { formatPoints } from "@/utils/format";
 import type { Part } from "@/utils/kinds";
+import { formatPoints } from "@monsieurtis/hawkeye-interfaces/domain/format";
 import {
     Tooltip,
     TooltipContent,

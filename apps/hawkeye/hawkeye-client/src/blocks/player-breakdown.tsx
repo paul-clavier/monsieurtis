@@ -1,15 +1,14 @@
 import { playerRankingQuery } from "@/api/rankings";
-import { formatDate, formatPoints, formatRound } from "@/utils/format";
-import {
-    eventColor,
-    surfaceLabel,
-    TYPE_IDS,
-    typeOf,
-    TYPES,
-} from "@/utils/kinds";
+import { eventColor, TYPE_IDS, typeOf, TYPES } from "@/utils/kinds";
 import type { RankingSearch } from "@/utils/ranking-search";
 import type { Direction, SortValue } from "@/utils/sort";
 import { sortedBy } from "@/utils/sort";
+import {
+    formatDate,
+    formatPoints,
+    formatRound,
+    surfaceLabel,
+} from "@monsieurtis/hawkeye-interfaces/domain/format";
 import type { PlayerResult } from "@monsieurtis/hawkeye-interfaces/domain/ranking.entity";
 import { ROUNDS } from "@monsieurtis/hawkeye-interfaces/domain/tournament.entity";
 import { useQuery } from "@tanstack/react-query";

@@ -5,6 +5,8 @@ import { APP_ID, OIDC_ISSUER_URL } from "./app.constants";
 import { AgentApiModule } from "./presentation/api/agent/agent.module";
 import { DatasetApiModule } from "./presentation/api/dataset/dataset.module";
 import { HealthController } from "./presentation/api/health/health.controller";
+import { PageApiModule } from "./presentation/api/page/page.module";
+import { PalmaresApiModule } from "./presentation/api/palmares/palmares.module";
 import { PlaygroundApiModule } from "./presentation/api/playground/playground.module";
 import { RankingApiModule } from "./presentation/api/ranking/ranking.module";
 import { RecordApiModule } from "./presentation/api/record/record.module";
@@ -23,6 +25,8 @@ import { DomainExceptionFilter } from "./presentation/errors/domain-exception.fi
         RankingApiModule,
         DatasetApiModule,
         RecordApiModule,
+        PalmaresApiModule,
+        PageApiModule,
     ],
     controllers: [HealthController],
     providers: [{ provide: APP_FILTER, useClass: DomainExceptionFilter }],
