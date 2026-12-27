@@ -21,8 +21,10 @@ export const OIDC_ISSUER_URL =
     process.env.OIDC_ISSUER_URL ?? "https://oauth.monsieurtis.com";
 /** Where the agent runs. Without it, the site says that it isn't there. */
 export const AGENT_URL = process.env.AGENT_URL;
-/** What lets us call it. None on a laptop. */
-export const AGENT_TOKEN = process.env.AGENT_TOKEN;
+/** What lets us call it, as JSON: names and values of headers. None on a laptop. */
+export const AGENT_HEADERS = JSON.parse(
+    process.env.AGENT_HEADERS || "{}",
+) as Record<string, string>;
 /** Each question is paid, or counted in what is free. */
 export const QUESTIONS_PER_VISITOR = Number(
     process.env.QUESTIONS_PER_VISITOR ?? 30,

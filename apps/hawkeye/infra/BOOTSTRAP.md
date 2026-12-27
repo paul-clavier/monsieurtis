@@ -46,6 +46,6 @@ are new.
 ## Change a key
 
 - **Gemini, or the token to deploy**: 1Password, `make sync-secrets`, run `hawkeye-cd` again.
-- **The proxy token**: the same, and add 1 to `agent_token_version` in `variables.tf`.
+- **The proxy token**: the same, and add 1 to `agent_proxy_version` in `variables.tf`.
 - **The password of `hawkeye_reader`**: add 1 to `credentials_version` of Hawkeye in
   `infra/cloud/variables.tf`, deploy it, then deploy Hawkeye: its migration gives it to the role.

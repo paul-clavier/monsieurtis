@@ -20,7 +20,8 @@ export class HttpAgentClient implements AgentClient {
 
     constructor(
         private readonly url: string | undefined,
-        private readonly token: string | undefined,
+        /** They prove that it is us. */
+        private readonly headers: Record<string, string>,
     ) {}
 
     get isAvailable(): boolean {
@@ -35,13 +36,11 @@ export class HttpAgentClient implements AgentClient {
             const response = await fetch(`${this.url}/ask`, {
                 method: "POST",
                 headers: {
+                    ...this.headers,
                     "Content-Type": "application/json",
-                    ...(this.token && {
-                        Authorization: `Bearer ${this.token}`,
-                    }),
                 },
                 body: JSON.stringify(task),
-                // Our token isn't for another address.
+                // Our headers aren't for another address.
                 redirect: "error",
                 signal: AbortSignal.any([
                     signal,

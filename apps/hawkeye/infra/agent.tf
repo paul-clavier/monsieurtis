@@ -6,15 +6,15 @@ locals {
   has_agent = var.agent_url != ""
   # Through the resources, so that the service starts after them.
   agent_secrets = flatten([
-    for version in google_secret_manager_secret_version.agent_token : [
-      for member in google_secret_manager_secret_iam_member.agent_token : "AGENT_TOKEN"
+    for version in google_secret_manager_secret_version.agent_headers : [
+      for member in google_secret_manager_secret_iam_member.agent_headers : "AGENT_HEADERS"
     ]
   ])
 }
 
-resource "google_secret_manager_secret" "agent_token" {
+resource "google_secret_manager_secret" "agent_headers" {
   count     = local.has_agent ? 1 : 0
-  secret_id = "hawkeye-AGENT_TOKEN"
+  secret_id = "hawkeye-AGENT_HEADERS"
 
   replication {
     user_managed {
@@ -23,16 +23,20 @@ resource "google_secret_manager_secret" "agent_token" {
   }
 }
 
-resource "google_secret_manager_secret_version" "agent_token" {
-  count                  = local.has_agent ? 1 : 0
-  secret                 = google_secret_manager_secret.agent_token[0].id
-  secret_data_wo         = var.agent_token
-  secret_data_wo_version = var.agent_token_version
+resource "google_secret_manager_secret_version" "agent_headers" {
+  count  = local.has_agent ? 1 : 0
+  secret = google_secret_manager_secret.agent_headers[0].id
+  # The API sends them as they are: it doesn't know whose they are.
+  secret_data_wo = jsonencode({
+    "Modal-Key"    = var.agent_proxy_key
+    "Modal-Secret" = var.agent_proxy_token
+  })
+  secret_data_wo_version = var.agent_proxy_version
 }
 
-resource "google_secret_manager_secret_iam_member" "agent_token" {
+resource "google_secret_manager_secret_iam_member" "agent_headers" {
   count     = local.has_agent ? 1 : 0
-  secret_id = google_secret_manager_secret.agent_token[0].id
+  secret_id = google_secret_manager_secret.agent_headers[0].id
   role      = "roles/secretmanager.secretAccessor"
   member    = "serviceAccount:hawkeye-app@${var.project_id}.iam.gserviceaccount.com"
 }
