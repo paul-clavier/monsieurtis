@@ -11,6 +11,7 @@ import { ImportMatchesUseCase } from "@/domain/use-cases/mutate/import-matches.u
 import { ImportPlayersUseCase } from "@/domain/use-cases/mutate/import-players.use-case";
 import { ImportPointsUseCase } from "@/domain/use-cases/mutate/import-points.use-case";
 import { ImportRankingsUseCase } from "@/domain/use-cases/mutate/import-rankings.use-case";
+import { RefreshRecordsUseCase } from "@/domain/use-cases/mutate/refresh-records.use-case";
 import { CheckRankingsUseCase } from "@/domain/use-cases/query/check-rankings.use-case";
 import { Inject, Injectable, Logger } from "@nestjs/common";
 
@@ -21,6 +22,7 @@ export const STEPS = [
     "rankings",
     "matches",
     "points",
+    "records",
     "check",
 ] as const;
 export type Step = (typeof STEPS)[number];
@@ -40,6 +42,7 @@ export class PipelineTask {
         private readonly importRankings: ImportRankingsUseCase,
         private readonly importMatches: ImportMatchesUseCase,
         private readonly importPoints: ImportPointsUseCase,
+        private readonly refreshRecords: RefreshRecordsUseCase,
         private readonly checkRankings: CheckRankingsUseCase,
     ) {}
 
@@ -84,6 +87,8 @@ export class PipelineTask {
                 return this.importMatches.execute(seasons);
             case "points":
                 return this.importPoints.execute(seasons);
+            case "records":
+                return this.refreshRecords.execute();
             case "check":
                 return this.check();
         }

@@ -1,4 +1,3 @@
-import { ApiError } from "@/api/http";
 import { rankingQuery } from "@/api/rankings";
 import { Message } from "@/blocks/components/message";
 import { RankingFilters } from "@/blocks/ranking-filters";
@@ -37,14 +36,6 @@ export const RankingsPage = () => {
         [navigate],
     );
 
-    if (error instanceof ApiError && error.status === 403) {
-        return (
-            <Message
-                title="You have no access to Hawkeye"
-                detail="It is private. Its owner can add you."
-            />
-        );
-    }
     return (
         <div className="flex flex-col gap-5 pt-4">
             <div>

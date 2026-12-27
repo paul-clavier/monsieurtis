@@ -1,0 +1,30 @@
+{
+    "name": "hawkeye-agent",
+    "version": "0.0.0",
+    "private": true,
+    "license": "UNLICENSED",
+    "type": "module",
+    "scripts": {
+        "dev": "bun --watch src/main.ts",
+        "build": "bun build src/main.ts --target=node --minify-syntax --outfile=dist/server.mjs",
+        "typecheck": "tsc --noEmit",
+        "lint": "eslint .",
+        "test": "vitest run --passWithNoTests",
+        "format": "prettier --write . --ignore-path ../../../.gitignore --ignore-path ../../../.prettierignore && eslint --fix .",
+        "check": "prettier --check . --ignore-path ../../../.gitignore --ignore-path ../../../.prettierignore"
+    },
+    "dependencies": {
+        "@earendil-works/pi-ai": "catalog:ai",
+        "@earendil-works/pi-schema": "catalog:ai",
+        "@monsieurtis/hawkeye-interfaces": "workspace:*",
+        "zod": "catalog:zod"
+    },
+    "devDependencies": {
+        "@monsieurtis/eslint-config": "workspace:*",
+        "@monsieurtis/tsconfig": "workspace:*",
+        "@types/node": "catalog:tooling",
+        "eslint": "catalog:tooling",
+        "prettier": "catalog:tooling",
+        "vitest": "catalog:build"
+    }
+}
