@@ -48,5 +48,5 @@ git push origin origin/main:refs/heads/infra_monitoring_main
 ```
 
 - [ ] the "Uptime and performance" dashboard shows calls. If it is empty, the key doesn't work
-- [ ] the three sites are up, after 10 minutes
+- [ ] the sites are up, after 10 minutes
 - [ ] Alerting → Contact points → `monsieurtis-email` → Test: the email arrives

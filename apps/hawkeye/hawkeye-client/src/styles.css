@@ -17,6 +17,26 @@
     --series-6: #008a17;
     --series-7: #6a4ce2;
     --series-8: #ec4647;
+    /* In the order of the season: neighbours were checked for colour blindness. */
+    --event-1: #257de0;
+    --event-2: #864900;
+    --event-3: #255d96;
+    --event-4: #e48da8;
+    --event-5: #a31b41;
+    --event-6: #46bcd7;
+    --event-7: #f47230;
+    --event-8: #00643a;
+    --event-9: #78437d;
+    --event-10: #cca553;
+    --event-11: #6a4ce2;
+    --event-12: #1c8f6e;
+    --event-13: #a950b2;
+    --event-14: #81c042;
+    --event-others: #b4b4b4;
+    --sql-keyword: #1b62b3;
+    --sql-text: #00700f;
+    --sql-number: #9a4a00;
+    --sql-type: #6a4ce2;
 }
 
 .dark {
@@ -30,6 +50,25 @@
     --series-6: #0aac23;
     --series-7: #9887ef;
     --series-8: #eb6263;
+    --event-1: #338ced;
+    --event-2: #905211;
+    --event-3: #2e65a0;
+    --event-4: #d37d98;
+    --event-5: #ae2749;
+    --event-6: #31acc7;
+    --event-7: #e76624;
+    --event-8: #0f7447;
+    --event-9: #814b86;
+    --event-10: #bb9543;
+    --event-11: #9887ef;
+    --event-12: #269573;
+    --event-13: #b056b8;
+    --event-14: #72b02f;
+    --event-others: #6b6b6b;
+    --sql-keyword: #6cb0f7;
+    --sql-text: #6cc97a;
+    --sql-number: #f0a35e;
+    --sql-type: #b3a6f5;
 }
 
 body {
@@ -46,5 +85,29 @@ body {
     }
     .field {
         @apply h-8 rounded-md border bg-background px-2 text-sm focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none;
+    }
+    .answer {
+        @apply flex flex-col gap-3 leading-relaxed;
+    }
+    .answer :is(ul, ol) {
+        @apply list-outside list-disc pl-5;
+    }
+    .answer ol {
+        @apply list-decimal;
+    }
+    .answer :is(h1, h2, h3, h4) {
+        @apply font-semibold;
+    }
+    .answer code {
+        @apply rounded bg-muted px-1 text-[0.9em];
+    }
+    .answer table {
+        @apply block max-w-full overflow-x-auto text-sm;
+    }
+    .answer :is(th, td) {
+        @apply border-b py-1.5 pr-6 text-left tabular-nums;
+    }
+    .answer th {
+        @apply text-xs font-normal text-muted-foreground;
     }
 }

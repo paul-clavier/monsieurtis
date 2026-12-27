@@ -44,6 +44,11 @@ export default {
         headers.set("X-Edge-Host", url.hostname);
         headers.set("X-Forwarded-Host", url.hostname);
         headers.set("X-Forwarded-Proto", "https");
+        // Only true for a service that checks the secret below.
+        headers.set(
+            "X-Visitor-Address",
+            request.headers.get("CF-Connecting-IP") ?? "",
+        );
         if (env.ORIGIN_SECRET) headers.set("X-Edge-Secret", env.ORIGIN_SECRET);
 
         return fetch(`${route.origin}${url.pathname}${url.search}`, {

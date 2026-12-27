@@ -1,6 +1,6 @@
 import { OidcClient } from "@monsieurtis/ory-react";
 
-/** Sign-in through Crocus. Nothing here is readable without it. */
+/** Sign-in through Crocus. Only the agent asks for it. */
 export const oidc = new OidcClient({
     issuerUrl:
         import.meta.env.VITE_OIDC_ISSUER_URL ?? "https://oauth.monsieurtis.com",

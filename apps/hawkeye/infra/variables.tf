@@ -24,3 +24,31 @@ variable "cloudflare_zone_id" {
   description = "Cloudflare zone of the domain."
   type        = string
 }
+
+variable "agent_url" {
+  description = "Where the agent answers, given by Modal. Set by the workflow. Empty: no agent."
+  type        = string
+  default     = ""
+}
+
+variable "agent_proxy_key" {
+  description = "Proxy token of Modal that opens the agent: its id, `wk-…`."
+  type        = string
+  default     = ""
+  sensitive   = true
+  ephemeral   = true
+}
+
+variable "agent_proxy_token" {
+  description = "Its secret, `ws-…`."
+  type        = string
+  default     = ""
+  sensitive   = true
+  ephemeral   = true
+}
+
+variable "agent_proxy_version" {
+  description = "Add 1 after the proxy token was changed."
+  type        = number
+  default     = 1
+}

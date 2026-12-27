@@ -8,15 +8,20 @@ import {
     RankingFilters,
     type RankingFiltersDTO,
 } from "@monsieurtis/hawkeye-interfaces/dto/ranking.dto";
-import { RequireAuth, RequireScope } from "@monsieurtis/ory-nest";
-import { Controller, Get, Param, ParseIntPipe, Query } from "@nestjs/common";
+import {
+    Controller,
+    Get,
+    Header,
+    Param,
+    ParseIntPipe,
+    Query,
+} from "@nestjs/common";
 import { ZodValidationPipe } from "nestjs-zod";
+import { CACHED } from "../cache";
 
 const today = () => new Date().toISOString().slice(0, 10);
 
 @Controller("rankings")
-@RequireAuth()
-@RequireScope("hawkeye:read")
 export class RankingController {
     constructor(
         private readonly fetchRanking: FetchRankingUseCase,
@@ -25,6 +30,7 @@ export class RankingController {
 
     /** The live ranking, or the points won between two dates. */
     @Get()
+    @Header(...CACHED)
     findAll(
         @Query(new ZodValidationPipe(RankingFilters))
         filters: RankingFiltersDTO,
@@ -34,6 +40,7 @@ export class RankingController {
 
     /** What makes the points of a player, by tournament. */
     @Get("players/:playerId")
+    @Header(...CACHED)
     findPlayer(
         @Param("playerId", ParseIntPipe) playerId: number,
         @Query(new ZodValidationPipe(RankingFilters))

@@ -2,12 +2,13 @@
 
 How an app of `apps/<app>` gets its address, its data and its deploys, and who owns what.
 
-## Three owners, in this order
+## Four owners, in this order
 
 ```
 infra/cloud       ──►  the landing zone   account, databases, bucket, their keys
 infra/identity    ──►  the sign-in        OAuth client, who has access
 apps/<app>/infra  ──►  the app            service, site, hostnames, queue
+infra/monitoring  ──►  the watch          uptime check, names in the dashboards
 ```
 
 - **Infra prepares, the app uses.** An app's root creates no database, bucket or key.
@@ -90,6 +91,11 @@ Each step is a pull request to `main`, then one from `main` to the branch that d
 - [ ] its docs: copy `apps/linlin/docs`. The menu starts with Overview, API (with the playground
       and the spec), CLI and MCP, for every app. Add it to `apps/sunny/docs.html`
 - [ ] the jobs `cli` and `docs` in `.github/workflows/<app>-cd.yml`: copy those of `linlin`
+
+### 5. infra/monitoring, for every app (`infra_monitoring_main`)
+
+- [ ] once it is online: its site, service, jobs and database, as in "A new app" of
+      `infra/monitoring/README.md`
 ```
 
 ## Later

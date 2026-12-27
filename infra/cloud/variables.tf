@@ -81,6 +81,8 @@ variable "apps" {
 
     - `databases` Its Postgres databases: name => the environment variable that
                   gets the address.
+    - `reader`    A second address of one of them, for a role that only reads:
+                  `{ database, env }`. See the landing zone.
     - `bucket`    Whether it has an R2 bucket. Its databases are then backed up
                   there every night, under `dbBackup/`, and kept 7 days.
                   Required with `databases`: every database has a backup.
@@ -92,6 +94,7 @@ variable "apps" {
   EOT
   type = map(object({
     databases = optional(map(string), {})
+    reader    = optional(object({ database = string, env = string }))
     bucket    = optional(bool, false)
     backup = optional(object({
       schedule = optional(string, "0 3 * * *")
@@ -118,8 +121,10 @@ variable "apps" {
     # keeps the files that its database is made from (`raw/`).
     hawkeye = {
       databases = { hawkeye = "DATABASE_URL" }
-      bucket    = true
-      backup    = { schedule = "0 3 * * 1", days = 28 }
+      # For the queries that its agent writes.
+      reader = { database = "hawkeye", env = "READER_DATABASE_URL" }
+      bucket = true
+      backup = { schedule = "0 3 * * 1", days = 28 }
     }
     # The MCP gateway: it keeps nothing.
     tis = {}
@@ -127,6 +132,10 @@ variable "apps" {
   validation {
     condition     = alltrue([for app in keys(var.apps) : can(regex("^[a-z][a-z0-9-]{2,20}$", app))])
     error_message = "App ids must match ^[a-z][a-z0-9-]{2,20}$: they name accounts and buckets."
+  }
+  validation {
+    condition     = alltrue([for app in values(var.apps) : app.reader == null || contains(keys(app.databases), try(app.reader.database, ""))])
+    error_message = "A `reader` is for one of the app's databases."
   }
   validation {
     condition     = alltrue([for app in values(var.apps) : app.bucket || length(app.databases) == 0])

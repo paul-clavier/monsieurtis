@@ -9,6 +9,12 @@ variable "databases" {
   default     = {}
 }
 
+variable "reader" {
+  description = "A role that only reads, `<app>_reader`: which database, and the environment variable that gets its address. The app's migration makes it, and says what it can read."
+  type        = object({ database = string, env = string })
+  default     = null
+}
+
 variable "bucket" {
   description = "Whether it has an R2 bucket, named after it. Its databases are then backed up there, in `dbBackup/`."
   type        = bool
