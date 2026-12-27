@@ -1,11 +1,19 @@
 import { runSql } from "@/api/playground";
+import { KeptList } from "@/blocks/components/kept-list";
 import { SqlTable } from "@/blocks/sql-table";
+import { useQueryHistory } from "@/hooks/use-history";
 import { LONGEST_SQL } from "@monsieurtis/hawkeye-interfaces/dto/agent.dto";
 import { useAuth } from "@monsieurtis/ory-react";
 import { Button } from "@monsieurtis/ui/components/button";
+import {
+    Popover,
+    PopoverContent,
+    PopoverTrigger,
+} from "@monsieurtis/ui/components/popover";
 import { useMutation } from "@tanstack/react-query";
-import { PlayIcon, XIcon } from "lucide-react";
-import { lazy, Suspense, useState } from "react";
+import { HistoryIcon, PlayIcon, XIcon } from "lucide-react";
+import { lazy, Suspense, useRef, useState } from "react";
+import type { SqlEditorHandle } from "./sql-editor";
 
 const SqlEditor = lazy(() =>
     import("./sql-editor").then((module) => ({ default: module.SqlEditor })),
@@ -30,12 +38,18 @@ export const SqlPlayground = () => {
 /** One SELECT, over as many tables as it needs. */
 const Playground = () => {
     const [text, setText] = useState("");
+    const editor = useRef<SqlEditorHandle>(null);
+    const { queries, keep, forget } = useQueryHistory();
     const { mutate, data, error, isPending, reset } = useMutation({
         mutationFn: runSql,
     });
     const isTooLong = text.length > LONGEST_SQL;
     const canRun = !!text.trim() && !isTooLong && !isPending;
-    const run = () => canRun && mutate(text);
+    const run = () => {
+        if (!canRun) return;
+        void keep(text);
+        mutate(text);
+    };
     return (
         <section
             aria-label="SQL playground"
@@ -43,18 +57,26 @@ const Playground = () => {
         >
             <div className="relative min-h-26">
                 <Suspense>
-                    <SqlEditor onChange={setText} onRun={run} />
+                    <SqlEditor ref={editor} onChange={setText} onRun={run} />
                 </Suspense>
-                <Button
-                    size="sm"
-                    className="absolute right-2 bottom-2"
-                    disabled={!canRun}
-                    title="Ctrl or ⌘ + Enter"
-                    onClick={run}
-                >
-                    <PlayIcon />
-                    {isPending ? "Running…" : "Run"}
-                </Button>
+                <div className="absolute right-2 bottom-2 flex gap-1">
+                    {queries.length > 0 && (
+                        <QueryHistory
+                            queries={queries}
+                            onPick={(sql) => editor.current?.setText(sql)}
+                            onForget={(sqls) => void forget(sqls)}
+                        />
+                    )}
+                    <Button
+                        size="sm"
+                        disabled={!canRun}
+                        title="Ctrl or ⌘ + Enter"
+                        onClick={run}
+                    >
+                        <PlayIcon />
+                        {isPending ? "Running…" : "Run"}
+                    </Button>
+                </div>
             </div>
             <div aria-live="polite">
                 {isTooLong && (
@@ -85,6 +107,47 @@ const Playground = () => {
                 )}
             </div>
         </section>
+    );
+};
+
+interface QueryHistoryProps {
+    queries: string[];
+    onPick: (sql: string) => void;
+    onForget: (queries: string[]) => void;
+}
+
+const QueryHistory = ({ queries, onPick, onForget }: QueryHistoryProps) => {
+    const [isOpen, setIsOpen] = useState(false);
+    return (
+        <Popover open={isOpen} onOpenChange={setIsOpen}>
+            <PopoverTrigger asChild>
+                <Button
+                    size="icon-sm"
+                    variant="ghost"
+                    aria-label="Queries you ran"
+                    title="Queries you ran"
+                >
+                    <HistoryIcon />
+                </Button>
+            </PopoverTrigger>
+            <PopoverContent
+                align="end"
+                className="flex max-h-80 w-[min(32rem,calc(100vw-2rem))] flex-col p-3"
+                // The editor takes the focus, when a query is put in it.
+                onCloseAutoFocus={(event) => event.preventDefault()}
+            >
+                <KeptList
+                    title="Earlier, kept in this browser"
+                    isCode
+                    items={queries.map((sql) => ({ id: sql, text: sql }))}
+                    onPick={(sql) => {
+                        setIsOpen(false);
+                        onPick(sql);
+                    }}
+                    onForget={onForget}
+                />
+            </PopoverContent>
+        </Popover>
     );
 };
 

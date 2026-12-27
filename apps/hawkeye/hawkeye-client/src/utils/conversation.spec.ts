@@ -1,6 +1,6 @@
 import { AskAgent } from "@monsieurtis/hawkeye-interfaces/dto/agent.dto";
 import { describe, expect, it } from "vitest";
-import { addEvent, startTurn, toMessages } from "./conversation";
+import { addEvent, asLeft, startTurn, toMessages } from "./conversation";
 
 describe("conversation", () => {
     it("puts the rows with their query", () => {
@@ -27,6 +27,13 @@ describe("conversation", () => {
             { id: "1", rows: { rows: [[1]] }, reason: null },
             { id: "2", rows: null, reason: "Only SELECT" },
         ]);
+    });
+
+    it("doesn't wait for an answer that the page was closed on", () => {
+        const done = { ...startTurn("Who?"), text: "Him", isDone: true };
+        const [first, second] = asLeft([done, startTurn("When?")]);
+        expect(first).toEqual(done);
+        expect(second).toMatchObject({ error: "Stopped.", isDone: true });
     });
 
     it("sends what the API takes, however long the conversation", () => {
