@@ -34,6 +34,7 @@ Optional: a provider without a key is left out.
 - [ ] Modal, [Settings → API tokens](https://modal.com/settings/tokens): a new token.
 - [ ] 1Password, then `make sync-secrets`:
       `neon.NEON_IDENTITY_TELEMETRY`, `neon.NEON_KUMA_TELEMETRY_KEY`, `neon.NEON_LINLIN_TELEMETRY`,
+      `neon.NEON_HAWKEYE_TELEMETRY`,
       `modal.MODAL_TELEMETRY_KEY` and `modal.MODAL_TELEMETRY_SECRET`.
 
 A new app with a database also goes in `neon_projects` (`variables.tf`) and in
