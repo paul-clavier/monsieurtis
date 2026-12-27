@@ -42,16 +42,23 @@ run "plan" {
   }
 }
 
-run "keeps_hawkeye_for_its_owner" {
+run "keeps_an_app_for_its_owner" {
   command = plan
+  variables {
+    registered_apps = {
+      linlin  = { redirect_uris = ["https://linlin.monsieurtis.com/auth/callback"] }
+      private = { redirect_uris = ["https://private.monsieurtis.com/auth/callback"], owner_only = true }
+    }
+    user_groups = { monsieurtis_friends = { apps = ["*"] } }
+  }
 
   assert {
-    condition     = contains(local.desired.owner.apps, "hawkeye")
-    error_message = "The owner can't open Hawkeye."
+    condition     = contains(local.desired.owner.apps, "private")
+    error_message = "The owner can't open it."
   }
   assert {
-    condition     = length([for t in local.desired.tuples : t if t.object == "hawkeye"]) == 0
-    error_message = "A group can open Hawkeye: its data is for its owner only."
+    condition     = length([for t in local.desired.tuples : t if t.object == "private"]) == 0
+    error_message = "A group can open an app that is for its owner only."
   }
   assert {
     condition     = length([for t in local.desired.tuples : t if t.object == "linlin" && try(t.subject_set.object, "") == "monsieurtis_friends"]) == 1

@@ -13,6 +13,13 @@
         "check": "prettier --check . --ignore-path ../../../.gitignore --ignore-path ../../../.prettierignore"
     },
     "dependencies": {
+        "@codemirror/autocomplete": "^6.20.4",
+        "@codemirror/commands": "^6.11.2",
+        "@codemirror/lang-sql": "^6.10.0",
+        "@codemirror/language": "^6.13.1",
+        "@codemirror/state": "^6.7.6",
+        "@codemirror/view": "^6.44.5",
+        "@lezer/highlight": "^1.2.5",
         "@monsieurtis/hawkeye-interfaces": "workspace:*",
         "@monsieurtis/ory-react": "workspace:*",
         "@monsieurtis/ui": "workspace:*",
@@ -23,6 +30,8 @@
         "lucide-react": "catalog:react",
         "react": "catalog:react",
         "react-dom": "catalog:react",
+        "react-markdown": "catalog:react",
+        "remark-gfm": "catalog:react",
         "tailwindcss": "catalog:tailwind",
         "zod": "catalog:zod"
     },

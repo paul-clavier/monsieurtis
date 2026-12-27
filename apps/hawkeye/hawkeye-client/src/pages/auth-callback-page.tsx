@@ -24,7 +24,7 @@ export const AuthCallbackPage = () => {
     if (error === null) return <Message title="Signing in…" />;
     return (
         <Message title="The sign-in failed" detail={error}>
-            <Button onClick={() => void oidc.login("/")}>Try again</Button>
+            <Button onClick={() => void oidc.login("/agent")}>Try again</Button>
         </Message>
     );
 };

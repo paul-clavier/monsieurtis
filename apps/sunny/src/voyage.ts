@@ -13,14 +13,16 @@ interface Spot {
 const leg = (from: Spot, to: Spot): string => {
     const [dx, dy] = [to.x - from.x, to.y - from.y];
     const wide = Math.abs(dx) > Math.abs(dy);
+    // Going down, it swings out on the side where the next island is.
+    const side = Math.sign(dx) || 1;
     const [a, b] = wide
         ? [
               [from.x + dx * 0.3, from.y + dx * 0.42],
               [from.x + dx * 0.62, to.y - dx * 0.12],
           ]
         : [
-              [from.x + dy * 0.5, from.y + dy * 0.4],
-              [to.x - dy * 0.1, from.y + dy * 0.6],
+              [from.x + side * dy * 0.5, from.y + dy * 0.4],
+              [to.x - side * dy * 0.1, from.y + dy * 0.6],
           ];
     return `M${from.x} ${from.y}C${a.join(" ")} ${b.join(" ")} ${to.x} ${to.y}`;
 };

@@ -17,6 +17,8 @@ An entry of `var.apps` gives an app:
 - a **service account** that can only read the app's own secrets
 - its **databases**, in a Neon project of its own: the free hours are per project, and an app
   can't reach the data of another
+- if it asks for it, a second address for a role that only reads (`reader`): the app's migration
+  makes the role, and says what it can read
 - its **R2 bucket**, with a key that opens this bucket only
 - the **addresses and keys**, in Secret Manager, as `<app>-<ENV_NAME>`
 - a **dump of its databases** each night at 03:00 UTC, in `dbBackup/` of its bucket, kept 7 days.

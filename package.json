@@ -7,6 +7,7 @@
             "apps/crocus",
             "apps/ennies",
             "apps/harley",
+            "apps/hawkeye/hawkeye-agent",
             "apps/hawkeye/hawkeye-client",
             "apps/hawkeye/hawkeye-server",
             "apps/hawkeye/interfaces",
@@ -27,9 +28,15 @@
             "lib/packages/*"
         ],
         "catalogs": {
+            "ai": {
+                "@earendil-works/pi-ai": "1.11.0",
+                "@earendil-works/pi-schema": "1.11.0"
+            },
             "react": {
                 "react": "19.2.5",
                 "react-dom": "19.2.5",
+                "react-markdown": "^10",
+                "remark-gfm": "^4",
                 "@types/react": "19.2.14",
                 "@types/react-dom": "19.2.3",
                 "lucide-react": "1.14.0",

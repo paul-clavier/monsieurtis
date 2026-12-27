@@ -24,6 +24,7 @@ import { PeopleTab } from "../blocks/people-tab.tsx";
 import { Progress } from "../blocks/progress.tsx";
 import { VotesTab } from "../blocks/votes-tab.tsx";
 import type { Dossier } from "../domain/dossier.entity.ts";
+import { useAmendments } from "../hooks/use-amendments.ts";
 import { useData } from "../hooks/use-data.ts";
 import { useLocation, useSetSearch } from "../hooks/use-search-state.ts";
 
@@ -55,6 +56,9 @@ const Tab = ({
 const Loaded = ({ dossier }: { dossier: Dossier }) => {
     const { searchParams } = useLocation();
     const setParams = useSetSearch();
+    const amendments = useAmendments(dossier);
+    // Some bills are announced before their text is published.
+    const hasText = dossier.versions.length > 0;
     const open = (
         tab: string | null,
         changes: Record<string, string | null> = {},
@@ -69,10 +73,13 @@ const Loaded = ({ dossier }: { dossier: Dossier }) => {
                 className="flex items-center gap-1 text-sm text-muted-foreground"
             >
                 <Link to="/" className="hover:text-foreground hover:underline">
-                    Propositions de loi
+                    Textes de loi
                 </Link>
                 <ChevronRightIcon className="size-3.5" />
-                <span>n° {dossier.versions[0]?.number}</span>
+                <span>
+                    {dossier.kind}
+                    {dossier.versions[0] && ` n° ${dossier.versions[0].number}`}
+                </span>
             </nav>
             <div className="mt-2 mb-5 space-y-3">
                 <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
@@ -123,7 +130,7 @@ const Loaded = ({ dossier }: { dossier: Dossier }) => {
                             value="amendements"
                             icon={GitPullRequestIcon}
                             label="Amendements"
-                            count={dossier.amendments.length}
+                            count={dossier.amendmentCount}
                         />
                         <Tab
                             value="parcours"
@@ -145,15 +152,23 @@ const Loaded = ({ dossier }: { dossier: Dossier }) => {
                     </TabsList>
                 </div>
                 <TabsContent value="modifications">
-                    <ChangesTab
-                        dossier={dossier}
-                        params={searchParams}
-                        setParams={setParams}
-                    />
+                    {hasText ? (
+                        <ChangesTab
+                            dossier={dossier}
+                            amendments={amendments}
+                            params={searchParams}
+                            setParams={setParams}
+                        />
+                    ) : (
+                        <p className="rounded-md border py-10 text-center text-sm text-muted-foreground">
+                            Texte non publié
+                        </p>
+                    )}
                 </TabsContent>
                 <TabsContent value="amendements">
                     <AmendmentsTab
                         dossier={dossier}
+                        amendments={amendments}
                         authorId={searchParams.get("auteur")}
                         onAuthor={(auteur) => setParams({ auteur })}
                         onCompare={(a) =>
@@ -184,6 +199,7 @@ const Loaded = ({ dossier }: { dossier: Dossier }) => {
                 <TabsContent value="personnes">
                     <PeopleTab
                         dossier={dossier}
+                        amendments={amendments}
                         onAuthor={(auteur) => open("amendements", { auteur })}
                     />
                 </TabsContent>
@@ -193,7 +209,7 @@ const Loaded = ({ dossier }: { dossier: Dossier }) => {
 };
 
 export const DossierPage = ({ id }: { id: string }) => {
-    const loaded = useData<Dossier>(id);
+    const loaded = useData<Dossier>(`${id}/bill`);
     if (!loaded) return null;
     if ("error" in loaded)
         return (

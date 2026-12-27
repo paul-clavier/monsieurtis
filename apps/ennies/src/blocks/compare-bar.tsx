@@ -19,6 +19,7 @@ import {
     SelectTrigger,
     SelectValue,
 } from "@monsieurtis/ui/components/select";
+import { Toggle } from "@monsieurtis/ui/components/toggle";
 import {
     ToggleGroup,
     ToggleGroupItem,
@@ -36,6 +37,7 @@ import {
     ScrollTextIcon,
     XIcon,
 } from "lucide-react";
+import { useState } from "react";
 import type { Subject } from "../domain/comparison.ts";
 import type { Amendment } from "../domain/dossier.entity.ts";
 import type { View } from "./article-diff.tsx";
@@ -57,7 +59,12 @@ const Side = ({
     options: Option[];
     onChange: (value: string) => void;
 }) => (
-    <Select value={value} onValueChange={onChange}>
+    <Select
+        value={value}
+        onValueChange={onChange}
+        // Shown all the same: it says what is compared.
+        disabled={options.length < 2}
+    >
         <SelectTrigger
             size="sm"
             aria-label={label}
@@ -85,12 +92,11 @@ const Choice = <T extends string>({
     value,
     options,
     onChange,
-    compact,
+    iconOnly,
 }: {
     label: string;
     value: T;
-    /** Icons alone when there is little room. */
-    compact?: boolean;
+    iconOnly?: boolean;
     options: { value: T; label: string; icon: LucideIcon }[];
     onChange: (value: T) => void;
 }) => (
@@ -112,11 +118,15 @@ const Choice = <T extends string>({
                 className="gap-1.5 text-muted-foreground data-[state=on]:bg-accent data-[state=on]:text-foreground"
             >
                 <Icon />
-                <span className={compact ? "max-xl:sr-only" : ""}>{name}</span>
+                <span className={iconOnly ? "sr-only" : ""}>{name}</span>
             </ToggleGroupItem>
         ))}
     </ToggleGroup>
 );
+
+const SHOWN = 60;
+/** More would take long to apply, and longer to read. */
+const MAX_CHOSEN = 100;
 
 const AmendmentPicker = ({
     amendments,
@@ -127,17 +137,25 @@ const AmendmentPicker = ({
     chosen: string[];
     onChange: (ids: string[]) => void;
 }) => {
-    const usable = amendments.filter((a) => a.dispositif.length && !a.amends);
+    const [search, setSearch] = useState("");
+    const usable = amendments.filter((a) => a.file !== null && !a.amends);
+    const words = search.toLowerCase();
+    const found = usable.filter((a) =>
+        `${a.number} ${a.author} ${a.articleTitle} ${a.fate}`
+            .toLowerCase()
+            .includes(words),
+    );
+    // The chosen ones first, or they would be lost among thousands.
+    const shown = [
+        ...found.filter((a) => chosen.includes(a.id)),
+        ...found.filter((a) => !chosen.includes(a.id)),
+    ].slice(0, SHOWN);
+    if (!usable.length) return null;
     const adopted = usable.filter((a) => a.fate === "Adopté").map((a) => a.id);
     return (
         <Popover>
             <PopoverTrigger asChild>
-                <Button
-                    variant="outline"
-                    size="sm"
-                    disabled={!usable.length}
-                    className="font-normal"
-                >
+                <Button variant="outline" size="sm" className="font-normal">
                     <GitPullRequestIcon className="text-muted-foreground" />
                     Amendements
                     {chosen.length > 0 && (
@@ -152,17 +170,21 @@ const AmendmentPicker = ({
                 align="start"
                 className="w-[min(26rem,calc(100vw-2rem))] p-0"
             >
-                <Command>
-                    <CommandInput placeholder="Numéro, auteur, article" />
+                <Command shouldFilter={false}>
+                    <CommandInput
+                        value={search}
+                        onValueChange={setSearch}
+                        placeholder="Numéro, auteur, article"
+                    />
                     <CommandList>
                         <CommandEmpty>Aucun résultat</CommandEmpty>
                         <CommandGroup>
-                            {usable.map((a) => {
+                            {shown.map((a) => {
                                 const on = chosen.includes(a.id);
                                 return (
                                     <CommandItem
                                         key={a.id}
-                                        value={`${a.number} ${a.author} ${a.articleTitle} ${a.fate} ${a.id}`}
+                                        value={a.id}
                                         onSelect={() =>
                                             onChange(
                                                 on
@@ -199,7 +221,9 @@ const AmendmentPicker = ({
                     <Button
                         variant="ghost"
                         size="sm"
-                        disabled={!adopted.length}
+                        disabled={
+                            !adopted.length || adopted.length > MAX_CHOSEN
+                        }
                         onClick={() => onChange(adopted)}
                     >
                         Tous les adoptés
@@ -221,7 +245,11 @@ const AmendmentPicker = ({
 };
 
 export const CompareBar = (props: {
-    before: string;
+    subject: Subject;
+    subjects: { value: Subject; label: string }[];
+    onSubject: (subject: Subject) => void;
+    /** What the version is compared to, if there is anything before it. */
+    before: string | undefined;
     befores: Option[];
     onBefore: (value: string) => void;
     after: string;
@@ -230,59 +258,80 @@ export const CompareBar = (props: {
     amendments: Amendment[];
     chosen: string[];
     onChosen: (ids: string[]) => void;
-    subject: Subject;
-    onSubject: (subject: Subject) => void;
-    view: View;
+    /** Only what the chosen amendments change, or null if it can't be asked. */
+    alone: boolean | null;
+    onAlone: (alone: boolean) => void;
+    /** Null when there is nothing to compare. */
+    view: View | null;
     onView: (view: View) => void;
 }) => (
-    <div className="flex flex-wrap items-center gap-2 rounded-md border bg-muted p-2">
-        <Side
-            label="Avant"
-            value={props.before}
-            options={props.befores}
-            onChange={props.onBefore}
-        />
-        <ArrowRightIcon className="size-4 text-muted-foreground" />
-        <Side
-            label="Après"
-            value={props.after}
-            options={props.afters}
-            onChange={props.onAfter}
-        />
-        <AmendmentPicker
-            amendments={props.amendments}
-            chosen={props.chosen}
-            onChange={props.onChosen}
-        />
-        <div className="flex flex-wrap gap-2 lg:ml-auto">
+    <div className="flex items-start gap-2 rounded-md border bg-muted p-2 max-lg:flex-wrap">
+        <div className="flex min-w-0 flex-wrap items-center gap-2">
             <Choice<Subject>
                 label="Texte"
                 value={props.subject}
                 onChange={props.onSubject}
-                options={[
-                    { value: "loi", label: "Loi modifiée", icon: ScaleIcon },
-                    {
-                        value: "projet",
-                        label: "Proposition de loi",
-                        icon: ScrollTextIcon,
-                    },
-                ]}
+                options={props.subjects.map((s) => ({
+                    ...s,
+                    icon: s.value === "loi" ? ScaleIcon : ScrollTextIcon,
+                }))}
             />
-            <Choice<View>
-                compact
-                label="Affichage"
-                value={props.view}
-                onChange={props.onView}
-                options={[
-                    { value: "unifie", label: "Unifié", icon: Rows2Icon },
-                    { value: "cote", label: "Côte à côte", icon: Columns2Icon },
-                    {
-                        value: "texte",
-                        label: "Texte final",
-                        icon: FileTextIcon,
-                    },
-                ]}
+            {props.before !== undefined && (
+                <>
+                    <Side
+                        label="Avant"
+                        value={props.before}
+                        options={props.befores}
+                        onChange={props.onBefore}
+                    />
+                    <ArrowRightIcon className="size-4 text-muted-foreground" />
+                </>
+            )}
+            <Side
+                label={props.before === undefined ? "Version" : "Après"}
+                value={props.after}
+                options={props.afters}
+                onChange={props.onAfter}
             />
+            <AmendmentPicker
+                amendments={props.amendments}
+                chosen={props.chosen}
+                onChange={props.onChosen}
+            />
+            {props.alone !== null && (
+                <Toggle
+                    variant="outline"
+                    size="sm"
+                    pressed={props.alone}
+                    onPressedChange={props.onAlone}
+                    className="bg-background text-muted-foreground data-[state=on]:bg-accent data-[state=on]:text-foreground"
+                >
+                    Amendements seuls
+                </Toggle>
+            )}
         </div>
+        {props.view && (
+            <div className="ml-auto">
+                <Choice<View>
+                    iconOnly
+                    label="Affichage"
+                    value={props.view}
+                    onChange={props.onView}
+                    options={[
+                        { value: "unifie", label: "Unifié", icon: Rows2Icon },
+                        {
+                            value: "cote",
+                            label: "Côte à côte",
+                            icon: Columns2Icon,
+                        },
+                        {
+                            value: "texte",
+                            label: "Texte final",
+                            icon: FileTextIcon,
+                        },
+                    ]}
+                />
+            </div>
+        )}
     </div>
 );
