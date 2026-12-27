@@ -46,6 +46,8 @@ browser ──► API ──► agent (Modal) ──► Gemini
 
 The playground of Explore goes the same way, with the SQL of a person: same role, guard, transaction and size. It asks to sign in, as the agent does; a person runs one query at a time, and 20 a minute. All of them together run two at a time per server, so the agent always has a connection. It works without the agent.
 
+The last 100 queries and the last 50 conversations, with their rows, are kept in the browser (IndexedDB, `hawkeye-client/src/api/browser-db.ts`), per account: nothing of them is stored on the server, and another device doesn't have them. Signing out leaves them there. A change to their shape needs a new version of that database.
+
 A new table is closed to it until it is in both `agent-schema.ts` and `reader.ts`: a test checks that they agree.
 
 What this doesn't stop: a wrong answer, and someone who uses up the questions of the day.

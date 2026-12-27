@@ -25,6 +25,31 @@ locals {
         properties = [{ id = "displayName", value = look[0] }, { id = "color", value = { mode = "fixed", fixedColor = look[1] } }]
       }]
     }
+    modal_apps = {
+      title       = "Modal: used per day, by app"
+      description = "Before the free credits. Kuma's sandboxes are counted with its server."
+      datasource  = "prometheus", unit = "currencyUSD", draw = "bars", legend = "name", interval = "1d", empty = "No numbers yet: they come every 6 hours", soft_max = 0.1
+      # The total since the 1st goes up, and back to 0: `increase` expects both.
+      expr      = "sum by (name) (increase(provider_app_cost{provider=\"modal\"}[$__interval]))"
+      color     = { mode = "palette-classic-by-name" }
+      overrides = local.modal_overrides
+    }
+    gemini_requests = {
+      title       = "Gemini: requests per day"
+      description = "By model. The agent asks several times for one question."
+      datasource  = "google", project = var.gemini_project_id, unit = "short", draw = "bars", legend = "model", interval = "1d"
+      expr        = "sum by (model) (increase(${local.gemini}_requests_usage{${local.gemini_day}}[$__interval]))"
+      color       = { mode = "palette-classic-by-name" }
+      overrides   = []
+    }
+    gemini_tokens = {
+      title       = "Gemini: tokens read per day"
+      description = "By model: what it is sent. Google doesn't count what it writes."
+      datasource  = "google", project = var.gemini_project_id, unit = "short", draw = "bars", legend = "model", interval = "1d"
+      expr        = "sum by (model) (increase(${local.gemini}_input_token_count_usage{${local.gemini_day}}[$__interval]))"
+      color       = { mode = "palette-classic-by-name" }
+      overrides   = []
+    }
     awake = {
       title       = "Hours awake, per day"
       description = "Google counts the time an app takes to start and to answer. 50 hours a month are free, for all of them together: more than an hour and a half a day."
@@ -33,6 +58,16 @@ locals {
       expr = "sum by (service_name) (increase(run_googleapis_com:container_billable_instance_time{${local.run_service}}[$__interval])) / 3600 or label_replace(vector(0), \"service_name\", \"identity\", \"\", \"\")"
     }
   }
+
+  # Modal's name of an app => ours. Another one shows under Modal's name.
+  modal_overrides = [for app, look in {
+    kuma                = [local.services["kuma-gateway"].name, local.services["kuma-gateway"].color]
+    "hawkeye-agent"     = [local.services["hawkeye-server"].name, local.services["hawkeye-server"].color]
+    "modal-image-build" = ["Image builds", local.status.none]
+    } : {
+    matcher    = { id = "byRegexp", options = "/^${app}$/" }
+    properties = [{ id = "displayName", value = look[0] }, { id = "color", value = { mode = "fixed", fixedColor = look[1] } }]
+  }]
 
   # Green under half of a limit, yellow above, red from where the email is sent.
   used_thresholds = { mode = "absolute", steps = [{ color = local.status.good, value = null }, { color = local.status.warning, value = 0.5 }, { color = local.status.bad, value = 0.75 }] }
@@ -154,10 +189,70 @@ locals {
             } },
           ]
         },
-        { id = 100, type = "row", title = "Over time", collapsed = false, panels = [], gridPos = { x = 0, y = 12, w = 24, h = 1 } },
+        {
+          id          = 5
+          type        = "bargauge"
+          title       = "Gemini: free requests used"
+          description = "Of what each model may be asked in a day, in the last 24 hours. An email is sent above 75%. At 100%, Hawkeye's agent stops answering until the next day."
+          datasource  = local.datasources.google
+          gridPos     = { x = 0, y = 12, w = 10, h = 6 }
+          fieldConfig = {
+            defaults = {
+              displayName = "$${__field.labels.model}", noValue = "None for 24 hours"
+              unit        = "percentunit", decimals = 1, min = 0, max = 1
+              color       = { mode = "thresholds" }
+              thresholds  = local.used_thresholds
+            }
+            overrides = []
+          }
+          options          = { reduceOptions = { calcs = ["lastNotNull"] }, orientation = "horizontal", displayMode = "basic", valueMode = "text", namePlacement = "top", showUnfilled = true, sizing = "manual", minVizHeight = 16, maxVizHeight = 28 }
+          timeFrom         = "1h"
+          hideTimeOverride = true
+          interval         = "10m"
+          targets = [{
+            refId       = "A", queryType = "promQL", timeSeriesList = {}
+            promQLQuery = { projectName = var.gemini_project_id, step = "$__interval", expr = local.gemini_used }
+          }]
+        },
+        {
+          id          = 6
+          type        = "bargauge"
+          title       = "Modal: used since the 1st, by app"
+          description = "Before the free credits: Modal only bills what is above $30 a month, for all of them together. Kuma's sandboxes are counted with its server."
+          datasource  = local.datasources.prometheus
+          gridPos     = { x = 10, y = 12, w = 9, h = 6 }
+          fieldConfig = {
+            defaults = {
+              displayName = "$${__field.labels.name}", noValue = "No number yet"
+              unit        = "currencyUSD", decimals = 2, min = 0
+              color       = { mode = "palette-classic-by-name" }
+            }
+            overrides = local.modal_overrides
+          }
+          options = { reduceOptions = { calcs = ["lastNotNull"] }, orientation = "horizontal", displayMode = "basic", valueMode = "text", namePlacement = "left", showUnfilled = true, sizing = "manual", minVizHeight = 16, maxVizHeight = 28 }
+          targets = [{ refId = "A", expr = "sort_desc(max by (name) (last_over_time(provider_app_cost{provider=\"modal\"}[13h])))", instant = true, range = false }]
+        },
+        {
+          id          = 7
+          type        = "stat"
+          title       = "Modal: inference since the 1st"
+          description = "The models that Modal serves, billed by the token. Before the free credits. Modal gives the cost, not the number of tokens."
+          datasource  = local.datasources.prometheus
+          gridPos     = { x = 19, y = 12, w = 5, h = 6 }
+          fieldConfig = {
+            defaults = {
+              unit  = "currencyUSD", decimals = 2, noValue = "No number yet"
+              color = { mode = "fixed", fixedColor = "text" }
+            }
+            overrides = []
+          }
+          options = merge(local.tile, { textMode = "value" })
+          targets = [{ refId = "A", expr = "max(last_over_time(provider_cost{provider=\"modal\", kind=\"inference\"}[13h]))", instant = true, range = false }]
+        },
+        { id = 100, type = "row", title = "Over time", collapsed = false, panels = [], gridPos = { x = 0, y = 18, w = 24, h = 1 } },
       ],
-      [for i, key in ["google_cost", "modal_cost", "neon_used", "awake"] : merge(local.chart_panels[key], {
-        id = 10 + i, gridPos = { x = i % 2 * 12, y = 13 + floor(i / 2) * 8, w = 12, h = 8 }
+      [for i, key in ["google_cost", "modal_cost", "neon_used", "modal_apps", "gemini_requests", "gemini_tokens", "awake"] : merge(local.chart_panels[key], {
+        id = 10 + i, gridPos = { x = i % 2 * 12, y = 19 + floor(i / 2) * 8, w = key == "awake" ? 24 : 12, h = 8 }
       })],
     )
   }

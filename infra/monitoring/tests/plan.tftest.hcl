@@ -55,6 +55,27 @@ run "neon_and_modal_are_optional" {
   }
 }
 
+# Google counts them there, and not in the project of the apps.
+run "reads_gemini_in_the_project_of_its_keys" {
+  command = plan
+  assert {
+    condition     = google_project_iam_member.grafana_gemini.project == var.gemini_project_id && google_project_iam_member.grafana_gemini.role == "roles/monitoring.viewer"
+    error_message = "Grafana only reads the metrics of the Gemini project."
+  }
+  assert {
+    condition = alltrue([
+      for target in flatten([for panel in local.billing_dashboard.panels : try(panel.targets, [])]) :
+      target.promQLQuery.projectName == (strcontains(target.promQLQuery.expr, "generativelanguage") ? var.gemini_project_id : var.project_id)
+      if can(target.promQLQuery.projectName)
+    ])
+    error_message = "Each query asks the project that has its metrics."
+  }
+  assert {
+    condition     = local.alerts.google.rules["Free tier: Gemini"].project == var.gemini_project_id
+    error_message = "The alert asks the project of the Gemini keys."
+  }
+}
+
 run "refuses_a_check_that_wakes_the_sign_in" {
   command = plan
   variables {

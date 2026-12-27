@@ -7,12 +7,20 @@ resource "google_service_account" "grafana" {
   display_name = "Grafana Cloud (reads metrics and logs)"
 }
 
-# The only two roles that infra/bootstrap lets this root give.
+# The only two roles that infra/bootstrap lets this root give, and the only one
+# in the project of the Gemini keys, below.
 resource "google_project_iam_member" "grafana" {
   for_each = toset(["roles/logging.viewer", "roles/monitoring.viewer"])
 
   project = var.project_id
   role    = each.key
+  member  = google_service_account.grafana.member
+}
+
+# How much of Gemini's free tier is used. Google counts it in the keys' project.
+resource "google_project_iam_member" "grafana_gemini" {
+  project = var.gemini_project_id
+  role    = "roles/monitoring.viewer"
   member  = google_service_account.grafana.member
 }
 
