@@ -1,6 +1,6 @@
 ---
 name: bootstrap-new-app
-description: Checklist for adding a new app or library to the monorepo so it plugs into CI automatically. Use when creating a new workspace package under apps/ or lib/ — covers the required package.json scripts (the "script contract"), eslint/tsconfig wiring, Dockerfile sync, and how the affected-package CI picks it up. Invoke whenever the user scaffolds, adds, or registers a new app/service/package.
+description: Checklist for adding a new app or library to the monorepo so it plugs into CI automatically. Use when creating a new workspace package under apps/ or lib/ — covers the required package.json scripts (the "script contract"), eslint/tsconfig wiring, Dockerfile sync, how the affected-package CI picks it up, and its Grafana monitoring once online. Invoke whenever the user scaffolds, adds, or registers a new app/service/package.
 ---
 
 # Bootstrap a new app (or library)
@@ -147,6 +147,10 @@ Contract only, consumed from source (`exports` → `.ts`), so no `build`.
 
 Follow `infra/APPS.md`: a landing zone if it has data, an OAuth client if people
 sign in, then `apps/<app>/infra` and its workflow.
+
+Then add it to Grafana, always, without being asked: "A new app" in
+`infra/monitoring/README.md` lists what to fill for a site, a service, jobs and a
+database. If the app isn't online yet, say that this step is left.
 
 ---
 
