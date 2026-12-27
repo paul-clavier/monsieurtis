@@ -31,16 +31,24 @@ variable "agent_url" {
   default     = ""
 }
 
-variable "agent_token" {
-  description = "Proxy token of Modal that opens the agent: `<id>.<secret>`."
+variable "agent_proxy_key" {
+  description = "Proxy token of Modal that opens the agent: its id, `wk-…`."
   type        = string
   default     = ""
   sensitive   = true
   ephemeral   = true
 }
 
-variable "agent_token_version" {
-  description = "Add 1 after the token was changed."
+variable "agent_proxy_token" {
+  description = "Its secret, `ws-…`."
+  type        = string
+  default     = ""
+  sensitive   = true
+  ephemeral   = true
+}
+
+variable "agent_proxy_version" {
+  description = "Add 1 after the proxy token was changed."
   type        = number
   default     = 1
 }
