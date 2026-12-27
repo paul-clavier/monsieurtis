@@ -19,7 +19,8 @@ import {
     AGENT_TABLES,
     columnsOfTable,
 } from "@monsieurtis/hawkeye-interfaces/domain/agent-schema";
-import { useEffect, useRef } from "react";
+import type { Ref } from "react";
+import { useEffect, useImperativeHandle, useRef } from "react";
 
 type Table = keyof typeof AGENT_TABLES;
 
@@ -89,15 +90,33 @@ const THEME = EditorView.theme({
     },
 });
 
+export interface SqlEditorHandle {
+    /** Puts another query in it. Undo brings the text before back. */
+    setText: (text: string) => void;
+}
+
 interface SqlEditorProps {
+    ref: Ref<SqlEditorHandle>;
     onChange: (text: string) => void;
     /** Ctrl or Cmd, and Enter. */
     onRun: () => void;
 }
 
-/** The text is the editor's own: it is told, and never set from outside. */
-export const SqlEditor = (props: SqlEditorProps) => {
+/** The text is the editor's own: it is told as it changes. */
+export const SqlEditor = ({ ref, ...props }: SqlEditorProps) => {
     const parent = useRef<HTMLDivElement>(null);
+    const editor = useRef<EditorView | null>(null);
+    useImperativeHandle(ref, () => ({
+        setText: (text) => {
+            const view = editor.current;
+            if (!view) return;
+            view.dispatch({
+                changes: { from: 0, to: view.state.doc.length, insert: text },
+                selection: { anchor: text.length },
+            });
+            view.focus();
+        },
+    }));
     const latest = useRef(props);
     useEffect(() => {
         latest.current = props;
@@ -154,6 +173,7 @@ export const SqlEditor = (props: SqlEditorProps) => {
                 ],
             }),
         });
+        editor.current = view;
         return () => view.destroy();
     }, []);
     return <div ref={parent} />;

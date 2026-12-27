@@ -1,7 +1,9 @@
 import { agentQuery } from "@/api/agent";
 import { AgentTurn } from "@/blocks/agent-turn";
+import { KeptList } from "@/blocks/components/kept-list";
 import { Message } from "@/blocks/components/message";
 import { useAgent } from "@/hooks/use-agent";
+import { useConversations } from "@/hooks/use-history";
 import { usePageMeta } from "@/hooks/use-page-meta";
 import { AGENT_META } from "@monsieurtis/hawkeye-interfaces/domain/page-meta";
 import { LONGEST_QUESTION } from "@monsieurtis/hawkeye-interfaces/dto/agent.dto";
@@ -23,7 +25,8 @@ export const AgentPage = () => {
     usePageMeta(AGENT_META);
     const { data, error, refetch } = useQuery(agentQuery);
     const { isAuthenticated, login } = useAuth();
-    const { turns, isRunning, ask, stop, clear } = useAgent();
+    const { conversations, keep, forget } = useConversations();
+    const { turns, isRunning, ask, stop, clear, open } = useAgent(keep);
     const [text, setText] = useState("");
     const end = useRef<HTMLDivElement>(null);
     const last = turns.at(-1);
@@ -104,6 +107,17 @@ export const AgentPage = () => {
                             </li>
                         ))}
                     </ul>
+                )}
+                {turns.length === 0 && conversations.length > 0 && (
+                    <KeptList
+                        title="Earlier, kept in this browser"
+                        items={conversations.map(({ id, title }) => ({
+                            id,
+                            text: title,
+                        }))}
+                        onPick={(id) => void open(id)}
+                        onForget={(ids) => void forget(ids)}
+                    />
                 )}
                 {turns.map((turn, i) => (
                     <AgentTurn key={i} turn={turn} />
